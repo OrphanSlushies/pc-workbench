@@ -1,4 +1,4 @@
-PC WORKBENCH v2.1.0
+PC WORKBENCH v2.2.0
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -40,6 +40,12 @@ updates itself. You can turn that off in Settings.
 It keeps the version before. To return to it, use Settings, or open
 "Go back to the last version" in this folder if the app won't open.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+2.2.0
+- Put files back: copies a backup into someone's Documents, Pictures and other folders after a wipe or on a new PC. Files already on the PC are never replaced. It reads older backups too.
+- Backup finds folders that were moved to another drive, such as Documents on D:, and includes them. Before, they were skipped without a word.
+- Backup lists other folders it found, such as C:\QuickBooks, so you can tick the ones to include. It also counts the files it copied against the original.
+- Health check says what each blue screen's code usually means, and shows a drive's wear, temperature and hours when the drive reports them.
 
 2.1.0
 - Updates are safer: the app keeps the version it replaces. If a new one doesn't open, the old one is put back by itself and that update is skipped.

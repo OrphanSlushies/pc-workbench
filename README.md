@@ -28,7 +28,7 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 **Diagnose and fix**
 - **Health check:** drives, free space, memory, blue screens, sudden shutdowns, device problems, antivirus, encryption and internet, with a report you can save
 - **Repairs:** Windows files, Windows Update, network, printers, sound, clock, Store and more
-- **Backup:** copies someone's personal files to another drive
+- **Backup:** copies someone's personal files to another drive, including folders they moved off C:, and puts them back after a wipe
 - **BitLocker key:** shows the recovery key so the owner can write it down
 - **Windows key:** shows the activation key and whether Windows should reactivate by itself after a wipe
 - **Drive encryption:** see what's encrypted, and turn it off for a home desktop or a child's PC

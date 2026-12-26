@@ -196,14 +196,20 @@
 
       <!-- Backup -->
       <section class="view" id="v-backup">
-        <div class="glass head"><div class="titles"><h1>Back up files</h1><span class="sub">Copy someone's files to another drive before a repair or wipe</span></div></div>
+        <div class="glass head"><div class="titles"><h1>Back up files</h1><span class="sub">Copy someone's files to another drive before a repair or wipe, and put them back after</span></div></div>
         <div class="glass card wb-pad">
           <div class="wb-form"><span>Whose files</span><select id="bkUser"></select></div>
           <div class="wb-form"><span>Copy to</span><span class="grow muted" id="bkDir">Pick another drive</span><button class="btn sm" id="bkPick"><svg class="i"><use href="#i-folder"/></svg>Choose</button></div>
-          <p class="muted small">Copies Desktop, Documents, Pictures, Videos, Music, Downloads, Favorites and OneDrive. Saved browser passwords, app data and files kept elsewhere are not included.</p>
+          <div id="bkLook"></div>
+          <p class="muted small">Saved browser passwords, bookmarks and app data are not included.</p>
           <div class="wb-form"><button class="btn primary" id="bkGo" disabled><svg class="i"><use href="#i-save"/></svg>Copy files</button><span id="bkRes" class="muted"></span></div>
         </div>
         <div class="glass prog hidden" id="bkProg"><div class="top"><span class="lbl">Copying</span><span class="nums"></span></div><div class="bar"><div class="fill"></div></div><div class="line"></div></div>
+        <div class="glass card wb-pad" id="pbCard">
+          <div class="wb-form"><div class="grow"><b>Put files back</b><div class="muted small">After a wipe or on a new PC. Copies a backup into the right folders. Files already on this PC are never replaced.</div></div><button class="btn sm ghost" id="pbPick">Look elsewhere</button><button class="btn" id="pbFind">Find backups</button></div>
+          <div id="pbBox"></div>
+        </div>
+        <div class="glass prog hidden" id="pbProg"><div class="top"><span class="lbl">Putting files back</span><span class="nums"></span></div><div class="bar"><div class="fill"></div></div><div class="line"></div></div>
       </section>
 
       <!-- Keys and encryption -->

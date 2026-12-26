@@ -51,9 +51,10 @@ const settings = () => { try { return JSON.parse(rd(inKit('Data', 'settings.json
       if (!page) look();
       if (!page) throw new Error(`no page to test, running: ${running()}`);
       await sleep(5000); const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
-      const got = new Promise((r) => (ws.onmessage = (m) => r(JSON.parse(m.data).result.result.value)));
-      ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { returnByValue: true, expression: "window.confirm=()=>true;const r=document.querySelector('#updBackRow');const s=!r.classList.contains('hidden')+' '+document.querySelector('#updBackVer').textContent;document.querySelector('#updBack').click();s" } }));
-      const seen = await got; ok('the Go back button works', seen === `true ${want}` && await until(() => version() === want, 60) && await until(() => settings().skipVersion === '99.1.0', 60) && running(), `button: ${seen}, now ${version()}`);
+      // answers are matched by number, because the browser also sends messages of its own. The click waits, so the answer gets out before the app closes.
+      const ask = (id, expression) => new Promise((res) => { const t = setTimeout(() => res(null), 10000), on = (m) => { const d = JSON.parse(m.data); if (d.id !== id) return; clearTimeout(t); ws.removeEventListener('message', on); if (!d.result || d.result.exceptionDetails) console.log('answer:', m.data.slice(0, 400)); res(d.result && d.result.result ? d.result.result.value : null); }; ws.addEventListener('message', on); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { returnByValue: true, expression } })); });
+      let got = null; for (let i = 1; i <= 5 && !got; i++) { got = await ask(i, "(()=>{const r=document.querySelector('#updBackRow'),v=document.querySelector('#updBackVer').textContent;if(!v)return null;window.confirm=()=>true;setTimeout(()=>document.querySelector('#updBack').click(),1000);return !r.classList.contains('hidden')+' '+v})()"); if (!got) await sleep(3000); }
+      const seen = got; ok('the Go back button works', seen === `true ${want}` && await until(() => version() === want, 60) && await until(() => settings().skipVersion === '99.1.0', 60) && running(), `button: ${seen}, now ${version()}`);
     } catch (e) { ok('the Go back button works', false, e.stack); }
   }
   console.log('folder:', fs.readdirSync(kit).filter((f) => !/\.(dll|pak|bin|dat|json)$/.test(f)).join(', '), '\nlog:', rd(path.join(tmp, 'pc-workbench-update.log')), '\nupdates:', fs.readdirSync(inKit('Updates')).join(', '), '\nsettings:', JSON.stringify(settings()));

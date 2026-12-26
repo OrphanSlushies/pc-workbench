@@ -101,25 +101,78 @@
   }
 
   /* ── backup ── */
-  let users = null, tgt = null;
-  const bkReady = () => { $('#bkGo').disabled = !(tgt && $('#bkUser').value); };
-  async function loadBackup() { if (users) return; try { users = await B.users(); $('#bkUser').innerHTML = users.map((u) => `<option value="${esc(u)}">${esc(u)}</option>`).join(''); bkReady(); } catch (e) { toast(e.message); } }
-  $('#bkPick').addEventListener('click', async () => { try { const r = await B.target(); if (r) { tgt = r; $('#bkDir').textContent = r.dir + (r.free != null ? ` · ${fmtBytes(r.free)} free` : ''); bkReady(); } } catch (e) { toast(e.message); } });
+  let users = null, tgt = null, seen = null, extras = new Set();
+  const bkReady = () => { $('#bkGo').disabled = !(tgt && $('#bkUser').value && seen); };
+  const letter = (p) => String(p).slice(0, 2).toUpperCase();
+  async function loadBackup() { if (users) return; try { users = await B.users(); const opts = users.map((u) => `<option value="${esc(u)}">${esc(u)}</option>`).join(''); $('#bkUser').innerHTML = opts; lookBackup(); } catch (e) { toast(e.message); } }
+  // what will be copied for this person, what else is on the PC, and what to check by hand
+  async function lookBackup() {
+    const u = $('#bkUser').value; if (!u) return; seen = null; extras = new Set(); bkReady(); $('#bkLook').innerHTML = loading('Looking for their folders…');
+    try { const r = await B.look(u); if ($('#bkUser').value !== u) return; seen = r; paintLook(); } catch (e) { if ($('#bkUser').value === u) $('#bkLook').innerHTML = errBox(e.message); } bkReady();
+  }
+  function paintLook() {
+    const same = (p) => tgt && letter(p) === letter(tgt.dir), moved = seen.folders.filter((f) => f.moved);
+    const warn = [...moved.filter((f) => same(f.path)).map((f) => `${f.name} is already on ${letter(f.path)} (${f.path}), so it won't be copied there. Pick a different drive to include it.`), ...seen.away.map((f) => `${f.name} was moved to ${f.path}, which can't be opened now. Connect that drive, then choose this person again.`), ...seen.notes];
+    $('#bkLook').innerHTML = `<p class="small"><b>Will be copied:</b> ${esc(seen.folders.filter((f) => !same(f.path)).map((f) => (f.moved ? `${f.name} (moved to ${f.path})` : f.name)).join(', ') || 'nothing yet')}</p>${
+      seen.extras.length ? `<div class="small"><b>Also found.</b> <span class="muted">Tick what belongs to this person.</span></div>${seen.extras.map((x) => `<label class="wb-pick"><input type="checkbox" value="${esc(x.path)}"${extras.has(x.path) ? ' checked' : ''}><span class="grow small mono">${esc(x.path)}</span></label>`).join('')}` : ''}${
+      warn.map((w) => `<div class="wb-form"><span class="badge warn" style="width:auto">Check</span><div class="grow small">${esc(w)}</div></div>`).join('')}`;
+    $$('#bkLook input').forEach((i) => i.addEventListener('change', () => (i.checked ? extras.add(i.value) : extras.delete(i.value))));
+  }
+  $('#bkUser').addEventListener('change', lookBackup);
+  $('#bkPick').addEventListener('click', async () => { try { const r = await B.target(); if (r) { tgt = r; $('#bkDir').textContent = r.dir + (r.free != null ? ` · ${fmtBytes(r.free)} free` : ''); if (seen) paintLook(); bkReady(); } } catch (e) { toast(e.message); } });
   $('#bkGo').addEventListener('click', async () => {
-    const u = $('#bkUser').value, out = $('#bkRes'), p = $('#bkProg'); let end = null; busy($('#bkGo'), true); $('#bkPick').disabled = true;
+    const u = $('#bkUser').value, more = [...extras], out = $('#bkRes'), p = $('#bkProg'); let end = null; busy($('#bkGo'), true); $('#bkPick').disabled = $('#bkUser').disabled = true;
     out.className = 'muted'; out.textContent = 'Measuring…';
     try {
-      const m = await B.measure(u);
+      const m = await B.measure(u, more);
       if (tgt.free != null && m.size >= tgt.free) throw new Error(`Needs ${fmtBytes(m.size)}, but only ${fmtBytes(tgt.free)} is free.`);
       if (!confirm(`Copy ${plural(m.files, 'file')} (${fmtBytes(m.size)}) from ${u} to ${tgt.dir}?`)) { out.textContent = ''; return; }
       out.textContent = ''; window.WB.job('backup', { label: `Copying ${u}'s files`, view: 'backup' });
       const off = B.onCopy((x) => { window.WB.job('backup', { pct: (x.index / x.total) * 100, nums: `${x.index + 1} of ${x.total} folders` }); bar(p, true, `Copying ${x.name}…`); $('.fill', p).style.width = `${(x.index / x.total) * 100}%`; $('.nums', p).textContent = `${x.index + 1} of ${x.total} folders`; });
-      let r; try { r = await B.backup(u); } finally { off(); bar(p, false); }
+      let r; try { r = await B.backup(u, more); } finally { off(); bar(p, false); }
       out.className = r.bad.length ? 'bad' : 'good'; end = { ok: !r.bad.length, text: r.bad.length ? `Some of ${u}'s files did NOT copy` : `Copied ${plural(r.files, 'file')} for ${u}` };
-      out.innerHTML = `${r.bad.length ? `Some files did NOT copy from: ${esc(r.bad.join(', '))}. Don't wipe this PC yet.` : `Copied ${plural(r.files, 'file')} (${fmtBytes(r.size)}). Open the copy and check a few files.`} <a id="bkOpen">Open the copy</a>`;
+      out.innerHTML = `${r.bad.length ? `Some files did NOT copy from: ${esc(r.bad.join(', '))}. Don't wipe this PC yet.` : `Copied ${plural(r.files, 'file')} (${fmtBytes(r.size)}). Open the copy and check a few files.`}${r.left.length ? ` <span class="bad">Not included: ${esc(r.left.map((x) => `${x.name} (${x.path})`).join(', '))}.</span>` : ''} <a id="bkOpen">Open the copy</a>`;
       $('#bkOpen').addEventListener('click', () => B.reveal(r.dest));
-    } catch (e) { end = { ok: false, text: `Backup stopped: ${e.message}` }; out.className = 'bad'; out.textContent = e.message; } finally { window.WB.jobEnd('backup', end); busy($('#bkGo'), false); $('#bkPick').disabled = false; bkReady(); }
+    } catch (e) { end = { ok: false, text: `Backup stopped: ${e.message}` }; out.className = 'bad'; out.textContent = e.message; } finally { window.WB.jobEnd('backup', end); busy($('#bkGo'), false); $('#bkPick').disabled = $('#bkUser').disabled = false; bkReady(); }
   });
+
+  /* ── put files back ── */
+  let packs = null, plan = null;
+  const day = (t) => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  async function findPacks(pick) {
+    const b = pick ? $('#pbPick') : $('#pbFind'); busy(b, true); if (!pick) $('#pbBox').innerHTML = loading('Looking on every drive…');
+    try { packs = await B.backups(!!pick); await loadBackup(); paintPacks(); } catch (e) { if (pick) toast(e.message); else $('#pbBox').innerHTML = errBox(e.message); } busy(b, false);
+  }
+  function paintPacks() {
+    if (!packs.length) { $('#pbBox').innerHTML = '<p class="muted small">No backups found. Plug in the drive that has the PC-Backup folder, then try again. In a folder of its own? Choose Look elsewhere.</p>'; return; }
+    $('#pbBox').innerHTML = `<div class="wb-form"><span>Backup</span><select id="pbSel">${packs.map((p, i) => `<option value="${i}">${esc(p.label)}, ${esc(day(p.at))} (${esc(letter(p.dir))})</option>`).join('')}</select></div>
+      <div class="wb-form"><span>Give to</span><select id="pbUser">${(users || []).map((u) => `<option value="${esc(u)}">${esc(u)}</option>`).join('')}</select><span class="muted small">Someone missing? Have them sign in to Windows once first.</span></div><div id="pbPlan"></div>`;
+    const guess = () => { const u = (users || []).find((x) => x.toLowerCase() === packs[$('#pbSel').value].user.toLowerCase()); if (u) $('#pbUser').value = u; };
+    $('#pbSel').addEventListener('change', () => { guess(); lookPack(); }); $('#pbUser').addEventListener('change', lookPack); guess(); lookPack();
+  }
+  async function lookPack() {
+    const dir = packs[$('#pbSel').value].dir, u = $('#pbUser').value, box = $('#pbPlan'); if (!u) return; plan = null; box.innerHTML = loading('Comparing with this PC…');
+    const still = () => $('#pbPlan') === box && packs[$('#pbSel').value].dir === dir && $('#pbUser').value === u;
+    try { const r = await B.putLook(dir, u); if (!still()) return; plan = { dir, u, rows: r }; } catch (e) { if (still()) box.innerHTML = errBox(e.message); return; }
+    box.innerHTML = plan.rows.map((x) => `<label class="wb-pick"><input type="checkbox" value="${esc(x.name)}"${x.fresh && !x.cloud ? ' checked' : ''}${x.fresh ? '' : ' disabled'}><span class="grow"><b>${esc(x.name)}</b> <span class="muted small">to ${esc(x.to)}</span><span class="wb-desc muted small">${
+      x.fresh ? `${plural(x.fresh, 'file')} (${fmtBytes(x.size)}) to put back` : 'Nothing to put back'}${x.same ? `, ${x.same.toLocaleString()} already here` : ''}${x.other ? `, ${x.other.toLocaleString()} different on this PC and left alone` : ''}${x.cloud ? '. OneDrive brings its files back by itself once they sign in. Tick this only if they don\'t use it any more.' : ''}</span></span></label>`).join('')
+      + '<div class="wb-form"><button class="btn primary" id="pbGo">Put files back</button><span id="pbRes" class="muted"></span></div>';
+    const ready = () => { $('#pbGo').disabled = !$$('#pbPlan input:checked').length; }; $$('#pbPlan input').forEach((i) => i.addEventListener('change', ready)); ready();
+    $('#pbGo').addEventListener('click', putBack);
+  }
+  async function putBack() {
+    const { dir, u, rows } = plan, names = $$('#pbPlan input:checked').map((i) => i.value), L = rows.filter((x) => names.includes(x.name)), out = $('#pbRes'), p = $('#pbProg'); let end = null;
+    if (!confirm(`Put ${plural(L.reduce((a, x) => a + x.fresh, 0), 'file')} (${fmtBytes(L.reduce((a, x) => a + x.size, 0))}) back into ${u}'s folders? Nothing on this PC is replaced.`)) return;
+    const lock = (on) => { $$('#pbBox select, #pbPlan input, #pbFind, #pbPick').forEach((x) => (x.disabled = on)); busy($('#pbGo'), on); }; lock(true); out.textContent = '';
+    window.WB.job('putback', { label: `Putting ${u}'s files back`, view: 'backup' });
+    const off = B.onCopy((x) => { const pct = (x.index / x.total) * 100, nums = `${x.index + 1} of ${plural(x.total, 'folder')}`; window.WB.job('putback', { pct, nums }); bar(p, true, `Copying ${x.name}…`); $('.fill', p).style.width = `${pct}%`; $('.nums', p).textContent = nums; });
+    try {
+      const r = await B.putBack(dir, u, names); out.className = r.bad.length ? 'bad' : 'good';
+      end = { ok: !r.bad.length, text: r.bad.length ? `Some of ${u}'s files were NOT put back` : `Put back ${plural(r.files, 'file')} for ${u}` };
+      out.textContent = `Put back ${plural(r.files, 'file')} (${fmtBytes(r.size)}).${r.other ? ` ${plural(r.other, 'file')} already on this PC with the same name but different contents, such as ${r.names[0]}, left as they were. The backup still has its copies.` : ''}${r.bad.length ? ` Some did NOT copy from: ${r.bad.join(', ')}. Keep the backup and try again.` : ' Keep the backup until the owner has checked.'}`;
+    } catch (e) { end = { ok: false, text: `Putting files back stopped: ${e.message}` }; out.className = 'bad'; out.textContent = e.message; } finally { off(); bar(p, false); window.WB.jobEnd('putback', end); lock(false); $$('#pbPlan input').forEach((i) => (i.disabled = !rows.find((x) => x.name === i.value).fresh)); }
+  }
+  $('#pbFind').addEventListener('click', () => findPacks()); $('#pbPick').addEventListener('click', () => findPacks(true));
   $('#blShow').addEventListener('click', async () => {
     const box = $('#blBox');
     if (box.innerHTML) { box.innerHTML = ''; $('#blShow').textContent = 'Show'; return; }

@@ -7,8 +7,10 @@ const { cmpVer, cleanLine } = require('./lib');
 const { hashFile } = require('./online');
 const iso = require('./iso');
 const job = require('./job');
+const bk = require('./backup');
 const drivers = require('./drivers');
 const hw = require('./hwtest');
+const crashes = require('./crashes');
 const enc = require('./encrypt');
 const winkey = require('./winkey');
 const names = require('./names');
@@ -37,10 +39,12 @@ Read-Part 'Memory' { @(Get-CimInstance Win32_PhysicalMemory | ForEach-Object { @
 Read-Part 'Memory slots' { [int](Get-CimInstance Win32_PhysicalMemoryArray | Measure-Object MemoryDevices -Sum).Sum }
 '@@P Checking drives…'
 Read-Part 'Drives' { @(Get-PhysicalDisk | ForEach-Object { @{ name = $_.FriendlyName; health = "$($_.HealthStatus)"; size = [double]$_.Size; media = "$($_.MediaType)" } }) }
+Read-Part 'Drive wear' { @(Get-PhysicalDisk | ForEach-Object { $d = $_; $r = $d | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue; if ($r) { @{ name = [string]$d.FriendlyName; media = "$($d.MediaType)"; wear = $r.Wear; temp = $r.Temperature; hours = $r.PowerOnHours; bad = $r.ReadErrorsUncorrected } } }) }
 Read-Part 'Free space' { @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object { @{ id = $_.DeviceID; size = [double]$_.Size; free = [double]$_.FreeSpace } }) }
 Read-Part 'Drive errors' { Measure-Event @{ LogName = 'System'; ProviderName = 'disk'; Level = 1, 2, 3; StartTime = $since } }
 '@@P Looking for crashes…'
 Read-Part 'Blue screens' { Measure-Event @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WER-SystemErrorReporting'; Id = 1001; StartTime = $since } }
+Read-Part 'Crash codes' { @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WER-SystemErrorReporting'; Id = 1001; StartTime = $since } -MaxEvents 10 -ErrorAction SilentlyContinue | ForEach-Object { @{ at = (Format-Day $_.TimeCreated); text = [string]$_.Properties[0].Value } }) }
 Read-Part 'Sudden shutdowns' { Measure-Event @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 41; StartTime = $since } }
 Read-Part 'Devices' { @(Get-CimInstance Win32_PnPEntity -Filter 'ConfigManagerErrorCode <> 0' | ForEach-Object { @{ name = [string]$_.Name; code = [int]$_.ConfigManagerErrorCode } }) }
 '@@P Checking security…'
@@ -62,6 +66,11 @@ function findings(h, now = Date.now()) {
   const f = [];
   const add = (level, text, go) => f.push({ level, text, go: go || '' });
   for (const d of arr(h.Drives)) if (d.health && d.health !== 'Healthy') add('fix', `Drive "${d.name}" reports ${d.health}. Back up now, before any repair.`, 'backup');
+  for (const d of arr(h['Drive wear'])) {
+    if (d.wear >= 80 && d.wear <= 255) add(d.wear >= 100 ? 'fix' : 'check', `Drive "${d.name}" has used ${d.wear}% of its rated life.${d.wear >= 100 ? ' Back up now and plan to replace it.' : ' Keep a backup and plan ahead.'}`, 'backup');
+    if (d.bad > 0) add('fix', `Drive "${d.name}" couldn't read some data (${Number(d.bad).toLocaleString('en-US')} errors). Back up now, before any repair.`, 'backup');
+    if (d.temp >= (d.media === 'HDD' ? 55 : 70) && d.temp < 120) add('check', `Drive "${d.name}" is hot: ${d.temp} °C. Check the fans and vents.`);
+  }
   if (h['Drive errors'] > 0) add('check', `${h['Drive errors']} drive warnings in the last 30 days. Check it with CrystalDiskInfo and back up.`, 'tools');
   for (const v of arr(h['Free space'])) {
     if (!(v.size > 0)) continue;
@@ -70,7 +79,7 @@ function findings(h, now = Date.now()) {
   }
   const mem = h.Computer && h.Computer.mem;
   if (mem && mem / 1073741824 < 6) add('check', `Only ${gb(mem)} GB of memory. This is a likely cause of slowness. See Memory below for whether it can be upgraded.`);
-  if (h['Blue screens'] > 0) add('fix', `${h['Blue screens']} blue screens in the last 30 days. Open BlueScreenView before cleaning up.`, 'tools');
+  if (h['Blue screens'] > 0) { const s = crashes.summary(crashes.list(h['Crash codes'])); add('fix', `${h['Blue screens']} blue screen${h['Blue screens'] === 1 ? '' : 's'} in the last 30 days. ${s ? s.text : 'Open BlueScreenView before cleaning up.'}`, s ? s.go : 'tools'); }
   if (h['Sudden shutdowns'] > 0) add('check', `${h['Sudden shutdowns']} sudden shutdowns in the last 30 days. Check power, heat and battery.`);
   for (const d of arr(h.Devices)) add('check', d.code === 22 ? `Device turned off: ${d.name || 'Unknown device'}` : `Device problem: ${d.name || 'Unknown device'} (code ${d.code}). Usually a driver.`, d.code === 22 ? '' : 'drv');
   if (h['Microsoft Defender'] === false) {
@@ -87,13 +96,19 @@ function findings(h, now = Date.now()) {
   return f.sort((a, b) => (a.level === 'fix' ? 0 : 1) - (b.level === 'fix' ? 0 : 1));
 }
 
+// what the drive itself reports, when it does. Two drives with the same name can't be told apart, so they're left out.
+function wearText(h, d) {
+  const L = arr(h['Drive wear']).filter((x) => x.name === d.name), x = L[0]; if (L.length !== 1) return '';
+  return `${x.wear > 0 && x.wear <= 255 && d.media !== 'HDD' ? `, ${x.wear}% of its life used` : ''}${x.temp > 0 && x.temp < 120 ? `, ${x.temp} °C` : ''}${x.hours > 0 ? `, ${Number(x.hours).toLocaleString('en-US')} hours on` : ''}`;
+}
 function healthTables(h) {
   const form = { 8: 'DIMM (desktop, replaceable)', 12: 'SODIMM (laptop, usually replaceable)' };
-  const w = h.Windows || {}, c = h.Computer || {}, b = h.BIOS || {};
+  const w = h.Windows || {}, c = h.Computer || {}, b = h.BIOS || {}, blue = crashes.list(h['Crash codes']);
   return [
     { title: 'Computer', rows: [['Name', h.pc], ['Model', c.model && c.maker && !String(c.model).toLowerCase().startsWith(String(c.maker).toLowerCase()) ? `${c.maker} ${c.model}` : c.model], ['Processor', h.Processor], ['Graphics', arr(h.Graphics).join(', ')], ['Windows', w.caption ? `${w.caption} (build ${w.build})` : ''], ['BIOS', b.version ? `${b.version}${b.date ? `, ${b.date.slice(0, 10)}` : ''}` : ''], ['Last start', (w.boot || '').replace('T', ' ')]] },
     { title: 'Memory', rows: [['Slots', `${arr(h.Memory).length} used of ${h['Memory slots'] ?? '?'} reported`], ...arr(h.Memory).map((m) => [m.slot, `${gb(m.size)} GB, ${m.speed} MT/s, ${form[m.form] || 'may be built in, so check the model before buying'}`])] },
-    { title: 'Drives', rows: [...arr(h.Drives).map((d) => [d.name, `${gb(d.size)} GB ${d.media}, health: ${d.health}`]), ...arr(h['Free space']).filter((v) => v.size > 0).map((v) => [v.id, `${gb(v.free)} GB free of ${gb(v.size)} GB`])] },
+    { title: 'Drives', rows: [...arr(h.Drives).map((d) => [d.name, `${gb(d.size)} GB ${d.media}, health: ${d.health}${wearText(h, d)}`]), ...arr(h['Free space']).filter((v) => v.size > 0).map((v) => [v.id, `${gb(v.free)} GB free of ${gb(v.size)} GB`])] },
+    ...(blue.length ? [{ title: 'Blue screens', rows: blue.map((x) => [x.at.replace('T', ' ').slice(0, 16), `${x.name} (${x.code}): ${x.why}.`]) }] : []),
     { title: 'Startup programs', rows: [['Count', String(arr(h['Startup programs']).length)], ['Names', arr(h['Startup programs']).join(', ')]] },
   ];
 }
@@ -243,7 +258,6 @@ ${DONE('Clock synced. Check that the time zone is right too.')}`,
 };
 
 /* ───────────────────────── backup + BitLocker ───────────────────────── */
-const PERSONAL = ['Desktop', 'Documents', 'Pictures', 'Videos', 'Music', 'Downloads', 'Favorites'];
 const driveOf = (p) => { const m = String(p).match(/^([A-Za-z]):/); return m ? m[1].toUpperCase() : String(p).startsWith('\\\\') ? '\\\\' : ''; };
 const goodTarget = (src, dst) => !!driveOf(dst) && driveOf(src) !== driveOf(dst);
 const BITLOCKER = `
@@ -422,12 +436,12 @@ function register(ctx) {
 
   /* backup */
   const usersDir = () => path.join((process.env.SystemDrive || 'C:') + '\\', 'Users');
-  const folders = async (user) => {
-    if (path.basename(user) !== user || !user || user === '..') throw new Error('Unknown user');
-    const base = path.join(usersDir(), user);
-    const ents = await fsp.readdir(base, { withFileTypes: true });
-    return ents.filter((e) => e.isDirectory() && !e.isSymbolicLink() && (PERSONAL.includes(e.name) || /^OneDrive/i.test(e.name))).map((e) => path.join(base, e.name));
-  };
+  const profileOf = (user) => { if (typeof user !== 'string' || path.basename(user) !== user || /[\\/:]/.test(user) || !user || user === '..' || user === '.') throw new Error('Unknown user'); return path.join(usersDir(), user); };
+  // where this person's folders really are, and what else is on the PC
+  const lookAt = async (user) => { const profile = profileOf(user), raw = await runPs(bk.placesScript(profile)).catch(() => null); return { user, ...(await bk.look({ profile, raw, kit })) }; };
+  let seen = null;
+  const seenFor = async (user) => (seen && seen.user === user ? seen : (seen = await lookAt(user)));
+  handle('bench:look', async (user) => (seen = await lookAt(user)));
   handle('bench:users', async () => (await fsp.readdir(usersDir(), { withFileTypes: true })).filter((e) => e.isDirectory() && !e.isSymbolicLink() && !/^(Public|Default|Default User|All Users)$/i.test(e.name)).map((e) => e.name));
   let target = null;
   handle('bench:target', async () => {
@@ -438,23 +452,63 @@ function register(ctx) {
     let free = null; try { const s = await fsp.statfs(target); free = Number(s.bavail) * Number(s.bsize); } catch { /* unknown */ }
     return { dir: target, free };
   });
-  handle('bench:measure', async (user) => { let size = 0, files = 0; for (const f of await folders(user)) { const m = await measure(f); size += m.size; files += m.files; } return { size, files }; });
-  handle('bench:backup', once('Backup', async (user) => {
+  handle('bench:measure', async (user, extras) => { let size = 0, files = 0; for (const f of bk.items(await seenFor(user), extras, target).copy) { const m = await measure(f.path); size += m.size; files += m.files; } return { size, files }; });
+  handle('bench:backup', once('Backup', async (user, extras) => {
     if (!target) throw new Error('Pick where the copy goes first.');
-    const list = await folders(user);
-    let need = 0; for (const f of list) need += (await measure(f)).size;
-    try { const s = await fsp.statfs(target); if (need >= Number(s.bavail) * Number(s.bsize)) throw new Error('NOROOM'); } catch (e) { if (e.message === 'NOROOM') throw new Error('Not enough room on that drive.'); }
+    const s = await seenFor(user), { copy, same } = bk.items(s, extras, target);
+    if (!copy.length) throw new Error('There is nothing to copy to that drive.');
+    let need = 0; for (const f of copy) { f.had = await measure(f.path); need += f.had.size; }
+    try { const v = await fsp.statfs(target); if (need >= Number(v.bavail) * Number(v.bsize)) throw new Error('NOROOM'); } catch (e) { if (e.message === 'NOROOM') throw new Error('Not enough room on that drive.'); }
     const d = new Date(), p = (n) => String(n).padStart(2, '0');
     const dest = path.join(target, `PC-Backup-${safeName(os.hostname())}-${safeName(user)}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`);
-    const bad = [];
-    for (let k = 0; k < list.length; k++) {
-      const name = path.basename(list[k]);
-      send('bench:copy', { index: k, total: list.length, name });
-      const r = await runProc('robocopy.exe', [list[k], path.join(dest, name), '/E', '/XJ', '/R:1', '/W:1', '/COPY:DAT', '/DCOPY:T', '/MT:8', '/NP', '/NFL', '/NDL']);
-      if (r.code < 0 || r.code >= 8) bad.push(name);
+    const bad = []; let files = 0, size = 0;
+    await fsp.mkdir(dest, { recursive: true });
+    // written first, so even a copy that gets cut short can be put back
+    await fsp.writeFile(path.join(dest, bk.INFO), JSON.stringify({ v: 1, user, pc: os.hostname(), at: +d, items: copy.map((f) => ({ name: f.name, to: f.to, from: f.path })) }, null, 2));
+    for (let k = 0; k < copy.length; k++) {
+      const f = copy[k], to = path.join(dest, f.name);
+      send('bench:copy', { index: k, total: copy.length, name: f.name });
+      const r = await runProc('robocopy.exe', bk.copyArgs(f.path, to)), got = await measure(to).catch(() => ({ size: 0, files: 0 }));
+      files += got.files; size += got.size;
+      if (r.code < 0 || r.code >= 8 || got.files < f.had.files) bad.push(f.name);
     }
-    const got = await measure(dest).catch(() => ({ size: 0, files: 0 }));
-    return { dest, bad, files: got.files, size: got.size };
+    return { dest, bad, files, size, left: [...same.map((f) => ({ name: f.name, path: f.path, why: 'same' })), ...s.away.map((f) => ({ ...f, why: 'away' }))] };
+  }));
+
+  /* putting a backup back */
+  let found = [];
+  handle('bench:backups', async (pick) => {
+    if (pick) {
+      const r = await dialog.showOpenDialog(getWin(), { title: 'Pick the backup folder. Its name starts with PC-Backup.', properties: ['openDirectory'] });
+      if (r.canceled || !r.filePaths[0]) return found;
+      const L = await bk.findIn(r.filePaths[0], true); if (!L.length) throw new Error("That isn't a backup made with PC Workbench.");
+      found = [...L, ...found.filter((x) => !L.some((y) => y.dir === x.dir))]; return found;
+    }
+    const sys = bk.drive(usersDir()), lists = await Promise.all([...'CDEFGHIJKLMNOPQRSTUVWXYZ'].map((c) => bk.findIn(`${c}:\\`, c !== sys).catch(() => [])));
+    found = lists.flat().sort((a, b) => b.at - a.at); return found;
+  });
+  const putPlan = async (dir, user, names) => {
+    const b = found.find((x) => x.dir === dir); if (!b) throw new Error('Pick the backup again.');
+    const profile = profileOf(user), raw = await runPs(bk.placesScript(profile)).catch(() => null), at = bk.places(raw && raw.found ? raw.places : {}, profile, process.env), out = [];
+    for (const x of b.items.filter((y) => !names || names.includes(y.name))) { const from = path.join(dir, x.name), to = bk.goesTo(x, at, profile); out.push({ ...x, from, to, cloud: x.to === 'OneDrive', ...(await bk.compare(from, to)) }); }
+    return out;
+  };
+  handle('bench:putLook', (dir, user) => putPlan(dir, user));
+  handle('bench:putBack', once('Putting files back', async (dir, user, names) => {
+    const plan = await putPlan(dir, user, arr(names)), need = {}, bad = [], other = []; let files = 0, size = 0, same = 0, differ = 0;
+    if (!plan.length) throw new Error('Tick at least one folder.');
+    for (const x of plan) need[bk.drive(x.to)] = { dir: x.to, size: ((need[bk.drive(x.to)] || {}).size || 0) + x.size };
+    for (const n of Object.values(need)) { let free = Infinity; try { const v = await fsp.statfs(path.parse(n.dir).root); free = Number(v.bavail) * Number(v.bsize); } catch { /* unknown */ } if (n.size + 1e9 > free) throw new Error(`Not enough room on ${n.dir.slice(0, 2)}. It needs ${gb(n.size, 1)} GB, plus 1 GB to spare.`); }
+    for (let k = 0; k < plan.length; k++) {
+      const x = plan[k]; send('bench:copy', { index: k, total: plan.length, name: x.name });
+      // compared again here, because two folders can go back to the same place
+      const was = await bk.compare(x.from, x.to);
+      // only files that aren't there yet: nothing on this PC is replaced
+      const r = await runProc('robocopy.exe', bk.copyArgs(x.from, x.to, ['/XC', '/XN', '/XO'])), now = await bk.compare(x.from, x.to);
+      files += was.fresh - now.fresh; size += was.size - now.size; same += was.same; differ += now.other; other.push(...now.names);
+      if (r.code < 0 || r.code >= 8 || now.fresh || now.unread) bad.push(x.name);
+    }
+    return { user, files, size, bad, same, other: differ, names: other.slice(0, 5), places: plan.map((x) => x.to) };
   }));
   handle('bench:reveal', (p) => { if (target && String(p).startsWith(target)) shell.openPath(p); return true; });
   let keyMemo = null;

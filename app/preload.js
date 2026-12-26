@@ -43,7 +43,7 @@ contextBridge.exposeInMainWorld('hk', {
   bench: {
     health: () => call('bench:health'), report: () => call('bench:report'), gpu: () => call('bench:gpu'), intelGet: (u, v) => call('bench:intelGet', u, v),
     repairs: () => call('bench:repairs'), repair: (id) => call('bench:repair', id),
-    users: () => call('bench:users'), target: () => call('bench:target'), measure: (u) => call('bench:measure', u), backup: (u) => call('bench:backup', u), reveal: (p) => call('bench:reveal', p), bitlocker: () => call('bench:bitlocker'),
+    users: () => call('bench:users'), target: () => call('bench:target'), look: (u) => call('bench:look', u), measure: (u, x) => call('bench:measure', u, x), backup: (u, x) => call('bench:backup', u, x), backups: (pick) => call('bench:backups', pick), putLook: (d, u) => call('bench:putLook', d, u), putBack: (d, u, n) => call('bench:putBack', d, u, n), reveal: (p) => call('bench:reveal', p), bitlocker: () => call('bench:bitlocker'),
     tools: () => call('bench:tools'), toolOpen: (n, f) => call('bench:toolOpen', n, f), toolsGet: (n) => call('bench:toolsGet', n), mine: () => call('bench:mine'), mineOpen: (r) => call('bench:mineOpen', r), folder: (n) => call('bench:folder', n),
     apps: () => call('bench:apps'), install: (ids) => call('bench:install', ids), appsSave: (ids) => call('bench:appsSave', ids), debloat: () => call('bench:debloat'), debloatCopy: () => call('bench:debloatCopy'), debloatUpdate: () => call('bench:debloatUpdate'),
     hwGet: () => call('bench:hwGet'), hwSet: (id, ok, n) => call('bench:hwSet', id, ok, n), battery: () => call('bench:battery'),
