@@ -38,6 +38,7 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 **Set up and tidy**
 - Install the usual apps on a new PC in one go, or save their installers on the USB drive for PCs without internet
 - Remove Windows clutter with [Win11Debloat](https://github.com/Raphire/Win11Debloat), with a saved copy for PCs without internet
+- **Disk space:** see what's filling a drive as a ring chart and a list, and go into any folder
 - Uninstall apps with their leftovers, manage startup apps, clean up junk files and view app caches
 
 ## Screenshots
@@ -81,6 +82,7 @@ Taken with sample data.
 | | |
 |---|---|
 | ![Install the usual apps in one go](screenshots/new-pc-setup.jpg)<br>Install the usual apps in one go | ![Uninstall apps and their leftovers](screenshots/installed-apps.jpg)<br>Uninstall apps and their leftovers |
+| ![See what fills a drive](screenshots/disk-space.jpg)<br>See what fills a drive |  |
 | ![Startup apps](screenshots/startup-apps.jpg)<br>Startup apps | ![Clean up](screenshots/clean-up.jpg)<br>Clean up |
 | ![Light style](screenshots/light-style.jpg)<br>Light style |  |
 

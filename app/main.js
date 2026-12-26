@@ -4,6 +4,7 @@ const cache = require('./cache');
 const bench = require('./bench');
 const online = require('./online');
 const iso = require('./iso');
+const disk = require('./disk');
 const elevate = require('./elevate');
 const path = require('path');
 const fs = require('fs');
@@ -797,7 +798,7 @@ function watchUpdates() {
 
 /* Online updates. On start: look on GitHub, download, and install by itself.
  * It never restarts the app once a repair, install, backup or clean-up has been started. */
-const CHANGES_PC = /^(wu:install|nv:download|wg:upgrade|apps:uninstall|temp:clear|junk:clean|startup:set|drv:intel|rb:empty|cache:(del|clear|save)|bench:(intelGet|repair|backup|target|toolsGet|install|appsSave|driveUpdate|isoGet|encOff|encAllow|drvSave|drvFix|drvBack|wifiRun|debloat|debloatUpdate|toolOpen|mineOpen|bitlocker))$/;
+const CHANGES_PC = /^(disk:trash|wu:install|nv:download|wg:upgrade|apps:uninstall|temp:clear|junk:clean|startup:set|drv:intel|rb:empty|cache:(del|clear|save)|bench:(intelGet|repair|backup|target|toolsGet|install|appsSave|driveUpdate|isoGet|encOff|encAllow|drvSave|drvFix|drvBack|wifiRun|debloat|debloatUpdate|toolOpen|mineOpen|bitlocker))$/;
 let touched = false, onlineBusy = null, benchApi = null;
 const autoOn = () => loadSettings().autoUpdate !== false;
 const patchSettings = (o) => { try { saveSettings({ ...loadSettings(), ...o }); } catch { /* read-only drive */ } };
@@ -1098,6 +1099,35 @@ handle('cache:addDir', async () => {
 });
 handle('cache:removeDir', (dir) => { const st = loadSettings(); st.cacheDirs = (st.cacheDirs || []).filter((d) => d !== dir); saveSettings(st); return true; });
 
+/* ───────────────────────── Disk space ───────────────────────── */
+const DRIVES_LIST = String.raw`
+$ErrorActionPreference = 'SilentlyContinue'
+$d = @(Get-CimInstance Win32_LogicalDisk | Where-Object { $_.DriveType -in 2,3 -and $_.Size } | ForEach-Object {
+  [pscustomobject]@{ id = $_.DeviceID; label = [string]$_.VolumeName; size = [double]$_.Size; free = [double]$_.FreeSpace; fs = [string]$_.FileSystem; removable = ($_.DriveType -eq 2) } })
+'@@R ' + (ConvertTo-Json -Compress -InputObject $d)
+`;
+handle('disk:drives', () => runPs(DRIVES_LIST));
+handle('disk:scan', (p) => {
+  if (!p || !/^[a-z]:\\/i.test(p)) throw new Error('Pick a drive or folder on this PC');
+  return disk.scan(p, (pr) => send('disk:progress', pr));
+});
+handle('disk:pick', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Scan a folder', properties: ['openDirectory'] });
+  return r.canceled ? null : r.filePaths[0];
+});
+handle('disk:cancel', () => disk.cancel());
+handle('disk:view', (p, depth) => disk.view(p, Math.max(1, Math.min(4, depth || 3))));
+handle('disk:types', () => disk.typeStats(14));
+handle('disk:reveal', (p) => { shell.showItemInFolder(p); return true; });
+handle('disk:ask', (p) => ({ blocked: disk.isProtected(p, KIT), cloud: disk.inCloud(p) }));
+handle('disk:trash', async (p) => {
+  if (disk.isProtected(p, KIT)) throw new Error("That's a system folder or someone's main folder, so it can't be deleted from here.");
+  const it = disk.info(p); if (!it) throw new Error("That isn't in this scan any more. Scan again.");
+  try { await shell.trashItem(p); } catch { throw new Error('Nothing was deleted. It may be open, too big for the Recycle Bin, or on a USB drive, which has none.'); }
+  disk.forget(p, it.size, it.files);
+  return { name: path.basename(p), size: it.size };
+});
+
 if (process.env.HK_TEST) { /* test harness */ } else if (process.platform === 'win32' && app.isPackaged && !process.argv.includes('--elevated') && !elevate.isElevated()) elevate.ask({ app, BrowserWindow, dialog });
 else if (!app.requestSingleInstanceLock()) app.quit();
 else {
@@ -1107,4 +1137,4 @@ else {
 }
 
 
-if (process.env.HK_TEST) module.exports = { WU_LIST, NV_INFO, APPS_LIST, RB_QUERY, RB_EMPTY, STARTUP_LIST, DRIVERS_LIST, startupSetScript, wuInstallScript, psStr, junkTargets };
+if (process.env.HK_TEST) module.exports = { DRIVES_LIST, WU_LIST, NV_INFO, APPS_LIST, RB_QUERY, RB_EMPTY, STARTUP_LIST, DRIVERS_LIST, startupSetScript, wuInstallScript, psStr, junkTargets };

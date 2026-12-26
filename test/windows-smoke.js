@@ -37,6 +37,12 @@ let bad = 0; const ok = (name, pass, info = '') => { if (!pass) bad++; console.l
   await test('update everything on the drive', 'hk.bench.driveUpdate()', () => true);
   await test('download a tool', "hk.bench.toolsGet(['Rufus','CrystalDiskInfo','Display Driver Uninstaller'])", (v) => v.every((x) => x.ok));
   await test('save an app installer', "hk.bench.appsSave(['7zip.7zip'])", (v) => v.every((x) => x.ok));
+  const dt = 'C:\\ds-test', js = (x) => JSON.stringify(x); fs.mkdirSync(dt + '\\sub\\deep', { recursive: true }); fs.writeFileSync(dt + '\\sub\\big.bin', Buffer.alloc(5e6, 1)); fs.writeFileSync(dt + '\\sub\\deep\\a.txt', 'x'.repeat(5000)); fs.writeFileSync(dt + '\\only-online.bin', '');
+  spawnSync('fsutil', ['sparse', 'setflag', dt + '\\only-online.bin']); fs.truncateSync(dt + '\\only-online.bin', 200e6); spawnSync('cmd', ['/c', 'mklink', '/J', dt + '\\loop', dt]);
+  await test('drives', 'hk.disk.drives()', (v) => v.length > 0 && v[0].size > v[0].free); await test('scan a folder', `hk.disk.scan(${js(dt)})`, (v) => v.files === 3 && v.size > 5e6 && v.size < 6e6);
+  await test('look inside it', `hk.disk.view(${js(dt + '\\sub')},3)`, (v) => v.children[0].name === 'big.bin' && v.children.length === 2, (v) => v.children.map((c) => [c.name, c.size]));
+  await test('delete to the Recycle Bin', `hk.disk.trash(${js(dt + '\\sub\\big.bin')})`, (v) => v.size >= 5e6 && !fs.existsSync(dt + '\\sub\\big.bin')); await test('sizes shrink after it', `hk.disk.view(${js(dt)},1)`, (v) => v.size < 1e6 && v.files === 2, (v) => [v.size, v.files]);
+  await test('scan the Windows folder', "hk.disk.scan('C:\\\\Windows')", (v) => v.files > 50000 && v.size > 5e9); { const r = await run("hk.disk.trash('C:\\\\Windows\\\\notepad.exe')"); ok('Windows files are protected', /system folder/.test(r.e || '') && fs.existsSync('C:\\Windows\\notepad.exe'), r); }
   await test('activity log', 'hk.bench.job()', (v) => v.log.length, (v) => v.log.map((x) => x.text));
   ok('no page errors', !errs.length, errs.join(' | ')); const ls = (d) => { try { return fs.readdirSync(path.join(kit, d)); } catch { return []; } }; console.log('Reports', ls('Reports'), ls("Reports/TEST's PC"), 'Drivers', ls('Drivers'), 'Tools', ls('Tools'), 'Installers', ls('Installers'));
   app.kill(); console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);

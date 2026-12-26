@@ -34,6 +34,11 @@ contextBridge.exposeInMainWorld('hk', {
     clear: (src) => call('cache:clear', src), reveal: (id) => call('cache:reveal', id), openDir: (src) => call('cache:openDir', src),
     addDir: () => call('cache:addDir'), removeDir: (d) => call('cache:removeDir', d), onProgress: (fn) => on('cache:progress', fn),
   },
+  disk: {
+    drives: () => call('disk:drives'), scan: (p) => call('disk:scan', p), pick: () => call('disk:pick'), cancel: () => call('disk:cancel'),
+    view: (p, d) => call('disk:view', p, d), types: () => call('disk:types'), reveal: (p) => call('disk:reveal', p), ask: (p) => call('disk:ask', p),
+    trash: (p) => call('disk:trash', p), onProgress: (fn) => on('disk:progress', fn),
+  },
   rb: { query: () => call('rb:query'), empty: () => call('rb:empty') },
   bench: {
     health: () => call('bench:health'), report: () => call('bench:report'), gpu: () => call('bench:gpu'), intelGet: (u, v) => call('bench:intelGet', u, v),

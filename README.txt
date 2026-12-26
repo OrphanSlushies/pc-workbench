@@ -1,4 +1,4 @@
-PC WORKBENCH v1.9.1
+PC WORKBENCH v1.10.0
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -37,6 +37,10 @@ UPDATES
 The app checks github.com/OrphanSlushies/pc-workbench each time it opens and
 updates itself. You can turn that off in Settings.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+1.10.0
+- New Disk space page, from PC Housekeeping. Scan a drive or folder and see what fills it as a ring chart, a list and a file types chart. Click a folder to go inside it.
+- Show any item in File Explorer or move it to the Recycle Bin. Windows, everyone's main folders and the PC Workbench folder are protected, and it warns before touching synced folders like OneDrive.
 
 1.9.1
 - Fixes the app not opening at all on some PCs, such as ones using the built-in Administrator account.
