@@ -27,7 +27,7 @@ async function describe(p) {
     return { key: p, path: p, id, name: path.basename(p).replace(/\.app$/i, ''), version: String(i.CFBundleShortVersionString || i.CFBundleVersion || ''), arch: archText(archs), store, apple: /^com\.apple\./i.test(id), date: new Date(st.birthtimeMs || st.mtimeMs).toISOString().slice(0, 10), publisher: store ? 'App Store' : (id.split('.')[1] || '').replace(/^./, (c) => c.toUpperCase()), user: p.startsWith(HOME) };
   } catch { return null; }
 }
-async function list() { return (await pool(await bundles(), 8, describe)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name)); }
+async function list() { return (await pool(await bundles(), 8, describe)).filter((a) => a && a.id !== 'com.orphanslushies.mac-workbench').sort((a, b) => a.name.localeCompare(b.name)); }
 
 async function dirSize(p) { const r = await run('/usr/bin/du', ['-skx', p], { timeout: 120000 }); return (parseInt(r.out.trim().split('\n').pop(), 10) || 0) * 1024; }
 
@@ -48,7 +48,8 @@ async function plan(app) {
 const running = async (p) => (await run('/usr/bin/pgrep', ['-f', `^${(p + '/Contents/').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`])).code === 0;
 async function quit(app) {
   if (!(await running(app.path))) return true;
-  await osa([`with timeout of 8 seconds`, `tell application id ${asStr(app.id)} to quit`, 'end timeout'], { timeout: 12000 });
+  // a normal Quit, so an app with unsaved work can still ask about it. This way needs no Automation permission.
+  await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', `ObjC.import('AppKit'); const L = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(${JSON.stringify(app.id)}); for (let i = 0; i < L.count; i++) L.objectAtIndex(i).terminate;`], { timeout: 12000 });
   for (let i = 0; i < 12; i++) { if (!(await running(app.path))) return true; await new Promise((r) => setTimeout(r, 700)); }
   return false;
 }
@@ -72,4 +73,11 @@ async function uninstall(app, paths, { shell, step = () => {} }) {
   return { key: app.key, name: app.name, ok, freed, folders, message: ok ? 'Moved to the Trash' : 'macOS blocked it. Turn on Mac Workbench under Privacy & Security > App Management, then try again.' };
 }
 
-module.exports = { list, describe, dirSize, plan, uninstall, running, quit, trash, exists, pool, leftovers };
+// the app's own icon, from the file its Info.plist names
+async function icon(p) {
+  const res = path.join(p, 'Contents/Resources'), i = await plistFile(path.join(p, 'Contents/Info.plist')); let n = String(i.CFBundleIconFile || i.CFBundleIconName || 'AppIcon'); if (!/\.icns$/i.test(n)) n += '.icns';
+  const out = path.join(os.tmpdir(), `mac-workbench-icon-${process.pid}-${Math.random().toString(36).slice(2)}.png`);
+  try { await run('/usr/bin/sips', ['-s', 'format', 'png', '-z', '64', '64', path.join(res, path.basename(n)), '--out', out], { timeout: 15000 }); return 'data:image/png;base64,' + (await fsp.readFile(out)).toString('base64'); } catch { return null; } finally { await fsp.rm(out, { force: true }).catch(() => {}); }
+}
+
+module.exports = { icon, list, describe, dirSize, plan, uninstall, running, quit, trash, exists, pool, leftovers };

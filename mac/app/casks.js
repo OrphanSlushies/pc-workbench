@@ -60,6 +60,7 @@ const hashFile = (file) => new Promise((res, rej) => { const h = crypto.createHa
 async function download(c, file, { fetcher, say = () => {} }) {
   if (!/^https:\/\//i.test(c.url)) throw new Error('Its download address isn\'t secure, so it was skipped.');
   const headers = {}; if (c.specs.referer) headers.referer = c.specs.referer;
+  if (c.specs.user_agent) headers['user-agent'] = /^:/.test(c.specs.user_agent) ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' : c.specs.user_agent;
   const r = await fetcher(c.url, { headers });
   if (!r.ok || !r.body) throw new Error(`Download failed (HTTP ${r.status}).`);
   const total = Number(r.headers.get('content-length')) || 0, h = crypto.createHash('sha256'), fd = await fsp.open(file, 'w');
@@ -86,7 +87,7 @@ async function open(file, work, c, fn) {
   const d = path.join(work, 'x' + Math.random().toString(36).slice(2, 8)); await fsp.mkdir(d);
   if (kind === 'dmg') {
     const r = await run('/usr/bin/hdiutil', ['attach', '-nobrowse', '-readonly', '-noautoopen', '-mountpoint', d, file], { timeout: 180000, input: 'Y\n' });
-    if (r.code !== 0) throw new Error("The disk image wouldn't open.");
+    if (r.code !== 0) throw new Error("The disk image wouldn't open.", { cause: r.err });
     try { return await fn(d); } finally { const e = await run('/usr/bin/hdiutil', ['detach', d]); if (e.code !== 0) await run('/usr/bin/hdiutil', ['detach', '-force', d]); }
   }
   const r = kind === 'zip' ? await run('/usr/bin/ditto', ['-x', '-k', file, d], { timeout: 300000 }) : await run('/usr/bin/tar', ['-xf', file, '-C', d], { timeout: 300000 });
@@ -98,7 +99,7 @@ async function open(file, work, c, fn) {
 /* who made it, and whether macOS accepts it */
 async function signer(p) { const r = await run('/usr/bin/codesign', ['-dv', '--verbose=2', p]); const m = (r.out + r.err).match(/^TeamIdentifier=(\S+)$/m); return m && m[1] !== 'not' ? m[1] : ''; }
 async function checkApp(p) {
-  const v = await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', p], { timeout: 180000 }); if (v.code !== 0) throw new Error("Its signature is missing or damaged, so it wasn't installed.");
+  const v = await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', p], { timeout: 180000 }); if (v.code !== 0) throw new Error("Its signature is missing or damaged, so it wasn't installed.", { cause: v.err });
   const s = await run('/usr/sbin/spctl', ['--assess', '--type', 'execute', p], { timeout: 180000 }); if (s.code !== 0) throw new Error("macOS doesn't accept this app, so it wasn't installed.");
   const team = await signer(p); if (!team) throw new Error("It isn't signed by a known developer, so it wasn't installed.");
   return team;

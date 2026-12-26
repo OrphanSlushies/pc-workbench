@@ -41,7 +41,7 @@ const RUN = {
   audio: async () => { await must('/usr/bin/killall coreaudiod', 'restart sound'); return done('Sound restarted.'); },
   bluetooth: async () => { await must('/usr/bin/pkill bluetoothd', 'restart Bluetooth'); return done('Bluetooth restarted. Devices reconnect in a few seconds.'); },
   printer: async () => { const r = await run('/usr/bin/cancel', ['-a', '-x']); if (r.code !== 0) await must('/usr/bin/cancel -a -x', 'clear the print queue'); return done('Print queue cleared.'); },
-  time: async () => { await must('/usr/sbin/systemsetup -setusingnetworktime on >/dev/null 2>&1; /usr/bin/sntp -sS time.apple.com', 'set the clock'); return done('Clock synced. Check that the time zone is right too.'); },
+  time: async () => { const r = await admin('/usr/sbin/systemsetup -setusingnetworktime on >/dev/null 2>&1; /usr/bin/sntp -sS time.apple.com', 'set the clock'); return r.code === 0 ? done('Clock synced. Check that the time zone is right too.') : { ok: false, msg: "Automatic time is on, but Apple's time server didn't answer. Some networks block it. Check the clock again in a few minutes." }; },
   rosetta: async (line) => { if ((await run('/usr/bin/arch', ['-x86_64', '/usr/bin/true'])).code === 0) return done('Rosetta is already installed.'); const r = await admin('/usr/sbin/softwareupdate --install-rosetta --agree-to-license', 'install Rosetta', { onLine: line }); return r.code === 0 ? done('Rosetta installed.') : { ok: false, msg: "Rosetta didn't install. Check the internet connection." }; },
 };
 async function repair(id, arm, line = () => {}) {

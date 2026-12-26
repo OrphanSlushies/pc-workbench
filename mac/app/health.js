@@ -29,7 +29,7 @@ async function crashes(list) {
     try {
       const fh = await fsp.open(r.file), b = Buffer.alloc(2048); await fh.read(b, 0, 2048, 0); await fh.close();
       const j = JSON.parse(b.toString('utf8').split('\n')[0]); if (String(j.bug_type) !== '309') continue; // 309 = an app crashed
-      const n = j.app_name || j.name || r.name; by[n] = (by[n] || 0) + 1;
+      const n = j.app_name || j.name || r.name; if (!j.is_first_party) by[n] = (by[n] || 0) + 1; // Apple's own background programs can't be reinstalled
     } catch { /* another kind of report */ }
   }
   return Object.entries(by).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
@@ -54,8 +54,9 @@ function parseDrives(L) {
   return L.flatMap((c) => arr(c._items)).filter((d) => d.size_in_bytes || d.smart_status).map((d) => ({ name: String(d.device_model || d._name || 'Drive').trim(), size: Number(d.size_in_bytes) || 0, smart: d.smart_status || '', health: noSmart(d.smart_status) ? 'Not reported' : good(d.smart_status) ? 'Healthy' : d.smart_status, media: d.spsata_medium_type === 'Rotational' ? 'hard drive' : 'SSD' }));
 }
 function parseVolumes(L) {
+  const root = L.find((v) => v.mount_point === '/');
   return L.filter((v) => v.size_in_bytes > 0 && v.writable !== 'no' && !/disk image/i.test((v.physical_drive && v.physical_drive.protocol) || '') && (v.mount_point === '/System/Volumes/Data' || /^\/Volumes\//.test(v.mount_point || '')))
-    .map((v) => ({ id: v.mount_point === '/System/Volumes/Data' ? String(v._name).replace(/ - Data$/, '') : v._name, main: v.mount_point === '/System/Volumes/Data', mount: v.mount_point, size: v.size_in_bytes, free: v.free_space_in_bytes }));
+    .map((v) => ({ id: v.mount_point === '/System/Volumes/Data' ? (root ? root._name : String(v._name).replace(/ - Data$/, '')) : v._name, main: v.mount_point === '/System/Volumes/Data', mount: v.mount_point, size: v.size_in_bytes, free: v.free_space_in_bytes }));
 }
 function parseMemory(L, mem) {
   const top = L[0] || {}, items = arr(top._items).filter((d) => d.dimm_size && !/empty/i.test(d.dimm_size));
