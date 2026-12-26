@@ -37,7 +37,7 @@ test('health findings', () => {
   for (const x of H.findings(M({ Panics: 1, DNS: false, 'Sudden shutdowns': 1, FileVault: false, 'Time Machine': { set: false }, 'App crashes': [{ name: '<b>', count: 4 }], macOS: { version: '13.0', boot: '2026-01-01' } }), now)) A.ok(!x.go || PAGES.includes(x.go), x.go);
   A.ok(H.healthTables(M()).length > 5); A.ok(H.healthTables({ unread: [] }).length);
   const html = H.reportHtml(M({ 'App crashes': [{ name: '<script>', count: 4 }] }), '1.0.0', { at: now, rows: [], log: [], tests: { mic: { ok: false, note: '<i>' } } }, T.TESTS); A.ok(!html.includes('<script>') && !html.includes('<i>') && html.includes('Hardware tests'));
-  A.ok(H.isPanic('panic-full-2026-12-01.ips') && !H.isPanic('Safari-2026.ips'));
+  A.ok(H.isPanic('panic-full-2026-12-01.ips') && !H.isPanic('Safari-2026.ips') && !H.isPanic('Kernel_2026_Mac.gpuRestart'));
 });
 test('battery', () => {
   const b = H.parseBattery([{ sppower_battery_health_info: { sppower_battery_health_maximum_capacity: '87%', sppower_battery_cycle_count: 321, sppower_battery_health: 'Good' }, sppower_battery_charge_info: { sppower_battery_state_of_charge: 55 } }], [{ DesignCapacity: 4382, NominalChargeCapacity: 3850, MaxCapacity: 100, ExternalConnected: false }]);

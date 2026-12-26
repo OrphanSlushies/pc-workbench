@@ -59,7 +59,7 @@ function updatesFor(list, apps, tag) {
 const hashFile = (file) => new Promise((res, rej) => { const h = crypto.createHash('sha256'); fs.createReadStream(file).on('data', (d) => h.update(d)).on('error', rej).on('end', () => res(h.digest('hex'))); });
 async function download(c, file, { fetcher, say = () => {} }) {
   if (!/^https:\/\//i.test(c.url)) throw new Error('Its download address isn\'t secure, so it was skipped.');
-  const headers = {}; if (c.specs.referer) headers.referer = c.specs.referer;
+  const headers = { 'user-agent': 'MacWorkbench/1.0' }; if (c.specs.referer) headers.referer = c.specs.referer;
   if (c.specs.user_agent) headers['user-agent'] = /^:/.test(c.specs.user_agent) ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' : c.specs.user_agent;
   const r = await fetcher(c.url, { headers });
   if (!r.ok || !r.body) throw new Error(`Download failed (HTTP ${r.status}).`);
@@ -74,11 +74,11 @@ async function download(c, file, { fetcher, say = () => {} }) {
 /* opening what was downloaded: dmg, zip, tar or pkg, told apart by their first and last bytes */
 async function kindOf(file) {
   const fh = await fsp.open(file); try {
-    const { size } = await fh.stat(), a = Buffer.alloc(512), z = Buffer.alloc(4); await fh.read(a, 0, 512, 0); await fh.read(z, 0, 4, Math.max(0, size - 512));
-    if (z.toString('latin1') === 'koly') return 'dmg';
+    const { size } = await fh.stat(), a = Buffer.alloc(512), z = Buffer.alloc(512); await fh.read(a, 0, 512, 0); await fh.read(z, 0, 512, Math.max(0, size - 512));
+    if (z.toString('latin1', 0, 4) === 'koly') return 'dmg';
     if (a.toString('latin1', 0, 4) === 'xar!') return 'pkg'; if (a.toString('latin1', 0, 2) === 'PK') return 'zip';
     if ((a[0] === 0x1f && a[1] === 0x8b) || a.toString('latin1', 0, 3) === 'BZh' || a.toString('latin1', 1, 5) === '7zXZ' || a.toString('latin1', 257, 262) === 'ustar') return 'tar';
-    return 'dmg';
+    return z.includes('PK\x05\x06') ? 'zip+' : 'dmg'; // zip+ has something in front of the zip, as Steam's does
   } finally { await fh.close(); }
 }
 async function open(file, work, c, fn) {
@@ -90,8 +90,8 @@ async function open(file, work, c, fn) {
     if (r.code !== 0) throw new Error("The disk image wouldn't open.", { cause: r.err });
     try { return await fn(d); } finally { const e = await run('/usr/bin/hdiutil', ['detach', d]); if (e.code !== 0) await run('/usr/bin/hdiutil', ['detach', '-force', d]); }
   }
-  const r = kind === 'zip' ? await run('/usr/bin/ditto', ['-x', '-k', file, d], { timeout: 300000 }) : await run('/usr/bin/tar', ['-xf', file, '-C', d], { timeout: 300000 });
-  if (r.code !== 0) throw new Error("The download wouldn't unpack.");
+  const r = kind === 'zip+' ? await run('/usr/bin/unzip', ['-q', file, '-d', d], { timeout: 300000 }) : kind === 'zip' ? await run('/usr/bin/ditto', ['-x', '-k', file, d], { timeout: 300000 }) : await run('/usr/bin/tar', ['-xf', file, '-C', d], { timeout: 300000 });
+  if (r.code !== 0 && !(kind === 'zip+' && r.code === 1)) throw new Error("The download wouldn't unpack.", { cause: r.err });
   if (c.nested) { const n = path.join(d, c.nested); if (fs.existsSync(n)) return open(n, work, { ...c, nested: '' }, fn); }
   return fn(d);
 }
@@ -99,7 +99,8 @@ async function open(file, work, c, fn) {
 /* who made it, and whether macOS accepts it */
 async function signer(p) { const r = await run('/usr/bin/codesign', ['-dv', '--verbose=2', p]); const m = (r.out + r.err).match(/^TeamIdentifier=(\S+)$/m); return m && m[1] !== 'not' ? m[1] : ''; }
 async function checkApp(p) {
-  const v = await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', p], { timeout: 180000 }); if (v.code !== 0) throw new Error("Its signature is missing or damaged, so it wasn't installed.", { cause: v.err });
+  // not --strict: Chrome and others carry harmless Finder marks that it rejects
+  const v = await run('/usr/bin/codesign', ['--verify', '--deep', p], { timeout: 180000 }); if (v.code !== 0) throw new Error("Its signature is missing or damaged, so it wasn't installed.", { cause: v.err });
   const s = await run('/usr/sbin/spctl', ['--assess', '--type', 'execute', p], { timeout: 180000 }); if (s.code !== 0) throw new Error("macOS doesn't accept this app, so it wasn't installed.");
   const team = await signer(p); if (!team) throw new Error("It isn't signed by a known developer, so it wasn't installed.");
   return team;

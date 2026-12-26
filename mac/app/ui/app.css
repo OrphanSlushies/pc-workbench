@@ -428,4 +428,4 @@ body.gd-back .view.on::after { content: ''; display: block; flex: none; height: 
 .hw-bat { display: flex; align-items: center; gap: 18px; padding: 8px 0; } .hw-pct { font-size: 38px; font-weight: 700; min-width: 110px; }
 
 .titlebar button.badge { border: 0; font: inherit; font-size: 11px; cursor: pointer; }
-.c-arch { width: 110px; } @media (max-width: 1000px) { .c-arch { display: none; } }
+.c-arch { width: 110px; } @media (max-width: 1160px) { .tbl-apps .c-date { display: none; } }

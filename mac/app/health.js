@@ -13,7 +13,7 @@ async function isArm() { return (await text('/usr/sbin/sysctl', ['-n', 'hw.optio
 
 /* crash reports: kernel panics, and apps that keep crashing */
 const REPORTS = ['/Library/Logs/DiagnosticReports', path.join(os.homedir(), 'Library/Logs/DiagnosticReports')];
-const isPanic = (n) => /\.panic$|^panic-(full|base)|^Kernel[-_]/i.test(n);
+const isPanic = (n) => /\.panic$|^panic-(full|base)/i.test(n);
 async function reports(since) {
   const out = []; let read = 0;
   for (const d of REPORTS) for (const sub of [d, path.join(d, 'Retired')]) {

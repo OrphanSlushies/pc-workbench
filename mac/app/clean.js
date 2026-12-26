@@ -61,6 +61,7 @@ async function trashQuery() {
 }
 async function trashEmpty() {
   const before = await trashQuery();
+  await run('/usr/bin/open', ['-g', '-a', 'Finder']);
   const r = await osa(['with timeout of 600 seconds', 'tell application "Finder"', 'set n to count items of trash', 'if n > 0 then', 'set w to warns before emptying of trash', 'set warns before emptying of trash to false', 'try', 'empty trash', 'end try', 'set warns before emptying of trash to w', 'end if', 'return n', 'end tell', 'end timeout'], { timeout: 610000 });
   if (r.code !== 0) throw new Error(denied(r.err) ? 'Allow Mac Workbench to control Finder under Privacy & Security > Automation, then try again.' : "Finder couldn't empty the Trash.", { cause: r.err });
   const after = await trashQuery();

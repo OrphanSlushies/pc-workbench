@@ -36,7 +36,7 @@ const RUN = {
     const a = await s('off'); await new Promise((r) => setTimeout(r, 2500)); const b = await s('on');
     if (a.code !== 0 || b.code !== 0 || /not a Wi-Fi/i.test(a.out + b.out)) throw new Error("macOS didn't allow it. Turn Wi-Fi off and on from the menu bar."); return done('Wi-Fi is back on. It can take a few seconds to connect.');
   },
-  desktop: async () => { const r = await run('/usr/bin/killall', ['Dock', 'Finder', 'SystemUIServer', 'ControlCenter']); return r.code === 0 || !/No matching processes/.test(r.err) || r.err.split('\n').filter(Boolean).length < 4 ? done('Restarted.') : { ok: false, msg: 'Nothing was running to restart.' }; },
+  desktop: async () => { const r = await run('/usr/bin/killall', ['Dock', 'Finder', 'SystemUIServer', 'ControlCenter']); await run('/usr/bin/open', ['-g', '-a', 'Finder']); return r.code === 0 || !/No matching processes/.test(r.err) || r.err.split('\n').filter(Boolean).length < 4 ? done('Restarted.') : { ok: false, msg: 'Nothing was running to restart.' }; },
   spotlight: async () => { const o = await must('/usr/bin/mdutil -i on / ; /usr/bin/mdutil -E /', 'rebuild the search index'); if (/disabled|error/i.test(o) && !/enabled/i.test(o)) throw new Error('Spotlight is turned off for this drive.'); return done('Search is rebuilding. Leave the Mac on and plugged in.'); },
   audio: async () => { await must('/usr/bin/killall coreaudiod', 'restart sound'); return done('Sound restarted.'); },
   bluetooth: async () => { await must('/usr/bin/pkill bluetoothd', 'restart Bluetooth'); return done('Bluetooth restarted. Devices reconnect in a few seconds.'); },
