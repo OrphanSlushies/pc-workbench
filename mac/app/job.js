@@ -35,6 +35,7 @@ function actionText(ch, args, r) {
     case 'su:install': return r && r.ok ? `Installed ${n(arr(args[0]).length, 'macOS update')}` : '';
     case 'au:upgrade': return good.length ? `Updated ${n(good.length, 'app')}: ${names(good.map((x) => x.name))}` : '';
     case 'apps:uninstall': return good.length ? `Removed ${names(good.map((x) => x.name))}` : '';
+    case 'disk:trash': return r && r.size > 1e6 ? `Moved ${gb(r.size)} to the Trash from Disk space`.replace('0.0 GB', `${Math.round(r.size / 1e6)} MB`) : '';
     case 'junk:clean': { const f = L.reduce((s, x) => s + ((x && x.freed) || 0), 0); return f > 1e6 ? `Cleaned up ${gb(f)} of junk files`.replace('0.0 GB', `${Math.round(f / 1e6)} MB`) : ''; }
     case 'trash:empty': return r && r.items ? 'Emptied the Trash' : '';
     case 'startup:set': return `Turned ${args[1] ? 'on' : 'off'} ${(args[0] && args[0].name) || 'an app'} at startup`;

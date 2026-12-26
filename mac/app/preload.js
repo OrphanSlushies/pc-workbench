@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('hk', {
   trash: { query: c('trash:query'), empty: c('trash:empty') },
   startup: { list: c('startup:list'), set: c('startup:set') },
   cache: { scan: c('cache:scan'), save: c('cache:save'), del: c('cache:delete'), clear: c('cache:clear'), reveal: c('cache:reveal'), openDir: c('cache:openDir'), addDir: c('cache:addDir'), removeDir: c('cache:removeDir'), onProgress: on('cache:progress') },
+  disk: { drives: c('disk:drives'), pick: c('disk:pick'), scan: c('disk:scan'), cancel: c('disk:cancel'), view: c('disk:view'), kinds: c('disk:kinds'), state: c('disk:state'), reveal: c('disk:reveal'), trash: c('disk:trash'), onProgress: on('disk:progress') },
   bench: { ...Object.fromEntries(B.map((k) => [k, c('bench:' + k)])), onProgress: on('bench:progress'), onCopy: on('bench:copy'), onInstall: on('bench:install'), onDrive: on('bench:drive'), onMacos: on('bench:macos') },
   update: { check: c('update:check'), auto: c('update:auto'), install: c('update:install'), onAvailable: on('update:available'), onInstalling: on('update:installing'), onProgress: on('update:progress') },
 });

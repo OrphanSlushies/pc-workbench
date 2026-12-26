@@ -122,4 +122,31 @@ function ownsLeftover(app, name) {
   return n === String(app.name || '').toLowerCase() && n.length > 3 && !GENERIC.has(n);
 }
 
-module.exports = { arr, cleanLine, shStr, asStr, parsePlist, cmpVer, machoArchs, archText, NAMES, major, caskTag, oldestPatched, parseUpdates, parseInstallers, suddenShutdowns, parseDisabled, safeToTrash, ownsLeftover, LEFT_ROOTS, APP_ROOTS };
+// Disk space: why something can't go to the Trash from there. '' means it can. Only places that hold the owner's own files are allowed.
+const PACKAGE = /\.(app|photoslibrary|aplibrary|photoboothlibrary|musiclibrary|tvlibrary|imovielibrary|fcpbundle|theater|logicx|band|bundle|framework|sparsebundle|vmwarevm|pvm|utm)$/i;
+const LIB_OK = new Set(['Caches', 'Logs', 'Developer', 'Application Support']), DOT_OK = new Set(['.cache', '.npm', '.gradle', '.m2', '.ollama', '.lmstudio']);
+const KEEP_SUPPORT = /^(com\.apple\..*|AddressBook|CallHistory.*|CloudDocs|MobileSync|FileProvider|SyncServices|Knowledge|iCloud|Dock|Mac Workbench)$/i;
+function trashBlock(p, home) {
+  const s = String(p || ''), P = s.split('/').slice(1), SYS = 'macOS or an app needs this, so it stays.';
+  if (!s.startsWith('/') || path.normalize(s) !== s || !P[P.length - 1]) return SYS;
+  const pack = P.slice(0, -1).find((x) => PACKAGE.test(x)); if (pack) return `It's part of ${pack}. Deleting pieces of it would break it.`;
+  if (P.some((x) => /^(Mac Workbench\.app|Mac Workbench Data)$/i.test(x))) return 'Mac Workbench is using this.';
+  if (P.some((x) => /\.(backupdb|backupbundle|previous|inprogress)$/i.test(x))) return 'This is a Time Machine backup. Manage it in System Settings.';
+  if (/\.(photoslibrary|aplibrary)$/i.test(s)) return 'This is a photo library. To remove it, use Finder.';
+  if (P[0] === 'Volumes') return P.length < 3 || P[2].startsWith('.') ? 'This is part of the drive itself.' : '';
+  if (P[0] === 'Applications') return 'Use Installed apps to remove an app.';
+  if (P[0] === 'Users' && P[1] === 'Shared') return P.length < 3 ? SYS : '';
+  if (!s.startsWith(home + '/')) return P[0] === 'Users' ? 'This belongs to another account.' : SYS;
+  const h = s.slice(home.length + 1).split('/');
+  if (h[0] === '.Trash') return "It's already in the Trash. Empty it under Clean up.";
+  if (h[0] === 'Library') {
+    if (/^(Mobile Documents|CloudStorage)$/.test(h[1])) return 'This is cloud storage, so deleting it here would delete it everywhere. Use Finder.';
+    if (h[1] === 'Application Support' && h[2] === 'MobileSync') return 'These are iPhone and iPad backups. Manage them in Finder.';
+    return h.length < 3 || !LIB_OK.has(h[1]) || KEEP_SUPPORT.test(h[2]) ? SYS : '';
+  }
+  if (h[0].startsWith('.')) return DOT_OK.has(h[0]) ? '' : SYS;
+  if (h[0] === 'Applications' && /\.app$/i.test(s)) return 'Use Installed apps to remove an app.';
+  return h.length === 1 && /^(Desktop|Documents|Downloads|Movies|Music|Pictures|Public|Applications)$/.test(h[0]) ? 'This folder belongs to the account. Open it to delete things inside.' : '';
+}
+
+module.exports = { trashBlock, arr, cleanLine, shStr, asStr, parsePlist, cmpVer, machoArchs, archText, NAMES, major, caskTag, oldestPatched, parseUpdates, parseInstallers, suddenShutdowns, parseDisabled, safeToTrash, ownsLeftover, LEFT_ROOTS, APP_ROOTS };

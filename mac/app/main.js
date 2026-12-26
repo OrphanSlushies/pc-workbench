@@ -1,7 +1,7 @@
 // Mac Workbench — main process: the window, settings and the bridge to everything that touches the Mac.
 const { app, BrowserWindow, ipcMain, shell, protocol, dialog, net, Menu, systemPreferences } = require('electron');
 const path = require('path'), fs = require('fs'), fsp = fs.promises, os = require('os');
-const cache = require('./cache'), bench = require('./bench'), apps = require('./apps'), clean = require('./clean'), startup = require('./startup'), update = require('./update'), lib = require('./lib');
+const cache = require('./cache'), disk = require('./disk'), health = require('./health'), bench = require('./bench'), apps = require('./apps'), clean = require('./clean'), startup = require('./startup'), update = require('./update'), lib = require('./lib');
 const { run, must, shStr } = require('./sh');
 
 const NAME = 'Mac Workbench';
@@ -25,7 +25,7 @@ const patch = (o) => { try { fs.writeFileSync(settingsFile, JSON.stringify({ ...
 const fetcher = (u, o) => net.fetch(u, o);
 
 // once one of these has run, the app doesn't restart itself for an update
-const CHANGES = /^(su:install|au:upgrade|apps:uninstall|junk:clean|startup:set|trash:empty|cache:(delete|clear|save)|bench:(repair|backup|target|toolsGet|install|appsSave|driveUpdate|macosGet|toolOpen|mineOpen))$/;
+const CHANGES = /^(su:install|au:upgrade|apps:uninstall|junk:clean|startup:set|trash:empty|cache:(delete|clear|save)|disk:trash|bench:(repair|backup|target|toolsGet|install|appsSave|driveUpdate|macosGet|toolOpen|mineOpen))$/;
 const handle = (ch, fn) => ipcMain.handle(ch, async (e, ...args) => {
   if (!win || e.sender !== win.webContents) return { ok: false, error: 'Not allowed' };
   if (CHANGES.test(ch)) touched = true;
@@ -77,6 +77,24 @@ handle('cache:reveal', (id) => { const p = cache.itemPath(id); if (p) shell.show
 handle('cache:openDir', (id) => { const s = cache.source(id); if (s) shell.openPath(s.dir); return !!s; });
 handle('cache:addDir', async () => { const r = await dialog.showOpenDialog(win, { title: 'Add a folder to look through', properties: ['openDirectory'] }); if (r.canceled || !r.filePaths[0]) return null; patch({ cacheDirs: [...new Set([...cacheDirs(), r.filePaths[0]])] }); return r.filePaths[0]; });
 handle('cache:removeDir', (d) => { patch({ cacheDirs: cacheDirs().filter((x) => x !== d) }); return true; });
+
+/* disk space: only items from the last scan can be shown in Finder or moved to the Trash */
+const blocked = (p) => lib.trashBlock(p, os.homedir());
+handle('disk:drives', async () => { const L = (await health.check(['Free space']))['Free space']; if (!lib.arr(L).length) throw new Error("Couldn't read the drives. Use Scan a folder."); return L.map((v) => ({ name: v.id, path: v.main ? '/' : v.mount, size: v.size, free: v.free })); });
+handle('disk:pick', async () => { const r = await dialog.showOpenDialog(win, { title: 'Scan a folder', properties: ['openDirectory'] }); return r.canceled ? null : r.filePaths[0] || null; });
+handle('disk:scan', (p) => { if (typeof p !== 'string' || !p.startsWith('/')) throw new Error('Pick a drive or folder to scan.'); return disk.scan(p, (x) => send('disk:progress', x)); });
+handle('disk:cancel', () => disk.cancel());
+handle('disk:view', (p) => disk.view(p, 3, blocked));
+handle('disk:kinds', () => disk.kinds());
+handle('disk:state', () => disk.state());
+handle('disk:reveal', (p) => { if (!disk.item(p)) return false; shell.showItemInFolder(p); return true; });
+handle('disk:trash', async (p) => {
+  const it = disk.item(p); if (!it) throw new Error('Scan again first. That item has changed.'); if (!disk.state().ended) throw new Error('Wait for the scan to finish, or stop it.');
+  const why = blocked(p); if (why) throw new Error(why);
+  if ((await fsp.realpath(path.dirname(p)).catch(() => '')) !== path.dirname(p)) throw new Error('Scan again first. That folder has moved.');
+  try { await shell.trashItem(p); } catch { throw new Error("macOS didn't allow it. The item may be in use, or need an administrator."); }
+  disk.forget(p); return { size: it.size };
+});
 
 /* self-update */
 const autoOn = () => load().autoUpdate !== false;
