@@ -11,6 +11,7 @@
 <body>
   <svg width="0" height="0" style="position:absolute">
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
     <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M8 14h8"/></symbol>
     <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="6.5" y="3" width="11" height="18" rx="5.5"/><path d="M12 7v3"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
@@ -54,6 +55,8 @@
     <span id="adminBadge" class="badge hidden"></span>
     <button id="nmChip" class="none"><svg class="i"><use href="#i-folder"/></svg><span>Name this PC</span></button>
     <span class="tb-sp"></span>
+    <div class="gs" id="gs"><svg class="i"><use href="#i-search"/></svg><input id="gsQ" type="text" placeholder="Search" title="Search pages, repairs, tools and apps (Ctrl+K)" autocomplete="off" spellcheck="false" role="combobox" aria-label="Search pages, repairs, tools and apps" aria-expanded="false" aria-controls="gsList"><kbd>Ctrl K</kbd><div id="gsList" class="hidden" role="listbox"></div></div>
+    <span class="tb-sp"></span>
     <div class="wc">
       <button id="wcMin" title="Minimize"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
       <button id="wcMax" title="Maximize"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></button>
@@ -63,26 +66,6 @@
 
   <div class="shell">
     <nav class="glass side" id="nav">
-      <button class="nav on" data-view="overview"><svg class="i"><use href="#i-home"/></svg>Overview</button>
-      <button class="nav" data-view="guide"><svg class="i"><use href="#i-guide"/></svg>Guide</button>
-      <div class="nav-g">Diagnose and fix</div>
-      <button class="nav" data-view="health"><svg class="i"><use href="#i-pulse"/></svg>Health check<span class="n" id="nHl"></span></button>
-      <button class="nav" data-view="hw"><svg class="i"><use href="#i-keys"/></svg>Hardware tests</button>
-      <button class="nav" data-view="repair"><svg class="i"><use href="#i-wrench"/></svg>Repairs</button>
-      <button class="nav" data-view="backup"><svg class="i"><use href="#i-save"/></svg>Backup</button>
-      <button class="nav" data-view="tools"><svg class="i"><use href="#i-folder"/></svg>Tools</button>
-      <div class="nav-g">Update</div>
-      <button class="nav" data-view="wu"><svg class="i"><use href="#i-win"/></svg>Windows Update<span class="n" id="nWu"></span></button>
-      <button class="nav" data-view="nv"><svg class="i"><use href="#i-gpu"/></svg>Graphics drivers<span class="n" id="nNv"></span></button>
-      <button class="nav" data-view="drv"><svg class="i"><use href="#i-chip"/></svg>Other drivers<span class="n" id="nDrv"></span></button>
-      <button class="nav" data-view="wg"><svg class="i"><use href="#i-up"/></svg>App updates<span class="n" id="nWg"></span></button>
-      <div class="nav-g">Set up and tidy</div>
-      <button class="nav" data-view="setup"><svg class="i"><use href="#i-plus"/></svg>New PC setup</button>
-      <button class="nav" data-view="apps"><svg class="i"><use href="#i-apps"/></svg>Installed apps</button>
-      <button class="nav" data-view="startup"><svg class="i"><use href="#i-power"/></svg>Startup apps</button>
-      <button class="nav" data-view="clean"><svg class="i"><use href="#i-broom"/></svg>Clean up</button>
-      <button class="nav" data-view="disk"><svg class="i"><use href="#i-pie"/></svg>Disk space</button>
-      <button class="nav" data-view="cache"><svg class="i"><use href="#i-image"/></svg>Cache viewer</button>
       <div class="sp"></div>
       <button class="nav" id="settingsBtn"><svg class="i"><use href="#i-gear"/></svg>Settings</button>
       <div class="foot" id="verFoot"></div>
@@ -98,14 +81,19 @@
         <pre id="updNotes" class="notes hidden"></pre>
       </section>
 
-      <!-- Overview -->
+      <!-- Home -->
       <section class="view on" id="v-overview">
         <div class="glass hero">
           <div class="grow">
-            <div class="big" id="ovTitle">Let's look at this PC</div>
-            <div class="muted" id="ovSub">Check its health, updates and free space.</div>
+            <div class="big" id="ovTitle">This PC</div>
+            <div class="muted" id="ovSub">Not checked yet</div>
           </div>
-          <button class="btn primary" id="checkAll"><svg class="i"><use href="#i-refresh"/></svg>Check everything</button>
+          <button class="btn" id="checkAll"><svg class="i"><use href="#i-refresh"/></svg>Check everything</button>
+        </div>
+        <div class="starts">
+          <button class="glass start" data-start="existing"><span class="badgeico"><svg class="i"><use href="#i-wrench"/></svg></span><span><b>Fix a problem</b><span class="muted small">Say what's wrong and follow the steps</span></span></button>
+          <button class="glass start" data-start="fresh"><span class="badgeico"><svg class="i"><use href="#i-plus"/></svg></span><span><b>Set up a new PC</b><span class="muted small">Updates, drivers and apps, in the right order</span></span></button>
+          <button class="glass start" data-start="erase"><span class="badgeico"><svg class="i"><use href="#i-shield"/></svg></span><span><b>Before you erase</b><span class="muted small">Save files, passwords, keys and drivers first</span></span></button>
         </div>
         <div class="tiles">
           <div class="glass tile" data-go="health">
@@ -208,7 +196,7 @@
 
       <!-- Backup -->
       <section class="view" id="v-backup">
-        <div class="glass head"><div class="titles"><h1>Backup</h1><span class="sub">Copy someone's files to another drive before a repair or wipe</span></div></div>
+        <div class="glass head"><div class="titles"><h1>Back up files</h1><span class="sub">Copy someone's files to another drive before a repair or wipe</span></div></div>
         <div class="glass card wb-pad">
           <div class="wb-form"><span>Whose files</span><select id="bkUser"></select></div>
           <div class="wb-form"><span>Copy to</span><span class="grow muted" id="bkDir">Pick another drive</span><button class="btn sm" id="bkPick"><svg class="i"><use href="#i-folder"/></svg>Choose</button></div>
@@ -216,8 +204,13 @@
           <div class="wb-form"><button class="btn primary" id="bkGo" disabled><svg class="i"><use href="#i-save"/></svg>Copy files</button><span id="bkRes" class="muted"></span></div>
         </div>
         <div class="glass prog hidden" id="bkProg"><div class="top"><span class="lbl">Copying</span><span class="nums"></span></div><div class="bar"><div class="fill"></div></div><div class="line"></div></div>
-        <div class="glass card wb-pad">
-          <div class="wb-form"><div class="grow"><b>BitLocker recovery key</b><div class="muted small">Write it down for the owner before BIOS, hardware or Windows repairs. It isn't saved anywhere by this app.</div></div><button class="btn" id="blShow">Show</button></div>
+      </section>
+
+      <!-- Keys and encryption -->
+      <section class="view" id="v-keys">
+        <div class="glass head"><div class="titles"><h1>Keys and encryption</h1><span class="sub">What the owner needs to get back into this PC, or set it up again</span></div></div>
+        <div class="glass card wb-pad" id="blCard">
+          <div class="wb-form"><div class="grow"><b>BitLocker recovery key</b><div class="muted small">Write it down for the owner before BIOS, hardware or Windows repairs. It isn't saved anywhere by this app.</div></div><button class="btn sm ghost" data-url="https://aka.ms/myrecoverykey" title="Opens the owner's Microsoft account, where Windows often keeps a copy">Find it online</button><button class="btn" id="blShow">Show</button></div>
           <div id="blBox"></div>
         </div>
         <div class="glass card wb-pad" id="wkCard">
@@ -238,16 +231,24 @@
           <button class="btn" id="tlAll"><svg class="i"><use href="#i-down"/></svg>Download all</button>
         </div>
         <div class="glass prog hidden" id="tlProg"><div class="top"><span class="lbl">Downloading tools</span></div><div class="bar indet"><div class="fill"></div></div><div class="line"></div></div>
-        <div class="glass card wb-pad"><h3 class="wb-h">Windows and rescue downloads</h3>
-          <div class="wb-form"><div class="grow"><b>Windows 11 ISO</b><div class="small muted" id="isoState"></div></div><button class="btn sm ghost" id="tlIso">Open folder</button><button class="btn sm ghost" data-url="https://www.microsoft.com/software-download/windows11">Open in browser</button><button class="btn sm" id="isoCheck">Check</button><button class="btn sm" id="isoGet">Download</button><button class="btn sm hidden" id="isoStop">Stop</button></div>
+        <div id="tlList" class="wb-stack"></div>
+      </section>
+
+      <!-- Windows USB -->
+      <section class="view" id="v-usb">
+        <div class="glass head"><div class="titles"><h1>Windows USB</h1><span class="sub">Make a USB stick that installs Windows, in three steps</span></div><div class="grow"></div><button class="btn ghost" id="tlIso"><svg class="i"><use href="#i-folder"/></svg>ISO folder</button></div>
+        <div class="glass card wb-pad" id="isoCard"><h3 class="wb-h">1. Get Windows</h3>
+          <div class="wb-form"><div class="grow"><b>Windows 11 ISO</b><div class="small muted" id="isoState"></div></div><button class="btn sm ghost" data-url="https://www.microsoft.com/software-download/windows11">Open in browser</button><button class="btn sm" id="isoCheck">Check</button><button class="btn sm" id="isoGet">Download</button><button class="btn sm hidden" id="isoStop">Stop</button></div>
+        </div>
+        <div class="glass card" id="ubCard"><h3 class="wb-h">2. Put it on a USB stick <span class="muted small">This erases the stick, so don't use the one PC Workbench is on</span></h3><div id="ubList"></div></div>
+        <div class="glass card wb-pad" id="lcCard"><h3 class="wb-h">3. Skip the Microsoft account <span class="muted small">Optional</span></h3>
           <div class="wb-form"><div class="grow"><b>Set up Windows without a Microsoft account</b><div class="small muted">Adds a shortcut to your Windows USB stick, so you only type <b>local</b> during setup.</div></div><button class="btn sm ghost" id="lcHow">How to use it</button><button class="btn sm" id="lcAdd">Add to a drive</button></div>
           <div id="lcBox"></div>
-          <div class="wb-links">
-          <button class="btn sm" data-url="https://aka.ms/myrecoverykey">Find a BitLocker key</button>
-          <button class="btn sm" data-url="https://memtest.org/">MemTest86+</button>
-          <button class="btn sm" data-url="https://rescuezilla.com/">Rescuezilla</button>
-        </div></div>
-        <div id="tlList" class="wb-stack"></div>
+        </div>
+        <div class="glass card wb-pad" id="rsCard"><h3 class="wb-h">Other USB sticks</h3>
+          <div class="wb-form"><div class="grow"><b>MemTest86+</b><div class="small muted">Tests memory without starting Windows.</div></div><button class="btn sm" data-url="https://memtest.org/">Open website</button></div>
+          <div class="wb-form"><div class="grow"><b>Rescuezilla</b><div class="small muted">Copies a whole drive, or puts a copy back.</div></div><button class="btn sm" data-url="https://rescuezilla.com/">Open website</button></div>
+        </div>
       </section>
 
       <!-- Setup -->
@@ -401,6 +402,7 @@
         </div>
         <div class="glass card" id="drvList"></div>
       </section>
+      <div id="jobs" class="glass jobs hidden" role="region" aria-label="Running jobs"></div>
     </div>
   </div>
 
@@ -461,12 +463,15 @@
   </div>
   <button class="btn primary hidden" id="gdBack"><svg class="i"><use href="#i-guide"/></svg><span></span></button>
   <div class="toast" id="toast"></div>
+  <script src="pages.js"></script>
   <script src="app.js"></script>
+  <script src="jobs.js"></script>
   <script src="workbench.js"></script>
   <script src="names.js"></script>
   <script src="guide-steps.js"></script>
   <script src="guide.js"></script>
   <script src="hwtest.js"></script>
   <script src="disk.js"></script>
+  <script src="search.js"></script>
 </body>
 </html>

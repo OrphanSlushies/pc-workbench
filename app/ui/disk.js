@@ -48,7 +48,9 @@
     $('.nums', prog).textContent = '';
     $('.line', prog).textContent = 'Starting…';
     $('#dsSub').textContent = `Scanning ${p}… you can browse while it runs`;
+    window.WB.job('disk', { label: `Scanning ${p}`, view: 'disk', nums: '', stop: () => $('#dsStop').click() });
     const off = hk.disk.onProgress((pr) => {
+      if (run === ds.run) window.WB.job('disk', { nums: fmtBytes(pr.bytes) });
       $('.nums', prog).textContent = `${pr.files.toLocaleString()} files · ${fmtBytes(pr.bytes)}`;
       $('.line', prog).textContent = pr.current || '';
     });
@@ -64,7 +66,7 @@
       else if (r) $('#dsSub').textContent = `${p} · stopped early, so sizes are too low`;
     } catch (e) { toast(e.message); $('#dsSub').textContent = e.message; }
     off(); if (run !== ds.run) return; clearInterval(ds.liveT);
-    ds.scanning = false;
+    ds.scanning = false; window.WB.jobEnd('disk', { text: `Finished scanning ${p}` });
     prog.classList.add('hidden'); $('#dsStop').classList.add('hidden');
     refreshDisk();
   }
@@ -187,7 +189,7 @@
     try {
       const a = await hk.disk.ask(p);
       if (a.blocked) return toast("That's a system folder or someone's main folder, so it can't be deleted from here.");
-      if (!confirm(`Move ${isDir ? 'this folder' : 'this file'} to the Recycle Bin?\n\n${p}\n${fmtBytes(size)}${isDir ? ` in ${files.toLocaleString()} files` : ''}\n\n${a.cloud ? 'This is in a synced folder, so it will also disappear from the cloud and their other devices.\n\n' : ''}If it belongs to an installed app, uninstall the app from Installed apps instead.`)) return;
+      if (!confirm(`Move ${isDir ? 'this folder' : 'this file'} to the Recycle Bin?\n\n${p}\n${fmtBytes(size)}${isDir ? ` in ${files.toLocaleString()} files` : ''}\n\n${a.cloud ? 'This is in a synced folder, so it will also disappear from the cloud and their other devices.\n\n' : ''}If it belongs to an installed app, uninstall the app in Apps > Installed instead.`)) return;
       const r = await hk.disk.trash(p); toast(`Moved to the Recycle Bin · ${fmtBytes(r.size)}. Empty it in Clean up to get the space back.`); refreshDisk();
     } catch (e) { toast(e.message); }
   }

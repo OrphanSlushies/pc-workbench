@@ -1,4 +1,4 @@
-PC WORKBENCH v1.10.0
+PC WORKBENCH v2.0.0
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -8,12 +8,13 @@ INSTALL (Windows 11)
 2. Copy the PC Workbench folder to your PC or a USB drive (not your Rufus stick).
 3. Open "PC Workbench.exe" and choose Yes.
    If Windows shows a blue warning, click More info, then Run anyway.
-4. On your own PC, open Tools and choose Download all.
+4. On your own PC, open Fix > Tools and choose Download all.
    Already have them? Copy the Tools folder from PC Toolkit instead.
 
 ON SOMEONE ELSE'S PC
-Open "Guide" and follow it, or do it yourself:
-1. Health check. It changes no settings.
+On Home, choose Fix a problem, Set up a new PC or Before you erase and follow
+the steps, or do it yourself:
+1. Check. It changes no settings.
 2. Backup, then open the copy and check a few files.
 3. Fix one thing at a time, starting with a restore point.
 Ask the owner before using Cache viewer or showing the BitLocker key.
@@ -25,7 +26,7 @@ GOOD TO KNOW
   that account, not the owner's.
 - Win11Debloat is made by Raphire (MIT licence, included in Scripts). The offline
   copy refreshes by itself when the app opens with internet.
-- For PCs without internet: New PC setup > pick apps > Save for offline, on your own
+- For PCs without internet: Apps > New PC setup > pick apps > Save for offline, on your own
   PC. Then turn on Settings > This is my PC, and saved tools and installers
   update by themselves when you open the app there.
 - Offline, updates, new tool downloads and driver checks won't work.
@@ -37,6 +38,15 @@ UPDATES
 The app checks github.com/OrphanSlushies/pc-workbench each time it opens and
 updates itself. You can turn that off in Settings.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+2.0.0
+- A shorter sidebar: 9 entries instead of 18. Related pages are now tabs across the top, such as Repairs, Tools and Windows USB under Fix. A page opens on the tab you last used.
+- Home shows the PC's name and three buttons: Fix a problem, Set up a new PC and Before you erase. The status tiles are underneath.
+- Search box at the top of the window, or press Ctrl+K. Type printer, BitLocker or ISO and go straight there. It finds pages, repairs, tools, apps and settings.
+- Backup is split in two: Files, and Keys and encryption.
+- New Windows USB tab: get the Windows 11 ISO, put it on a stick with Rufus or Ventoy, and add the local account shortcut, in that order.
+- A bar along the bottom shows what's running, such as downloads, backups and decrypting, whichever page is open. If a job finishes while you're elsewhere, its result stays there until you've seen it.
+- Fixes the mouse test showing an empty box when it was the first hardware test opened.
 
 1.10.0
 - New Disk space page, from PC Housekeeping. Scan a drive or folder and see what fills it as a ring chart, a list and a file types chart. Click a folder to go inside it.

@@ -6,7 +6,7 @@
   const day = (t) => (t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '');
   const key = (s) => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   const paintChip = () => { $('#nmChip span').textContent = cur || 'Name this PC'; $('#nmChip').classList.toggle('none', !cur); $('#nmChip').title = cur ? 'Reports for this PC go in this folder. Click to change it.' : 'Give this PC a name to keep its reports together'; };
-  async function load() { try { const r = await B.nameGet(); cur = r.name; names = r.names; } catch { names = []; } window.WB.pcLabel = cur; paintChip(); }
+  async function load() { try { const r = await B.nameGet(); cur = r.name; names = r.names; } catch { names = []; } window.WB.pcLabel = cur; paintChip(); window.WB.paintPc(); }
   function paintList(all) {
     const q = key(inp.value), L = all || !q ? names : names.filter((n) => key(n.name).includes(q)); hot = -1;
     list.innerHTML = L.length ? L.map((n) => `<button type="button" class="nm-it" role="option" data-n="${esc(n.name)}"><b>${esc(n.name)}</b><span class="muted small">${n.name === cur ? 'This PC now · ' : ''}${n.files ? plural(n.files, 'file') : 'No reports yet'}${n.last ? ` · ${day(n.last)}` : ''}</span></button>`).join('') : `<div class="muted small nm-none">${names.length ? 'No earlier name matches. A new folder will be made.' : 'No names used yet. Type the first one.'}</div>`;

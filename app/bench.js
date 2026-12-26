@@ -78,7 +78,7 @@ function findings(h, now = Date.now()) {
     if (other.length) add('check', `Defender is off because another antivirus is registered: ${other.join(', ')}. Make sure it is active and not expired.`);
     else add('fix', 'Virus protection is off.');
   }
-  for (const b of arr(h.BitLocker)) if (b.on) add('check', `${b.drive} is encrypted. Make sure the owner has the recovery key before BIOS or hardware changes.`, 'backup');
+  for (const b of arr(h.BitLocker)) if (b.on) add('check', `${b.drive} is encrypted. Make sure the owner has the recovery key before BIOS or hardware changes.`, 'keys');
   if (h.Activation === false) add('check', "Windows isn't activated.");
   if (h.Reboot) add('check', 'Windows is waiting for a restart. Restart before troubleshooting.');
   if (h.Windows && h.Windows.boot) { const days = Math.floor((now - new Date(h.Windows.boot)) / 864e5); if (days >= 14) add('check', `Not restarted for ${days} days.`); }

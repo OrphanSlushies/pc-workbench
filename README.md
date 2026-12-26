@@ -2,7 +2,7 @@
 
 A portable Windows 11 app for the person everyone calls when their PC breaks. Check a PC's health, back it up, repair it, update it and set it up, all from one app on a USB drive.
 
-![Overview page](screenshots/overview.jpg)
+![Home page](screenshots/overview.jpg)
 
 **[Download the latest version](https://github.com/OrphanSlushies/pc-workbench/releases/latest)** (get `PC-Workbench-vX.Y.Z.zip`)
 
@@ -11,6 +11,11 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 > This is an early release. Try it on your own PC before using it on someone else's, and please [report problems](https://github.com/OrphanSlushies/pc-workbench/issues).
 
 ## What it does
+
+**Find your way**
+- Home has three starting points: fix a problem, set up a new PC, or get ready to erase one
+- Search with Ctrl+K: type `printer`, `BitLocker` or `ISO` and go straight there
+- Downloads, backups and decrypting show in a bar along the bottom, whichever page is open
 
 **Guided setup and repair**
 - Works out whether Windows is fresh or already in use, checks what the PC needs and walks through it step by step
@@ -23,7 +28,8 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 **Diagnose and fix**
 - **Health check:** drives, free space, memory, blue screens, sudden shutdowns, device problems, antivirus, encryption and internet, with a report you can save
 - **Repairs:** Windows files, Windows Update, network, printers, sound, clock, Store and more
-- **Backup:** copies someone's personal files to another drive, and shows their BitLocker recovery key so they can write it down
+- **Backup:** copies someone's personal files to another drive
+- **BitLocker key:** shows the recovery key so the owner can write it down
 - **Windows key:** shows the activation key and whether Windows should reactivate by itself after a wipe
 - **Drive encryption:** see what's encrypted, and turn it off for a home desktop or a child's PC
 - **Tools:** downloads and opens 20 free tools, such as CrystalDiskInfo, Sysinternals, BlueScreenView, TestDisk, Rufus and Ventoy
@@ -45,10 +51,17 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 
 Taken with sample data.
 
+### Home and search
+
+| | |
+|---|---|
+| ![Search for a page, repair, tool or app](screenshots/search.jpg)<br>Search for a page, repair, tool or app | ![Running jobs along the bottom](screenshots/running-jobs.jpg)<br>Running jobs along the bottom |
+
 ### Guided setup and repair
 
 | | |
 |---|---|
+| ![Fix a problem: say what's wrong](screenshots/fix-a-problem.jpg)<br>Fix a problem: say what's wrong |  |
 | ![Pick a walkthrough, or say what's wrong](screenshots/guide-start.jpg)<br>Pick a walkthrough, or say what's wrong | ![One step at a time, with what it found](screenshots/guide.jpg)<br>One step at a time, with what it found |
 | ![The checklist before a wipe](screenshots/before-you-erase.jpg)<br>The checklist before a wipe | ![Short how-to steps for every tool](screenshots/tool-how-to.jpg)<br>Short how-to steps for every tool |
 
@@ -65,7 +78,8 @@ Taken with sample data.
 | | |
 |---|---|
 | ![Health check, with before and after](screenshots/health-check.jpg)<br>Health check, with before and after | ![Repairs](screenshots/repairs.jpg)<br>Repairs |
-| ![Backup, recovery key, Windows key and encryption](screenshots/backup.jpg)<br>Backup, recovery key, Windows key and encryption | ![Tools and the Windows 11 ISO check](screenshots/tools.jpg)<br>Tools and the Windows 11 ISO check |
+| ![Back up someone's files](screenshots/backup.jpg)<br>Back up someone's files | ![Recovery key, Windows key and encryption](screenshots/keys-and-encryption.jpg)<br>Recovery key, Windows key and encryption |
+| ![Tools](screenshots/tools.jpg)<br>Tools | ![Make a Windows USB stick](screenshots/windows-usb.jpg)<br>Make a Windows USB stick |
 | ![Turning off encryption](screenshots/turn-off-encryption.jpg)<br>Turning off encryption | ![A folder of reports for each PC](screenshots/name-pc.jpg)<br>A folder of reports for each PC |
 | ![Setting up Windows with a local account](screenshots/local-account.jpg)<br>Setting up Windows with a local account |  |
 

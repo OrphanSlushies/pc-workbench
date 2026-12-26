@@ -18,5 +18,5 @@
  {"name": "WifiInfoView", "group": "Network", "id": "NirSoft.WifiInfoView", "arch": "x64", "kind": "portable", "exe": ["WifiInfoView.exe"], "use": "Wi-Fi signal strength and crowded channels."},
  {"name": "Rufus", "group": "USB and Windows", "id": "Rufus.Rufus", "arch": "x64", "kind": "portable", "exe": ["*.exe"], "use": "Makes a Windows install stick."},
  {"name": "Ventoy", "group": "USB and Windows", "id": "Ventoy.Ventoy", "arch": "x64", "kind": "portable", "exe": ["Ventoy2Disk.exe"], "use": "One stick that starts many ISO files."},
- {"name": "7-Zip", "group": "USB and Windows", "id": "7zip.7zip", "arch": "x64", "kind": "installer", "use": "Opens zip, 7z, rar and driver packages."}
+ {"name": "7-Zip", "group": "Drivers", "id": "7zip.7zip", "arch": "x64", "kind": "installer", "use": "Opens zip, 7z, rar and driver packages."}
 ]
