@@ -51,7 +51,7 @@ const norm = (s) => String(s || '').trim().toLowerCase();
 const sameModel = (a, b) => !!norm(a.model) && norm(a.maker) === norm(b.maker) && norm(a.model) === norm(b.model) && !/to be filled|system product name|default string/i.test(a.model);
 async function sets(dir) {
   const out = []; let L = []; try { L = await fsp.readdir(dir, { withFileTypes: true }); } catch { return out; }
-  for (const e of L) if (e.isDirectory() && !e.name.endsWith('.part')) { try { const i = JSON.parse(await fsp.readFile(path.join(dir, e.name, 'info.json'), 'utf8')); out.push({ folder: e.name, pc: i.pc, maker: i.maker, model: i.model, at: i.at, count: i.count, size: i.size }); } catch { /* a folder the person added */ } }
+  for (const e of L) if (e.isDirectory() && !e.name.endsWith('.part')) { try { const i = JSON.parse(await fsp.readFile(path.join(dir, e.name, 'info.json'), 'utf8')); out.push({ folder: e.name, pc: i.pc, name: i.name || '', maker: i.maker, model: i.model, at: i.at, count: i.count, size: i.size }); } catch { /* a folder the person added */ } }
   return out.sort((a, b) => b.at - a.at);
 }
 // Intel's Wi-Fi page: the current installer. It works without internet and covers most Intel Wi-Fi cards.

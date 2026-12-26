@@ -15,6 +15,7 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 - A "Before you erase" checklist: files, passwords, sign-ins, licenses and drivers
 - Short how-to steps for every tool
 - **Hardware tests:** keyboard, mouse and trackpad, dead pixels, speakers, microphone and battery health
+- **Named PCs:** reports go in a folder for each PC, such as "Mom's laptop", with a list of earlier names to pick from
 - **Before and after:** the report lists what changed and what was done
 
 **Diagnose and fix**
@@ -26,6 +27,7 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 - **Tools:** downloads and opens 20 free tools, such as CrystalDiskInfo, Sysinternals, BlueScreenView, TestDisk, Rufus and Ventoy
 - **Drivers:** save a PC's drivers and put them back after a fresh install, offline
 - **Windows 11 ISO:** checks for a newer one, downloads it from Microsoft and verifies it
+- **Local account setup:** adds a shortcut to a Windows USB stick, so typing `local` during setup skips the Microsoft account
 
 **Update**
 - Windows Update, app updates through winget, and driver updates
@@ -61,7 +63,8 @@ Taken with sample data.
 |---|---|
 | ![Health check, with before and after](screenshots/health-check.jpg)<br>Health check, with before and after | ![Repairs](screenshots/repairs.jpg)<br>Repairs |
 | ![Backup, recovery key, Windows key and encryption](screenshots/backup.jpg)<br>Backup, recovery key, Windows key and encryption | ![Tools and the Windows 11 ISO check](screenshots/tools.jpg)<br>Tools and the Windows 11 ISO check |
-| ![Turning off encryption](screenshots/turn-off-encryption.jpg)<br>Turning off encryption |  |
+| ![Turning off encryption](screenshots/turn-off-encryption.jpg)<br>Turning off encryption | ![A folder of reports for each PC](screenshots/name-pc.jpg)<br>A folder of reports for each PC |
+| ![Setting up Windows with a local account](screenshots/local-account.jpg)<br>Setting up Windows with a local account |  |
 
 ### Drivers and updates
 

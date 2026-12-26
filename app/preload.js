@@ -42,6 +42,8 @@ contextBridge.exposeInMainWorld('hk', {
     tools: () => call('bench:tools'), toolOpen: (n, f) => call('bench:toolOpen', n, f), toolsGet: (n) => call('bench:toolsGet', n), mine: () => call('bench:mine'), mineOpen: (r) => call('bench:mineOpen', r), folder: (n) => call('bench:folder', n),
     apps: () => call('bench:apps'), install: (ids) => call('bench:install', ids), appsSave: (ids) => call('bench:appsSave', ids), debloat: () => call('bench:debloat'), debloatCopy: () => call('bench:debloatCopy'), debloatUpdate: () => call('bench:debloatUpdate'),
     hwGet: () => call('bench:hwGet'), hwSet: (id, ok, n) => call('bench:hwSet', id, ok, n), battery: () => call('bench:battery'),
+    nameGet: () => call('bench:nameGet'), nameSet: (n, o) => call('bench:nameSet', n, o), reports: () => call('bench:reports'),
+    localDrives: () => call('bench:localDrives'), localAdd: (d) => call('bench:localAdd', d),
     winKey: () => call('bench:winKey'), winKeySave: () => call('bench:winKeySave'),
     encState: () => call('bench:encState'), encOff: (d, p) => call('bench:encOff', d, p), encAllow: () => call('bench:encAllow'),
     pc: () => call('bench:pc'), job: () => call('bench:job'), jobNew: () => call('bench:jobNew'), recheck: (p) => call('bench:recheck', p), appList: (l) => call('bench:appList', l),

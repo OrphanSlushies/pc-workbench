@@ -11,6 +11,8 @@ const drivers = require('./drivers');
 const hw = require('./hwtest');
 const enc = require('./encrypt');
 const winkey = require('./winkey');
+const names = require('./names');
+const localacct = require('./localacct');
 
 const psStr = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
@@ -110,10 +112,10 @@ function testsHtml(j) {
   const L = Object.entries((j && j.tests) || {}).filter(([k]) => hw.TESTS[k]);
   return L.length ? `<h2>Hardware tests</h2><table>${L.map(([k, r]) => `<tr><td>${esc(hw.TESTS[k])}</td><td><span class="${r.ok ? 'up' : 'down'}">${r.ok ? 'Works' : 'Problem'}</span>${r.note ? `. ${esc(r.note)}` : ''}</td></tr>`).join('')}</table>` : '';
 }
-function reportHtml(h, version, when = new Date(), j = null) {
+function reportHtml(h, version, when = new Date(), j = null, label = '') {
   const css = 'body{font:15px/1.5 "Segoe UI",Arial,sans-serif;max-width:900px;margin:32px auto;padding:0 16px;color:#1b2430}h1{margin-bottom:0}h2{margin:28px 0 8px;font-size:18px}table{border-collapse:collapse;width:100%}td{border-top:1px solid #dde3ea;padding:6px 8px 6px 0;vertical-align:top;word-break:break-word}td:first-child{width:34%;color:#55616f}.f{padding:8px 12px;margin:6px 0;border-radius:6px}.fix{background:#fde4e1}.check{background:#fff1cf}.good{background:#def3e4}.up{color:#157347;font-weight:600}.down{color:#b3261e;font-weight:600}@media print{body{margin:0}}';
   const f = findings(h), un = arr(h.unread);
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PC health report</title><style>${css}</style></head><body><h1>PC health report</h1><p>${esc(h.pc)}, ${esc(when.toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' }))}</p>${changesHtml(j)}${testsHtml(j)}<h2>${j && j.log.length ? 'What still needs attention' : 'What needs attention'}</h2>${
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PC health report</title><style>${css}</style></head><body><h1>PC health report${label ? `: ${esc(label)}` : ''}</h1><p>${esc(h.pc)}, ${esc(when.toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' }))}</p>${changesHtml(j)}${testsHtml(j)}<h2>${j && j.log.length ? 'What still needs attention' : 'What needs attention'}</h2>${
     f.length ? f.map((x) => `<div class="f ${x.level}"><b>${x.level === 'fix' ? 'Fix' : 'Check'}</b>: ${esc(x.text)}</div>`).join('') : '<div class="f good">No problems found in the items checked.</div>'}${
     un.length ? `<p>Could not read: ${esc(un.join(', '))}.</p>` : ''}${
     healthTables(h).map((t) => `<h2>${esc(t.title)}</h2><table>${t.rows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`).join('')}<p>PC Workbench ${esc(version)}. This check changed no settings on the PC.</p></body></html>`;
@@ -320,6 +322,17 @@ function register(ctx) {
   /* before and after, kept per PC in the Data folder */
   const pcName = () => safeName(os.hostname()) || 'PC';
   const jobFile = () => path.join(kit, 'Data', 'PCs', `${pcName()}.json`);
+  /* each PC gets a name, and its reports go in a folder with that name */
+  const who = names.store({ reports: dir('Reports'), file: path.join(kit, 'Data', 'names.json'), host: os.hostname(), read: () => runPs(names.PC_ID) });
+  const reportDir = async () => { const n = await who.current(); return ensure(n ? path.join('Reports', n) : 'Reports'); };
+  // Named: "2026-12-26 143005 Windows key.txt". Not named yet: the PC's own name goes first instead.
+  const reportFile = async (what, ext, plain) => {
+    const d = new Date(), p = (n) => String(n).padStart(2, '0'), day = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, time = `${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+    const folder = await reportDir(); return path.join(folder, await who.current() ? `${day} ${time} ${what}.${ext}` : `${pcName()}-${plain || `${day}-${time}`}.${ext}`);
+  };
+  handle('bench:nameGet', async () => ({ name: await who.current(), names: await who.names() }));
+  handle('bench:nameSet', async (n, o) => who.set(n, { sure: !!(o && o.sure), rename: !!(o && o.rename) }));
+  handle('bench:reports', async () => { const e = await shell.openPath(await reportDir()); if (e) throw new Error(e); return true; });
   const JOB_DAYS = 30;
   let jobMemo = null;
   const loadJob = async () => { if (!jobMemo) { try { jobMemo = JSON.parse(await fsp.readFile(jobFile(), 'utf8')); } catch { jobMemo = null; } } if (!jobMemo || !Array.isArray(jobMemo.log) || Date.now() - jobMemo.at > JOB_DAYS * 864e5) jobMemo = { at: Date.now(), before: null, log: [] }; return jobMemo; };
@@ -357,9 +370,8 @@ function register(ctx) {
   });
   handle('bench:report', async () => {
     if (!lastHealth) throw new Error('Run the health check first.');
-    const d = new Date(), p = (n) => String(n).padStart(2, '0');
-    const file = path.join(await ensure('Reports'), `${safeName(lastHealth.pc)}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.html`);
-    await fsp.writeFile(file, reportHtml(lastHealth, version, new Date(), await jobView()));
+    const file = await reportFile('Health report', 'html');
+    await fsp.writeFile(file, reportHtml(lastHealth, version, new Date(), await jobView(), await who.current()));
     const e = await shell.openPath(file); if (e) throw new Error(e);
     return file;
   });
@@ -394,7 +406,7 @@ function register(ctx) {
       return { ok: r.code === 0, msg: r.code === 0 ? 'No problems found.' : 'It found possible problems. On a drive in use these can be false alarms, so back up and check it with CrystalDiskInfo.', output: r.output.split(/\r?\n/).map(cleanLine).filter((l) => l && !/%/.test(l)).slice(-14).join('\n') };
     }
     if (id === 'battery') {
-      const f = path.join(await ensure('Reports'), `${safeName(os.hostname())}-battery.html`);
+      const f = await reportFile('Battery report', 'html', 'battery');
       const r = await runProc('powercfg.exe', ['/batteryreport', '/output', f]);
       if (r.code !== 0) throw new Error('No report was made. This PC may not have a battery.');
       await shell.openPath(f); return { ok: true, msg: 'Battery report opened. Compare Full Charge Capacity with Design Capacity.' };
@@ -448,7 +460,7 @@ function register(ctx) {
   let keyMemo = null;
   handle('bench:winKey', async () => (keyMemo = winkey.view(await runPs(winkey.READ))));
   handle('bench:winKeySave', async () => {
-    const v = keyMemo || winkey.view(await runPs(winkey.READ)), file = path.join(await ensure('Reports'), `${pcName()}-windows-key.txt`);
+    const v = keyMemo || winkey.view(await runPs(winkey.READ)), file = await reportFile('Windows key', 'txt', 'windows-key');
     await fsp.writeFile(file, winkey.text(v, new Date().toLocaleDateString('en-US', { dateStyle: 'long' })));
     return file;
   });
@@ -526,7 +538,7 @@ function register(ctx) {
       const count = (await drivers.library(part)).length;
       if (r.code !== 0 || !count) throw new Error(count ? `Some drivers didn't copy (code ${r.code}). Check there's enough room and try again.` : "There were no added drivers to copy, or Windows wouldn't copy them.");
       const size = (await measure(part)).size;
-      await fsp.writeFile(path.join(part, 'info.json'), JSON.stringify({ pc: i.pc, maker: i.maker, model: i.model, at: Date.now(), count, size }));
+      await fsp.writeFile(path.join(part, 'info.json'), JSON.stringify({ pc: i.pc, name: await who.current(), maker: i.maker, model: i.model, at: Date.now(), count, size }));
       await fsp.rm(end, { recursive: true, force: true }); await fsp.rename(part, end);
       return { folder: name, count, size };
     } catch (e) { await fsp.rm(part, { recursive: true, force: true }).catch(() => {}); throw e; }
@@ -562,9 +574,18 @@ function register(ctx) {
   /* a plain list of installed apps, to look at after an erase */
   handle('bench:appList', async (lines) => {
     const L = arr(lines).map((x) => String(x).replace(/[\r\n]+/g, ' ')).filter(Boolean); if (!L.length) throw new Error('No apps were found.');
-    const file = path.join(await ensure('Reports'), `${pcName()}-apps.txt`);
+    const file = await reportFile('Installed apps', 'txt', 'apps');
     await fsp.writeFile(file, `Apps on ${os.hostname()}, ${new Date().toLocaleDateString('en-US', { dateStyle: 'long' })}\r\n\r\n${L.join('\r\n')}\r\n`);
     return { file, count: L.length };
+  });
+
+  /* "local": a one-word shortcut for a local account during Windows setup */
+  const localDrives = async () => localacct.look((await runPs(localacct.DRIVES)).drives, path.parse(kit).root.slice(0, 2));
+  handle('bench:localDrives', localDrives);
+  handle('bench:localAdd', async (drive) => {
+    const d = (await localDrives()).find((x) => x.drive === drive); if (!d) throw new Error("That drive isn't there any more. Plug it in and try again.");
+    try { await localacct.add(d.drive + '\\', d.windows); } catch (e) { throw new Error(e.code ? `Couldn't write to ${d.drive}. It may be full or write-protected.` : e.message); }
+    return d;
   });
 
   /* Windows 11 ISO */

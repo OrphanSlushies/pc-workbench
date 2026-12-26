@@ -35,7 +35,7 @@
     if (!run) return paintStart();
     const c = ctx(), st = run.steps.map((id) => stat(id, c)), id = run.steps[run.i], S = G.S[id], cur = st[run.i];
     const need = st.filter((x) => x.s === 'todo' || x.s === 'fix').length, fine = st.filter((x) => ['ok', 'done'].includes(x.s)).length;
-    $('#gdSub').textContent = `${{ fresh: 'Fresh install', existing: 'Already set up', erase: 'Before you erase' }[run.mode]} · ${need} to do · ${fine} fine`;
+    $('#gdSub').textContent = `${window.WB.pcLabel ? window.WB.pcLabel + ' · ' : ''}${{ fresh: 'Fresh install', existing: 'Already set up', erase: 'Before you erase' }[run.mode]} · ${need} to do · ${fine} fine`;
     $('#gdOver').classList.remove('hidden');
     $('#gdBox').innerHTML = `<div class="gd"><div class="glass card gd-list">${run.steps.map((x, k) => `<button class="gd-i${k === run.i ? ' on' : ''}" data-i="${k}"><span class="gd-n s-${st[k].s}">${['ok', 'done'].includes(st[k].s) ? '✓' : k + 1}</span><span>${esc(G.S[x].title)}</span></button>`).join('')}</div>
       <div class="glass card gd-step"><div class="muted small">Step ${run.i + 1} of ${run.steps.length}</div><h2>${esc(S.title)}</h2><p>${esc(S.why)}</p>
@@ -62,6 +62,7 @@
       if (S.act.open) return hk.open(S.act.open); show(S.act.go); paint(); if (S.act.find) find(S.act.find); };
   }
   async function saveApps(b) {
+    if (!(await window.WB.needName())) return;
     busy(b, true);
     try { await window.WB.loadApps(); const r = await B.appList(state.apps.list.map((a) => [a.name, a.version].filter(Boolean).join('  '))); toast(`${plural(r.count, 'app')} listed in ${r.file}`); } catch (e) { toast(e.message); }
     busy(b, false);
@@ -91,6 +92,18 @@
   /* ── tool how-tos ── */
   window.WB.howTo = (name) => { $('#howTitle').textContent = name; $('#howBody').innerHTML = `<ol class="gd-how">${(G.HOW[name] || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`; window.WB.openPanel($('#howModal')); };
   window.WB.hasHow = (name) => !!G.HOW[name];
+
+  /* ── "local" shortcut ── */
+  $('#lcHow').addEventListener('click', () => window.WB.howTo('Set up with a local account'));
+  $('#lcAdd').addEventListener('click', async () => {
+    const box = $('#lcBox'), b = $('#lcAdd'); busy(b, true);
+    try {
+      const L = await B.localDrives();
+      box.innerHTML = (L.some((d) => d.windows) ? '' : '<div class="wb-row muted small">No Windows USB stick found. Make one with Rufus first, or plug it in and choose Add to a drive again.</div>') + L.map((d) => `<div class="wb-row"><div class="grow"><b>${esc(d.drive)}</b> ${esc(d.label)}<div class="muted small">${d.windows ? 'Windows USB stick. Type local during setup.' : `This Workbench drive. Plug it in during setup and type ${esc(d.drive)}\\local, but the letter may differ.`}</div></div>${d.done ? '<span class="badge good">Added</span>' : ''}<button class="btn sm${d.windows && !d.done ? ' primary' : ''}" data-l="${esc(d.drive)}">${d.done ? 'Add again' : 'Add'}</button></div>`).join('');
+      $$('[data-l]', box).forEach((x) => x.addEventListener('click', async () => { busy(x, true); try { const d = await B.localAdd(x.dataset.l); toast(d.windows ? 'Added. Press Shift+F10 during setup and type local.' : `Added to ${d.drive}`); b.click(); } catch (e) { toast(e.message); busy(x, false); } }));
+    } catch (e) { toast(e.message); }
+    busy(b, false);
+  });
 
   /* ── Windows ISO ── */
   let iso = null, isoGetting = false;

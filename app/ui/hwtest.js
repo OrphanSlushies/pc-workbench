@@ -205,7 +205,7 @@
       + (r.charge != null ? `<div class="wb-row"><span class="grow">Charge now: <b>${Math.min(100, r.charge)}%</b>, ${r.plugged ? 'plugged in' : 'on battery'}</span></div>` : '')
       + `<p class="muted small">Test the charger too: plug it in and check that this changes to plugged in. A swollen battery (lifted trackpad, bulging case) is a fire risk. Stop using it, don't press on it, and have it replaced.</p><div class="wb-links"><button class="btn sm" id="btAgain">Check again</button>${r.batteries.length ? '<button class="btn sm ghost" id="btFull">Full Windows report</button>' : ''}</div>`;
     $('#btAgain', box).addEventListener('click', () => open('battery'));
-    const f = $('#btFull', box); if (f) f.addEventListener('click', async () => { busy(f, true); try { await B.repair('battery'); } catch (e) { toast(e.message); } busy(f, false); });
+    const f = $('#btFull', box); if (f) f.addEventListener('click', async () => { if (!(await window.WB.needName())) return; busy(f, true); try { await B.repair('battery'); } catch (e) { toast(e.message); } busy(f, false); });
     const k = r.batteries.filter((b) => b.health != null); if (k.length) mark(!k.some((b) => b.level === 'bad'), k.map((b) => `${b.health}% of original capacity${b.cycles ? `, ${b.cycles} cycles` : ''}`).join('; '), 'battery', true);
   }
 

@@ -137,4 +137,12 @@ function safeToDelete(p, env, others = []) {
   return true;
 }
 
-module.exports = { cleanLine, parseWinget, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, norm, roots, safeToDelete };
+// PowerShell hands errors back as XML when a script is passed in encoded form. This keeps just the message.
+function psError(text) {
+  const t = String(text || ''); if (!t.includes('CLIXML')) return t.trim();
+  const un = (x) => x.replace(/_x([0-9A-F]{4})_/gi, (_m, h) => String.fromCharCode(parseInt(h, 16))).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  const all = [...t.matchAll(/<S S="Error">([\s\S]*?)<\/S>/g)].map((m) => un(m[1])).join('');
+  const msg = all.split(/\r?\nAt (?:line:|[A-Z]:\\)/)[0].replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').replace(/^[A-Z][a-z]+-\w+ : /, '').trim();
+  return msg || 'Windows PowerShell reported an error.';
+}
+module.exports = { psError, cleanLine, parseWinget, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, norm, roots, safeToDelete };

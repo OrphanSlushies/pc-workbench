@@ -1,0 +1,19 @@
+# Opens an older release on real Windows and checks that it updates itself to the newest one.
+name: Windows self-update test
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows-test]
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl.exe -fsSLo "$env:RUNNER_TEMP/old.zip" https://github.com/OrphanSlushies/pc-workbench/releases/download/v1.8.0/PC-Workbench-v1.8.0.zip
+          Expand-Archive "$env:RUNNER_TEMP/old.zip" "$env:RUNNER_TEMP/old"
+          $v = (Get-Content app/package.json | ConvertFrom-Json).version
+          node test/windows-update.js "$env:RUNNER_TEMP/old/PC Workbench" $v

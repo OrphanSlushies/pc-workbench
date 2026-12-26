@@ -11,7 +11,7 @@ const os = require('os');
 const { spawn } = require('child_process');
 
 const IS_WIN = process.platform === 'win32';
-const { cleanLine, parseWinget, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, norm, roots: rootsFor, safeToDelete: safeFor } = require('./lib');
+const { psError, cleanLine, parseWinget, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, norm, roots: rootsFor, safeToDelete: safeFor } = require('./lib');
 const env = (k) => process.env[k] || '';
 const roots = () => rootsFor(process.env);
 const safeToDelete = (p, selfKey) => safeFor(p, process.env, appsCache.filter((a) => a.key !== selfKey).map((a) => a.location));
@@ -35,11 +35,13 @@ function send(channel, payload) {
 }
 
 // Run a PowerShell script. Lines "@@P text" are progress, the last "@@R json" line is the result.
+// Started from PowerShell 7, the app would inherit its module folders, and Windows PowerShell can't load those
+const psEnv = () => { const e = { ...process.env }; for (const k of Object.keys(e)) if (k.toLowerCase() === 'psmodulepath') delete e[k]; return e; };
 function runPs(script, onProgress) {
   const prelude = "$ProgressPreference='SilentlyContinue';$ErrorActionPreference='Stop';[Console]::OutputEncoding=[Text.Encoding]::UTF8;\n";
   const encoded = Buffer.from(prelude + script, 'utf16le').toString('base64');
   return new Promise((resolve, reject) => {
-    const ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], { windowsHide: true });
+    const ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], { windowsHide: true, env: psEnv() });
     let out = '', err = '', buf = '';
     ps.stdout.setEncoding('utf8');
     ps.stdout.on('data', (d) => {
@@ -57,7 +59,7 @@ function runPs(script, onProgress) {
       if (line) {
         try { return resolve(JSON.parse(line.slice(4))); } catch (e) { return reject(new Error('Bad result from PowerShell: ' + e.message)); }
       }
-      reject(new Error((err || out || `PowerShell exited with code ${code}`).trim().split(/\r?\n/).slice(0, 6).join('\n')));
+      reject(new Error((psError(err) || out || `PowerShell exited with code ${code}`).trim().split(/\r?\n/).slice(0, 6).join('\n')));
     });
   });
 }

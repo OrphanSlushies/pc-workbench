@@ -34,7 +34,7 @@
   }
   const recheck = async (parts) => { if (!health) return checkHealth(); paintHealth(await B.recheck(parts)); };
   $('#hlRun').addEventListener('click', checkHealth);
-  $('#hlSave').addEventListener('click', async () => { try { toast('Saved ' + (await B.report())); } catch (e) { toast(e.message); } });
+  $('#hlSave').addEventListener('click', async () => { if (!(await window.WB.needName())) return; try { toast('Saved ' + (await B.report())); } catch (e) { toast(e.message); } });
 
   /* ── graphics: NVIDIA + AMD + Intel ── */
   async function checkGpu() {
@@ -90,7 +90,7 @@
     $('#rpList').innerHTML = list.map((r) => `<div class="glass wb-act" data-id="${r.id}"><div class="badgeico">${icon(r.icon)}</div><div class="grow"><b>${esc(r.name)}</b><div class="muted small">${esc(r.desc)}</div><div class="res small" hidden></div></div><button class="btn sm">Run</button></div>`).join('');
     $$('#rpList .wb-act').forEach((el) => $('button', el).addEventListener('click', async () => {
       const r = list.find((x) => x.id === el.dataset.id), res = $('.res', el);
-      if (r.ask && !confirm(r.ask)) return;
+      if (r.ask && !confirm(r.ask)) return; if (r.id === 'battery' && !(await window.WB.needName())) return;
       $$('#rpList button').forEach((b) => (b.disabled = true)); $('button', el).textContent = 'Running…';
       res.hidden = false; res.className = 'res small muted'; res.textContent = 'Working…';
       const off = B.onProgress((l) => (res.textContent = l));
@@ -145,7 +145,7 @@
     } catch (e) { toast(e.message); }
     busy(b, false);
   });
-  $('#wkSave').addEventListener('click', async () => { try { toast(`Saved on this drive: ${await B.winKeySave()}`); } catch (e) { toast(e.message); } });
+  $('#wkSave').addEventListener('click', async () => { if (!(await window.WB.needName())) return; try { toast(`Saved on this drive: ${await B.winKeySave()}`); } catch (e) { toast(e.message); } });
 
   /* ── drive encryption ── */
   let encT = 0;
@@ -189,7 +189,7 @@
     el.innerHTML = (d.missing ? row(`${plural(d.missing, 'device')} without a working driver`, d.fits.length ? `A saved driver may fit: ${esc(d.fits.join(', '))}` : `Nothing saved here fits ${esc(d.none.slice(0, 4).join(', '))}. Unpack a driver into the Drivers folder and check again.`, d.fits.length ? '<button class="btn sm primary" data-d="fix">Install saved drivers</button>' : '<button class="btn sm ghost" data-d="again">Check again</button>') : '')
       + (d.intel && d.wifi ? row("Intel's Wi-Fi installer is on this drive", 'This PC has an Intel network device with no driver. It works without internet.', '<button class="btn sm primary" data-d="run">Open it</button>') : '')
       + row("Save this PC's drivers", d.saved ? `Saved ${when(d.saved.at)}: ${plural(d.saved.count, 'driver')}, ${fmtBytes(d.saved.size)}` : 'Do this before erasing Windows. Wi-Fi and everything else can then be put back without internet.', `<button class="btn sm" data-d="save">${d.saved ? 'Save again' : 'Save'}</button>`)
-      + (d.mine ? row('Put saved drivers back', `From ${esc(d.mine.pc)}, the same model, saved ${when(d.mine.at)}. For a fresh Windows install.`, '<button class="btn sm" data-d="back">Put back</button>') : '')
+      + (d.mine ? row('Put saved drivers back', `From ${esc(d.mine.name || d.mine.pc)}, the same model, saved ${when(d.mine.at)}. For a fresh Windows install.`, '<button class="btn sm" data-d="back">Put back</button>') : '')
       + row('Wi-Fi driver for Intel cards', d.wifi ? `Saved: ${esc(d.wifi)}` : 'Covers most Intel Wi-Fi cards. About 65 MB.', `<button class="btn sm ghost" data-d="wifi">${d.wifi ? 'Check for a newer one' : 'Download'}</button>`)
       + `<div class="wb-row"><span class="grow small muted" id="dkMsg">${d.sets.length ? `${plural(d.sets.length, 'PC')} saved on this drive` : ''}</span><button class="btn sm ghost" data-d="folder">Open Drivers folder</button></div>`;
     $$('#dkBox [data-d]').forEach((b) => { b.disabled = drvBusy; b.addEventListener('click', () => drvDo(b.dataset.d)); });
@@ -203,7 +203,7 @@
       back: async () => after(await B.drvBack()),
       wifi: async () => { const r = await B.wifiGet(); return r.already ? `Already the newest (${r.version})` : `Saved Intel Wi-Fi ${r.version}`; },
     };
-    if (what === 'back' && !confirm(`Install the drivers saved from ${drv.mine.pc} on this PC? Windows skips any that don't fit.`)) return;
+    if (what === 'back' && !confirm(`Install the drivers saved from ${drv.mine.name || drv.mine.pc} on this PC? Windows skips any that don't fit.`)) return;
     if (what === 'folder') return DO.folder();
     drvBusy = true; $$('#dkBox button').forEach((b) => (b.disabled = true)); $('#dkMsg').textContent = 'Working…';
     const off = B.onProgress((l) => { const m = $('#dkMsg'); if (m) m.textContent = l; });

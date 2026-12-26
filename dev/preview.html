@@ -14,6 +14,7 @@
     <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M8 14h8"/></symbol>
     <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="6.5" y="3" width="11" height="18" rx="5.5"/><path d="M12 7v3"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-guide" viewBox="0 0 24 24"><path d="m4 6 1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17"/><path d="M12 6h8M12 12h8M12 18h8"/></symbol>
     <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.5-7 5 14 2.5-7h4"/></symbol>
     <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 5.6L3 17.6 6.4 21l5.7-5.7a4.5 4.5 0 0 0 5.6-6l-2.9 2.9-2.8-.7-.7-2.8z"/></symbol>
@@ -50,6 +51,7 @@
     <img id="tbIcon" src="icons/icon64.png" alt="">
     <span class="t" id="tbName">PC Workbench</span>
     <span id="adminBadge" class="badge hidden"></span>
+    <button id="nmChip" class="none"><svg class="i"><use href="#i-folder"/></svg><span>Name this PC</span></button>
     <span class="tb-sp"></span>
     <div class="wc">
       <button id="wcMin" title="Minimize"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
@@ -182,6 +184,7 @@
         <div class="glass head">
           <div class="titles"><h1>Health check</h1><span class="sub">Start here. It only reads, and changes no settings.</span></div>
           <div class="grow"></div>
+          <button class="btn ghost" id="hlFolder"><svg class="i"><use href="#i-folder"/></svg>Reports</button>
           <button class="btn" id="hlSave" disabled><svg class="i"><use href="#i-save"/></svg>Save report</button>
           <button class="btn primary" id="hlRun"><svg class="i"><use href="#i-refresh"/></svg>Check this PC</button>
         </div>
@@ -235,6 +238,8 @@
         <div class="glass prog hidden" id="tlProg"><div class="top"><span class="lbl">Downloading tools</span></div><div class="bar indet"><div class="fill"></div></div><div class="line"></div></div>
         <div class="glass card wb-pad"><h3 class="wb-h">Windows and rescue downloads</h3>
           <div class="wb-form"><div class="grow"><b>Windows 11 ISO</b><div class="small muted" id="isoState"></div></div><button class="btn sm ghost" id="tlIso">Open folder</button><button class="btn sm ghost" data-url="https://www.microsoft.com/software-download/windows11">Open in browser</button><button class="btn sm" id="isoCheck">Check</button><button class="btn sm" id="isoGet">Download</button><button class="btn sm hidden" id="isoStop">Stop</button></div>
+          <div class="wb-form"><div class="grow"><b>Set up Windows without a Microsoft account</b><div class="small muted">Adds a shortcut to your Windows USB stick, so you only type <b>local</b> during setup.</div></div><button class="btn sm ghost" id="lcHow">How to use it</button><button class="btn sm" id="lcAdd">Add to a drive</button></div>
+          <div id="lcBox"></div>
           <div class="wb-links">
           <button class="btn sm" data-url="https://aka.ms/myrecoverykey">Find a BitLocker key</button>
           <button class="btn sm" data-url="https://memtest.org/">MemTest86+</button>
@@ -416,6 +421,16 @@
     <div class="modal-head"><h2 id="howTitle"></h2><button class="btn ghost sm" data-close><svg class="i"><use href="#i-x"/></svg></button></div>
     <div class="modal-body" id="howBody"></div>
   </div>
+  <div class="glass modal" id="nmModal">
+    <div class="modal-head"><h2>Whose PC is this?</h2><button class="btn ghost sm" data-close><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body">
+      <p class="muted small">Its reports go in a folder with this name, such as "Mom's laptop". Pick a name you've used before, or type a new one.</p>
+      <div class="nm-box"><input id="nmInput" maxlength="60" placeholder="Pick or type a name" autocomplete="off" spellcheck="true" aria-label="Name for this PC"><button type="button" class="btn sm ghost" id="nmDrop" aria-label="Show names used before"><svg class="i"><use href="#i-drop"/></svg></button></div>
+      <div id="nmList" class="hidden" role="listbox"></div>
+      <div id="nmMsg"></div>
+    </div>
+    <div class="modal-foot"><button class="btn sm ghost" id="nmFolder">Open folder</button><span class="grow"></span><button class="btn ghost hidden" id="nmSkip">Save without a name</button><button class="btn hidden" id="nmRename">Rename the folder</button><button class="btn primary" id="nmGo">Use this name</button></div>
+  </div>
   <div class="glass modal" id="encModal">
     <div class="modal-head"><h2 id="encTitle"></h2><button class="btn ghost sm" data-close><svg class="i"><use href="#i-x"/></svg></button></div>
     <div class="modal-body" id="encBody"></div>
@@ -425,6 +440,7 @@
   <div class="toast" id="toast"></div>
   <script src="../../dev/mock.js"></script><script src="../../dev/mock-bench.js"></script><script src="app.js"></script>
   <script src="workbench.js"></script>
+  <script src="names.js"></script>
   <script src="guide-steps.js"></script>
   <script src="guide.js"></script>
   <script src="hwtest.js"></script>

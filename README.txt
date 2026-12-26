@@ -1,4 +1,4 @@
-PC WORKBENCH v1.8.0
+PC WORKBENCH v1.9.0
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -37,6 +37,13 @@ UPDATES
 The app checks github.com/OrphanSlushies/pc-workbench each time it opens and
 updates itself. You can turn that off in Settings.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+1.9.0
+- Name each PC, such as "Mom's laptop". Its reports, app lists, battery reports and Windows key go in a folder with that name, in date order.
+- Pick names you've used before from a list. The app points out likely typos, so you don't end up with two folders for the same PC.
+- The name comes back by itself after Windows is reinstalled on most PCs. Click the name at the top of the window to change or rename it.
+- Tools can add a shortcut to your Windows USB stick: press Shift+F10 during setup and type local to use a local account instead of a Microsoft account.
+- Error messages are readable now, and signature checks work when the app is started from PowerShell 7.
 
 1.8.0
 - Backup now shows which drives are encrypted and can turn encryption off, for a home desktop or a child's PC. It shows the recovery key first and asks before it starts.

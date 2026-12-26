@@ -30,3 +30,8 @@ assert.equal(ok('D:\\Games'), false);
 assert.equal(ok('D:\\Games\\Celeste'), true);
 assert.equal(ok('C:\\Users\\User\\AppData\\Local\\Programs'), false);
 console.log('all lib tests passed');
+require('node:test')('powershell errors are readable', () => {
+  const { psError } = require('../app/lib'), A = require('node:assert/strict');
+  A.equal(psError(`#< CLIXML\r\n<Objs Version="1.1.0.1"><S S="Error">Enable-ComputerRestore : This isn&apos;t supported &amp; won't_x000D__x000A_</S><S S="Error">work._x000D__x000A_</S><S S="Error">At line:2 char:1_x000D__x000A_</S><S S="Error">+ x</S></Objs>`), "This isn't supported & won't work.");
+  A.equal(psError('plain\n'), 'plain'); A.equal(psError(''), ''); A.ok(psError('#< CLIXML <Objs></Objs>'));
+});
