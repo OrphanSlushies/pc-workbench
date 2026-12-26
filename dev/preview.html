@@ -11,6 +11,7 @@
 <body>
   <svg width="0" height="0" style="position:absolute">
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></symbol>
+    <symbol id="i-guide" viewBox="0 0 24 24"><path d="m4 6 1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17"/><path d="M12 6h8M12 12h8M12 18h8"/></symbol>
     <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.5-7 5 14 2.5-7h4"/></symbol>
     <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 5.6L3 17.6 6.4 21l5.7-5.7a4.5 4.5 0 0 0 5.6-6l-2.9 2.9-2.8-.7-.7-2.8z"/></symbol>
     <symbol id="i-net" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
@@ -57,6 +58,7 @@
   <div class="shell">
     <nav class="glass side" id="nav">
       <button class="nav on" data-view="overview"><svg class="i"><use href="#i-home"/></svg>Overview</button>
+      <button class="nav" data-view="guide"><svg class="i"><use href="#i-guide"/></svg>Guide</button>
       <div class="nav-g">Diagnose and fix</div>
       <button class="nav" data-view="health"><svg class="i"><use href="#i-pulse"/></svg>Health check<span class="n" id="nHl"></span></button>
       <button class="nav" data-view="repair"><svg class="i"><use href="#i-wrench"/></svg>Repairs</button>
@@ -161,6 +163,12 @@
         <div id="nvBox" class="wb-stack"></div>
       </section>
 
+      <!-- Guide -->
+      <section class="view" id="v-guide">
+        <div class="glass head"><div class="titles"><h1>Guided setup and repair</h1><span class="sub" id="gdSub"></span></div><div class="grow"></div><button class="btn ghost hidden" id="gdOver">Start over</button></div>
+        <div id="gdBox"></div>
+      </section>
+
       <!-- Health -->
       <section class="view" id="v-health">
         <div class="glass head">
@@ -202,9 +210,9 @@
           <button class="btn" id="tlAll"><svg class="i"><use href="#i-down"/></svg>Download all</button>
         </div>
         <div class="glass prog hidden" id="tlProg"><div class="top"><span class="lbl">Downloading tools</span></div><div class="bar indet"><div class="fill"></div></div><div class="line"></div></div>
-        <div class="glass card wb-pad"><h3 class="wb-h">Windows and rescue downloads</h3><div class="wb-links">
-          <button class="btn sm" data-url="https://www.microsoft.com/software-download/windows11">Windows 11 ISO</button>
-          <button class="btn sm" id="tlIso">Windows ISO folder</button>
+        <div class="glass card wb-pad"><h3 class="wb-h">Windows and rescue downloads</h3>
+          <div class="wb-form"><div class="grow"><b>Windows 11 ISO</b><div class="small muted" id="isoState"></div></div><button class="btn sm ghost" id="tlIso">Open folder</button><button class="btn sm ghost" data-url="https://www.microsoft.com/software-download/windows11">Open in browser</button><button class="btn sm" id="isoCheck">Check</button><button class="btn sm" id="isoGet">Download</button><button class="btn sm hidden" id="isoStop">Stop</button></div>
+          <div class="wb-links">
           <button class="btn sm" data-url="https://aka.ms/myrecoverykey">Find a BitLocker key</button>
           <button class="btn sm" data-url="https://memtest.org/">MemTest86+</button>
           <button class="btn sm" data-url="https://rescuezilla.com/">Rescuezilla</button>
@@ -380,8 +388,15 @@
     <div class="modal-foot" id="cvPFoot"></div>
   </div>
 
+  <div class="glass modal" id="howModal">
+    <div class="modal-head"><h2 id="howTitle"></h2><button class="btn ghost sm" data-close><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body" id="howBody"></div>
+  </div>
+  <button class="btn primary hidden" id="gdBack"><svg class="i"><use href="#i-guide"/></svg><span></span></button>
   <div class="toast" id="toast"></div>
   <script src="../../dev/mock.js"></script><script src="../../dev/mock-bench.js"></script><script src="app.js"></script>
   <script src="workbench.js"></script>
+  <script src="guide-steps.js"></script>
+  <script src="guide.js"></script>
 </body>
 </html>

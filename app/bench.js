@@ -5,6 +5,7 @@ const fsp = fs.promises;
 const os = require('os');
 const { cmpVer, cleanLine } = require('./lib');
 const { hashFile } = require('./online');
+const iso = require('./iso');
 
 const psStr = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
@@ -20,6 +21,7 @@ function Measure-Event($f) { try { @(Get-WinEvent -FilterHashtable $f -ErrorActi
 $since = (Get-Date).AddDays(-30)
 '@@P Reading hardware…'
 Read-Part 'Windows' { $o = Get-CimInstance Win32_OperatingSystem; @{ caption = $o.Caption; build = [int]$o.BuildNumber; boot = (Format-Day $o.LastBootUpTime) } }
+Read-Part 'Installed' { Format-Day (Get-CimInstance Win32_OperatingSystem).InstallDate }
 Read-Part 'Computer' { $c = Get-CimInstance Win32_ComputerSystem; @{ maker = $c.Manufacturer; model = $c.Model; mem = [double]$c.TotalPhysicalMemory } }
 Read-Part 'BIOS' { $b = Get-CimInstance Win32_BIOS; @{ version = $b.SMBIOSBIOSVersion; date = (Format-Day $b.ReleaseDate) } }
 Read-Part 'Processor' { [string](Get-CimInstance Win32_Processor | Select-Object -First 1).Name }
@@ -39,6 +41,7 @@ Read-Part 'Antivirus' { @(Get-CimInstance -Namespace root/SecurityCenter2 -Class
 Read-Part 'Microsoft Defender' { [bool](Get-MpComputerStatus).RealTimeProtectionEnabled }
 Read-Part 'BitLocker' { @(Get-BitLockerVolume | ForEach-Object { @{ drive = $_.MountPoint; on = ("$($_.ProtectionStatus)" -eq 'On') } }) }
 Read-Part 'Activation' { $a = Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL"; [bool](@($a) | Where-Object { $_.LicenseStatus -eq 1 }) }
+Read-Part 'Restore' { $r = Get-ComputerRestorePoint | Sort-Object SequenceNumber | Select-Object -Last 1; if ($r) { Format-Day ([Management.ManagementDateTimeConverter]::ToDateTime($r.CreationTime)) } else { '' } }
 Read-Part 'Startup programs' { @(Get-CimInstance Win32_StartupCommand | ForEach-Object { [string]$_.Name }) }
 '@@P Testing the internet…'
 Read-Part 'Internet' { [bool](Test-Connection -ComputerName 1.1.1.1 -Count 2 -Quiet) }
@@ -281,7 +284,7 @@ function withNeeds(apps, ids) {
 }
 
 function register(ctx) {
-  const { handle, send, runPs, runProc, shell, dialog, fetcher, kit, version, getWin, download, prefs = { get: () => ({}), set: () => {} } } = ctx;
+  const { handle, send, runPs, runProc, shell, dialog, fetcher, kit, version, getWin, download, isoWindow, prefs = { get: () => ({}), set: () => {} } } = ctx;
   const TOOLS = require('./data/tools.json'), APPS = require('./data/apps.json');
   const dir = (n) => path.join(kit, n);
   const ensure = async (n) => { await fsp.mkdir(dir(n), { recursive: true }); return dir(n); };
@@ -298,7 +301,7 @@ function register(ctx) {
   handle('bench:health', async () => {
     const h = await runPs(HEALTH, (l) => send('bench:progress', l));
     lastHealth = h;
-    return { findings: findings(h), tables: healthTables(h), unread: arr(h.unread), pc: h.pc };
+    return { findings: findings(h), tables: healthTables(h), unread: arr(h.unread), pc: h.pc, raw: h };
   });
   handle('bench:report', async () => {
     if (!lastHealth) throw new Error('Run the health check first.');
@@ -431,6 +434,29 @@ function register(ctx) {
   handle('bench:mine', mine);
   handle('bench:mineOpen', async (rel) => { if (!(await mine()).includes(rel)) throw new Error('That file is gone.'); const e = await shell.openPath(path.join(dir('My Apps'), rel)); if (e) throw new Error(e); return true; });
   handle('bench:folder', async (n) => { if (!['My Apps', 'Reports', 'Tools', 'Windows ISO', 'Installers'].includes(n)) throw new Error('Unknown folder'); await shell.openPath(await ensure(n)); return true; });
+
+  /* Windows 11 ISO */
+  const ISO = 'Windows ISO', isoSay = (x) => send('bench:iso', x);
+  const isoPage = async () => { try { return iso.parsePage(await getText(fetcher, iso.PAGE)); } catch { return null; } };
+  handle('bench:isoCheck', async (quick) => iso.compare(await isoPage(), await iso.savedIsos(await ensure(ISO), !quick, (name) => isoSay({ phase: 'hash', name }))));
+  handle('bench:isoGet', async () => {
+    const d = await ensure(ISO);
+    await iso.roomFor(d);
+    isoWindow(d, async (x) => {
+      if (x.phase !== 'file') return isoSay(x);
+      try {
+        if (!x.ok) throw new Error(x.error);
+        isoSay({ phase: 'verify' });
+        const page = await isoPage(), sha = await hashFile(x.part);
+        const known = page && Object.keys(page.hashes).length;
+        if (known && !page.hashes[sha]) throw new Error("The ISO didn't match Microsoft's checksum, so it was deleted. Try again.");
+        await fsp.rename(x.part, path.join(d, x.name)); await iso.remember(d, x.name, sha).catch(() => {}); isoSay({ phase: 'done', ok: true, note: known ? '' : "ISO saved, but Microsoft's checksums couldn't be read. Press Check later to verify it." });
+      } catch (e) { await fsp.rm(x.part, { force: true }).catch(() => {}); isoSay({ phase: 'done', ok: false, error: e.message }); }
+    });
+    return true;
+  });
+  handle('bench:isoStop', () => { isoWindow.stop(); return true; });
+  handle('bench:isoDelete', async (names) => { for (const n of names) { if (path.basename(n) !== n || !/\.iso$/i.test(n)) throw new Error('Unknown file'); await fsp.rm(path.join(dir(ISO), n), { force: true }); } return true; });
 
   /* new PC setup: installs with winget, or from copies saved in the Installers folder */
   const appDir = (a) => path.join(dir('Installers'), safeName(a.id.replace(/\./g, '-')));

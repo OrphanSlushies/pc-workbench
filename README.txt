@@ -1,4 +1,4 @@
-PC WORKBENCH v1.4.0
+PC WORKBENCH v1.5.0
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -12,6 +12,7 @@ INSTALL (Windows 11)
    Already have them? Copy the Tools folder from PC Toolkit instead.
 
 ON SOMEONE ELSE'S PC
+Open "Guide" and follow it, or do it yourself:
 1. Health check. It changes no settings.
 2. Backup, then open the copy and check a few files.
 3. Fix one thing at a time, starting with a restore point.
@@ -36,6 +37,11 @@ UPDATES
 The app checks github.com/OrphanSlushies/pc-workbench each time it opens and
 updates itself. You can turn that off in Settings.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+1.5.0
+- New "Guide" page: works out whether Windows is freshly installed or already in use, then walks through what this PC needs, in order. Pick a problem, such as Slow or No sound, to put those steps first. Your place is saved if you restart.
+- Every tool has a "How to" with short steps.
+- Tools can check whether your Windows 11 ISO is the current one, download a new one from Microsoft and verify it.
 
 1.4.0
 - New "Saved on this drive" tile on Overview: one button updates every saved tool and installer, and downloads only the ones with a newer version.

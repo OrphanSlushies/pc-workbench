@@ -835,7 +835,7 @@
     const btn = $('#checkAll'); busy(btn, true);
     $('#ovSub').textContent = 'Checking… Windows Update can take a minute.';
     state.clean.scanned = true;
-    await Promise.allSettled([window.WB.checkHealth(), checkWu(), window.WB.checkGpu(), checkWg(), state.apps.loading ? null : loadApps(), scanTemp(), scanRb()]);
+    await Promise.allSettled([window.WB.checkHealth(), window.WB.checkWu(), window.WB.checkGpu(), checkWg(), state.apps.loading ? null : window.WB.loadApps(), scanTemp(), scanRb()]);
     $('#ovSub').textContent = `Last checked ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
     busy(btn, false);
   }
@@ -877,7 +877,10 @@
   });
   paintUpdFolder();
 
-  window.WB = { $, $$, esc, icon, fmtBytes, plural, toast, busy, loading, errBox, setTile, setBadge, show, state };
+  window.WB = { $, $$, esc, icon, fmtBytes, plural, toast, busy, loading, errBox, setTile, setBadge, show, state, openPanel };
+  // a check that's already running is shared, not started twice
+  const inflight = {}, share = (k, f) => () => inflight[k] || (inflight[k] = Promise.resolve(f()).finally(() => { inflight[k] = null; }));
+  window.WB.checkWu = share('wu', checkWu); window.WB.loadApps = share('apps', loadApps);
 
   /* ── start ── */
   (async () => {

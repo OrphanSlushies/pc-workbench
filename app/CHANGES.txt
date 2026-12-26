@@ -1,3 +1,8 @@
+1.5.0
+- New "Guide" page: works out whether Windows is freshly installed or already in use, then walks through what this PC needs, in order. Pick a problem, such as Slow or No sound, to put those steps first. Your place is saved if you restart.
+- Every tool has a "How to" with short steps.
+- Tools can check whether your Windows 11 ISO is the current one, download a new one from Microsoft and verify it.
+
 1.4.0
 - New "Saved on this drive" tile on Overview: one button updates every saved tool and installer, and downloads only the ones with a newer version.
 - Mark a PC as yours in Settings and that happens by itself when you open the app there online, at most once a day. It never runs by itself on other PCs.

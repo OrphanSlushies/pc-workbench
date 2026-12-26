@@ -3,6 +3,7 @@ const { app, BrowserWindow, ipcMain, shell, nativeImage, protocol, dialog, net }
 const cache = require('./cache');
 const bench = require('./bench');
 const online = require('./online');
+const iso = require('./iso');
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
@@ -794,7 +795,7 @@ function watchUpdates() {
 
 /* Online updates. On start: look on GitHub, download, and install by itself.
  * It never restarts the app once a repair, install, backup or clean-up has been started. */
-const CHANGES_PC = /^(wu:install|nv:download|wg:upgrade|apps:uninstall|temp:clear|junk:clean|startup:set|drv:intel|rb:empty|cache:(del|clear|save)|bench:(intelGet|repair|backup|target|toolsGet|install|appsSave|driveUpdate|debloat|debloatUpdate|toolOpen|mineOpen|bitlocker))$/;
+const CHANGES_PC = /^(wu:install|nv:download|wg:upgrade|apps:uninstall|temp:clear|junk:clean|startup:set|drv:intel|rb:empty|cache:(del|clear|save)|bench:(intelGet|repair|backup|target|toolsGet|install|appsSave|driveUpdate|isoGet|debloat|debloatUpdate|toolOpen|mineOpen|bitlocker))$/;
 let touched = false, onlineBusy = null, benchApi = null;
 const autoOn = () => loadSettings().autoUpdate !== false;
 const patchSettings = (o) => { try { saveSettings({ ...loadSettings(), ...o }); } catch { /* read-only drive */ } };
@@ -945,7 +946,7 @@ function watchBrand() {
 }
 handle('brand:get', () => brand);
 handle('win:overlay', () => true);
-if (!process.env.HK_TEST) benchApi = bench.register({ handle, send, runPs, runProc, shell, dialog, fetcher: (u, o) => net.fetch(u, o), kit: KIT, version: app.getVersion(), getWin: () => win, download: downloadSigned, prefs: { get: loadSettings, set: patchSettings } });
+if (!process.env.HK_TEST) benchApi = bench.register({ handle, send, runPs, runProc, shell, dialog, fetcher: (u, o) => net.fetch(u, o), kit: KIT, version: app.getVersion(), getWin: () => win, download: downloadSigned, isoWindow, prefs: { get: loadSettings, set: patchSettings } });
 handle('win:ctl', (what) => {
   if (!win) return false;
   if (what === 'min') win.minimize();
@@ -972,6 +973,37 @@ handle('update:pick', async () => {
 handle('update:openFolder', () => shell.openPath(updateDir()));
 
 /* ───────────────────────── window ───────────────────────── */
+
+/* Microsoft's own ISO page in a small window. The person clicks through it; the app catches the file. */
+let isoWin = null, isoItem = null;
+function isoWindow(dir, onEvent) {
+  if (isoItem) throw new Error('A Windows ISO is already downloading.');
+  if (isoWin && !isoWin.isDestroyed()) { isoWin.focus(); return; }
+  isoWin = new BrowserWindow({ width: 1000, height: 820, parent: win, title: 'Windows 11 ISO: pick Windows 11 > Confirm > English (United States) > Confirm > 64-bit Download', webPreferences: { partition: 'ms-iso', contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  const w = isoWin, ses = w.webContents.session;
+  w.removeMenu();
+  w.on('page-title-updated', (e) => e.preventDefault());
+  ses.setPermissionRequestHandler((_c, _p, cb) => cb(false));
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  w.webContents.on('will-navigate', (e, url) => { if (!iso.trusted(url)) e.preventDefault(); });
+  const close = () => { ses.removeAllListeners('will-download'); if (!w.isDestroyed()) w.destroy(); isoWin = null; };
+  w.on('closed', () => { if (!isoItem) { ses.removeAllListeners('will-download'); isoWin = null; } });
+  ses.removeAllListeners('will-download');
+  ses.on('will-download', (e, item) => {
+    const name = path.basename(item.getFilename());
+    if (isoItem || !iso.trusted(item.getURL()) || !/\.iso$/i.test(name)) { e.preventDefault(); return; }
+    const part = path.join(dir, name + '.part');
+    item.setSavePath(part); isoItem = item; if (!w.isDestroyed()) w.hide();
+    let last = 0, why = '';
+    const total = item.getTotalBytes();
+    fsp.statfs(dir).then((s) => { const free = Number(s.bavail) * Number(s.bsize); if (total && free < total + 2e8) { why = `Not enough room on this drive. The ISO needs ${(total / 1e9).toFixed(1)} GB.`; item.cancel(); } }).catch(() => {});
+    onEvent({ phase: 'get', name, got: 0, total });
+    item.on('updated', () => { const now = Date.now(); if (now - last > 500) { last = now; onEvent({ phase: 'get', name, got: item.getReceivedBytes(), total: item.getTotalBytes() }); } });
+    item.once('done', (_e, st) => { isoItem = null; close(); onEvent({ phase: 'file', ok: st === 'completed', part, name, error: why || (st === 'cancelled' ? 'ISO download stopped.' : "The ISO download failed. If this drive is FAT32, it can't hold files over 4 GB.") }); });
+  });
+  w.loadURL(iso.PAGE).catch(() => { close(); onEvent({ phase: 'done', ok: false, error: "Couldn't open Microsoft's page. Check the internet connection." }); });
+}
+isoWindow.stop = () => { if (isoItem) isoItem.cancel(); };
 
 function createWindow() {
   win = new BrowserWindow({

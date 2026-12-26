@@ -25,7 +25,7 @@ jobs:
           if gh release view "v$VER" >/dev/null 2>&1; then echo "new=no" >> "$GITHUB_OUTPUT"; else echo "new=yes" >> "$GITHUB_OUTPUT"; fi
       - name: Test
         run: |
-          node --test test/bench.test.js test/lib.test.js test/online.test.js
+          node --test test/bench.test.js test/lib.test.js test/online.test.js test/guide.test.js
           node test/ps.test.js
           pwsh -NoProfile -File test/parse.ps1
       - name: Build

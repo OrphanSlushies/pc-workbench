@@ -1,0 +1,103 @@
+/* PC Workbench — guided walkthrough, tool how-tos and the Windows ISO card */
+(() => {
+  const { $, $$, esc, icon, plural, fmtBytes, toast, busy, show, state } = window.WB;
+  const hk = window.hk, B = hk.bench, G = window.WBGuide;
+  const KEY = 'wb-guide';
+  let run = null, health = null, started = false;
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Date.now() - s.at < 14 * 864e5) run = s; } catch { /* none */ }
+  const save = () => { try { if (run) { run.at = Date.now(); localStorage.setItem(KEY, JSON.stringify(run)); } else localStorage.removeItem(KEY); } catch { /* not kept */ } };
+  const ctx = () => ({ h: health, wu: { checked: !!state.wu.checked, n: state.wu.list.length }, gpu: window.WB.gpu || null, apps: state.apps.loaded ? state.apps.list.map((a) => a.name) : null, now: Date.now() });
+  const DOT = { ok: ['good', 'Fine'], todo: ['warn', 'To do'], fix: ['bad', 'Fix'], ask: ['', 'Your call'], wait: ['', '…'], done: ['good', 'Done'], skip: ['', 'Skipped'] };
+  const stat = (id, c) => (run.marks[id] ? { s: run.marks[id], text: G.S[id].status(c).text } : G.S[id].status(c));
+
+  async function gather(force, needs) {
+    const want = (k) => !needs || needs.includes(k), jobs = [];
+    if (want('health') && (force || !health)) jobs.push(window.WB.checkHealth());
+    if (want('wu') && (force || !state.wu.checked)) jobs.push(window.WB.checkWu());
+    if (want('gpu') && (force || !window.WB.gpu)) jobs.push(window.WB.checkGpu());
+    if (want('apps') && (force || !state.apps.loaded) && !state.apps.loading) jobs.push(window.WB.loadApps());
+    jobs.forEach((j) => Promise.resolve(j).finally(paint));
+    await Promise.allSettled(jobs); paint();
+  }
+  window.WB.onHealth = (h) => { health = h; if (run && run.pc && run.pc !== h.pc) { run = null; save(); } if (run && !run.pc) { run.pc = h.pc; save(); } paint(); };
+
+  function begin(mode, problems) { run = { mode, problems, steps: G.plan(mode, problems), i: 0, marks: {}, pc: health ? health.pc : '' }; save(); paint(); }
+  function paint() {
+    const onPage = $('#v-guide').classList.contains('on');
+    $('#gdBack').classList.toggle('hidden', !run || onPage || !started); document.body.classList.toggle('gd-back', !!run && !onPage && started);
+    if (run) $('#gdBack').lastChild.textContent = `Back to guide · step ${run.i + 1} of ${run.steps.length}`;
+    if (!onPage) return;
+    if (!run) return paintStart();
+    const c = ctx(), st = run.steps.map((id) => stat(id, c)), id = run.steps[run.i], S = G.S[id], cur = st[run.i];
+    const need = st.filter((x) => x.s === 'todo' || x.s === 'fix').length, fine = st.filter((x) => ['ok', 'done'].includes(x.s)).length;
+    $('#gdSub').textContent = `${run.mode === 'fresh' ? 'Fresh install' : 'Already set up'} · ${need} to do · ${fine} fine`;
+    $('#gdOver').classList.remove('hidden');
+    $('#gdBox').innerHTML = `<div class="gd"><div class="glass card gd-list">${run.steps.map((x, k) => `<button class="gd-i${k === run.i ? ' on' : ''}" data-i="${k}"><span class="gd-n s-${st[k].s}">${['ok', 'done'].includes(st[k].s) ? '✓' : k + 1}</span><span>${esc(G.S[x].title)}</span></button>`).join('')}</div>
+      <div class="glass card gd-step"><div class="muted small">Step ${run.i + 1} of ${run.steps.length}</div><h2>${esc(S.title)}</h2><p>${esc(S.why)}</p>
+      <div class="gd-stat"><span class="badge ${DOT[cur.s][0]}">${DOT[cur.s][1]}</span><span class="grow">${esc(cur.text)}</span>${S.needs ? '<button class="btn sm ghost" id="gdCheck">Check again</button>' : ''}</div>
+      <h3>${cur.s === 'ok' ? 'Nothing needed. If you want to do it anyway:' : 'What to do'}</h3><ol>${S.how.map((h) => `<li>${esc(h)}</li>`).join('')}</ol>
+      <div class="gd-acts">${S.act ? `<button class="btn ${cur.s === 'ok' ? '' : 'primary'}" id="gdAct">${esc(S.act.label)}</button>` : ''}<span class="grow"></span><button class="btn ghost" id="gdPrev" ${run.i ? '' : 'disabled'}>Back</button><button class="btn ghost" id="gdSkip">Skip</button><button class="btn ${cur.s === 'ok' || !S.act ? 'primary' : ''}" id="gdNext">${run.i === run.steps.length - 1 ? 'Finish' : cur.s === 'ok' ? 'Next' : 'Done, next'}</button></div></div></div>`;
+    const move = (d) => { run.i = Math.max(0, Math.min(run.steps.length - 1, run.i + d)); save(); paint(); };
+    $$('#gdBox .gd-i').forEach((b) => b.addEventListener('click', () => { run.i = +b.dataset.i; save(); paint(); }));
+    $('#gdPrev').onclick = () => move(-1);
+    $('#gdSkip').onclick = () => { run.marks[id] = 'skip'; next(); };
+    $('#gdNext').onclick = () => { if (cur.s !== 'ok') run.marks[id] = 'done'; next(); };
+    function next() { if (run.i === run.steps.length - 1) { const left = run.steps.filter((x) => run.marks[x] === 'skip' || (!run.marks[x] && ['todo', 'fix'].includes(G.S[x].status(ctx()).s))); if (left.length && !confirm(`Finish? Not done: ${left.map((x) => G.S[x].title).join(', ')}.`)) { save(); return paint(); } run = null; save(); toast('Walkthrough finished'); return paint(); } move(1); }
+    const chk = $('#gdCheck'); if (chk) chk.onclick = async () => { busy(chk, true); chk.textContent = 'Checking…'; delete run.marks[id]; await gather(true, S.needs); };
+    const act = $('#gdAct'); if (act) act.onclick = () => { if (S.act.open) return hk.open(S.act.open); show(S.act.go); paint(); if (S.act.find) find(S.act.find); };
+  }
+  // scroll to the thing the step talks about, and flash it
+  function find(what, tries = 0) {
+    const el = what === 'clutter' ? $('#suDebloat') && $('#suDebloat').closest('.wb-form') : $(`#rpList [data-id="${CSS.escape(what)}"]`) || ($(`#tlList [data-g="${CSS.escape(what)}"]`) || {}).parentElement;
+    if (!el) { if (tries < 25) setTimeout(() => find(what, tries + 1), 200); return; }
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('wb-flash'); setTimeout(() => el.classList.remove('wb-flash'), 2600);
+  }
+  const probs = new Set();
+  function paintStart() {
+    const d = G.detect(ctx());
+    $('#gdSub').textContent = 'Step by step, based on what this PC needs'; $('#gdOver').classList.add('hidden');
+    $('#gdBox').innerHTML = `<div class="glass card wb-pad gd-start"><p class="gd-det">${d ? esc(d.text) : 'Looking at this PC…'}</p>
+      <div class="gd-pick"><button class="gd-card${d && d.mode === 'fresh' ? ' rec' : ''}" data-m="fresh">${icon('plus')}<b>Fresh Windows install</b><span class="muted small">Updates, drivers, activation, clutter and apps, in the right order</span>${d && d.mode === 'fresh' ? '<span class="badge good">Suggested</span>' : ''}</button>
+      <button class="gd-card${d && d.mode === 'existing' ? ' rec' : ''}" data-m="existing">${icon('pulse')}<b>PC already in use</b><span class="muted small">Protect their files, find the problem, fix it, then tune it up</span>${d && d.mode === 'existing' ? '<span class="badge good">Suggested</span>' : ''}</button></div>
+      <h3>What's wrong with it? <span class="muted small">Optional, for a PC in use</span></h3><div class="wb-links">${Object.entries(G.PROBLEMS).map(([k, v]) => `<button class="btn sm${probs.has(k) ? ' primary' : ''}" data-p="${k}">${esc(v.name)}</button>`).join('')}</div></div>`;
+    $$('#gdBox [data-p]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.p; probs.has(k) ? probs.delete(k) : probs.add(k); b.classList.toggle('primary', probs.has(k)); }));
+    $$('#gdBox [data-m]').forEach((b) => b.addEventListener('click', () => { const p = [...probs]; probs.clear(); begin(b.dataset.m, b.dataset.m === 'existing' ? p : []); }));
+  }
+  $('#gdOver').addEventListener('click', () => { if (confirm('Start over? Your place in this walkthrough is cleared.')) { run = null; save(); paint(); } });
+  $('#gdBack').addEventListener('click', () => show('guide'));
+
+  /* ── tool how-tos ── */
+  window.WB.howTo = (name) => { $('#howTitle').textContent = name; $('#howBody').innerHTML = `<ol class="gd-how">${(G.HOW[name] || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`; window.WB.openPanel($('#howModal')); };
+  window.WB.hasHow = (name) => !!G.HOW[name];
+
+  /* ── Windows ISO ── */
+  let iso = null, isoGetting = false;
+  const isoText = () => {
+    if (!iso) return ['', 'Not checked yet'];
+    return { current: ['good', `Up to date${iso.version ? ` (${iso.version})` : ''}: ${iso.file}`], old: ['warn', `A newer one is out${iso.version ? ` (${iso.version})` : ''}`], none: ['warn', `None saved${iso.version ? `. Latest is ${iso.version}.` : ''}`], unhashed: ['', `Press Check to compare your ISO with ${iso.version || 'the latest one'}`], unknown: ['', "Couldn't read Microsoft's page. Open it in your browser instead."] }[iso.state];
+  };
+  function paintIso() {
+    const [cls, t] = isoText(); $('#isoState').className = 'small ' + (cls || 'muted'); $('#isoState').textContent = t;
+    $('#isoGet').textContent = iso && iso.state === 'current' ? 'Download again' : 'Download'; $('#isoGet').classList.toggle('primary', !!iso && ['old', 'none'].includes(iso.state));
+  }
+  async function checkIso(quiet) { const b = $('#isoCheck'); busy(b, true); $('#isoState').textContent = 'Checking…'; try { iso = await B.isoCheck(!!quiet); } catch (e) { if (!quiet) toast(e.message); iso = null; } busy(b, false); if (!isoGetting) paintIso(); offerOld(); }
+  async function offerOld() { if (!iso || iso.state !== 'current' || !iso.old.length || iso.asked) return; iso.asked = true; const L = iso.old; if (confirm(`Delete the older Windows ISO ${L.map((x) => x.name).join(', ')} (${fmtBytes(L.reduce((a, x) => a + x.size, 0))})? This can't be undone.`)) { try { await B.isoDelete(L.map((x) => x.name)); toast('Older ISO deleted'); iso.old = []; } catch (e) { toast(e.message); } } }
+  B.onIso((x) => {
+    if (x.phase === 'hash') $('#isoState').textContent = `Checking ${x.name}. This can take a few minutes.`;
+    if (x.phase === 'get') { isoGetting = true; $('#isoState').className = 'small'; $('#isoState').textContent = `Downloading ${x.name}: ${fmtBytes(x.got)}${x.total ? ` of ${fmtBytes(x.total)}` : ''}`; $('#isoStop').classList.remove('hidden'); }
+    if (x.phase === 'verify') { $('#isoState').textContent = 'Checking the download against Microsoft\'s checksum…'; $('#isoStop').classList.add('hidden'); }
+    if (x.phase === 'done') { isoGetting = false; $('#isoStop').classList.add('hidden'); toast(x.ok ? x.note || 'Windows ISO saved and verified' : x.error); checkIso(true); }
+  });
+  $('#isoCheck').addEventListener('click', () => checkIso());
+  $('#isoStop').addEventListener('click', () => B.isoStop());
+  $('#isoGet').addEventListener('click', async () => {
+    if (!confirm("Microsoft's download page opens in a small window. In it:\n\n1. Under Disk Image (ISO), pick Windows 11 and choose Confirm.\n2. Pick English (United States) and choose Confirm.\n3. Choose 64-bit Download.\n\nThe app saves it to this drive and checks it. It's about 8 GB.")) return;
+    try { await B.isoGet(); } catch (e) { toast(e.message); }
+  });
+  paintIso();
+
+  const prev = window.WB.onShow;
+  window.WB.onShow = (v) => { prev(v); if (v === 'guide') { started = true; paint(); gather(false); } else paint(); if (v === 'tools' && !iso && !isoGetting) checkIso(true); };
+  if (run) started = true;
+  paint();
+})();

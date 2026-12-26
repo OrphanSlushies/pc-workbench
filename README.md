@@ -10,11 +10,16 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 
 ## What it does
 
+**Guided setup and repair**
+- Works out whether Windows is fresh or already in use, checks what the PC needs and walks through it step by step
+- Short how-to steps for every tool
+
 **Diagnose and fix**
 - **Health check:** drives, free space, memory, blue screens, sudden shutdowns, device problems, antivirus, encryption and internet, with a report you can save
 - **Repairs:** Windows files, Windows Update, network, printers, sound, clock, Store and more
 - **Backup:** copies someone's personal files to another drive, and shows their BitLocker recovery key so they can write it down
 - **Tools:** downloads and opens 20 free tools, such as CrystalDiskInfo, Sysinternals, BlueScreenView, TestDisk, Rufus and Ventoy
+- **Windows 11 ISO:** checks for a newer one, downloads it from Microsoft and verifies it
 
 **Update**
 - Windows Update, app updates through winget, and driver updates
@@ -31,6 +36,7 @@ These use sample data.
 
 | | |
 |---|---|
+| ![Guided repair](screenshots/guide.jpg) | ![Guided setup start](screenshots/guide-start.jpg) |
 | ![Health check](screenshots/health-check.jpg) | ![Repairs](screenshots/repairs.jpg) |
 | ![Backup](screenshots/backup.jpg) | ![Tools](screenshots/tools.jpg) |
 | ![Graphics drivers](screenshots/graphics-drivers.jpg) | ![New PC setup](screenshots/new-pc-setup.jpg) |

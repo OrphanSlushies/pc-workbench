@@ -14,7 +14,7 @@
     $('#hlBox').innerHTML = loading('Checking this PC… about a minute.');
     const off = B.onProgress((l) => { const e = $('#hlBox .loading'); if (e) e.lastChild.textContent = l; });
     try {
-      health = await B.health();
+      health = await B.health(); if (window.WB.onHealth) window.WB.onHealth(health.raw);
       const f = health.findings, fix = f.filter((x) => x.level === 'fix').length;
       $('#hlBox').innerHTML = `<div class="glass card wb-find">${f.length ? f.map((x) => `<div class="wb-row"><span class="badge ${x.level === 'fix' ? 'bad' : 'warn'}">${x.level === 'fix' ? 'Fix' : 'Check'}</span><span class="grow">${esc(x.text)}</span>${x.go ? `<button class="btn sm" data-goto="${x.go}">Open page</button>` : ''}</div>`).join('')
         : `<div class="empty">${icon('check')}<div class="big">No problems found</div><div>In the items checked.</div></div>`}${health.unread.length ? `<div class="wb-row muted small">Couldn't read: ${esc(health.unread.join(', '))}</div>` : ''}</div>${
@@ -43,6 +43,7 @@
     renderGpu(cards, laptop, errs);
     const newer = cards.filter((c) => c.newer), bad = cards.filter((c) => c.error || (!c.newer && c.newer !== false));
     setBadge('Nv', newer.length);
+    window.WB.gpu = { newer: newer.map((c) => c.vendor), unsure: errs.length > 0 || bad.length > 0 };
     if (errs.length && !cards.length) setTile('Nv', 'Error', errs[0].slice(0, 80), 'bad');
     else if (!cards.length) setTile('Nv', 'None found', 'No NVIDIA, AMD or Intel graphics');
     else if (newer.length) setTile('Nv', plural(newer.length, 'update'), newer.map((c) => `${c.vendor} ${c.latest}`).join(', '), 'warn');
@@ -131,7 +132,7 @@
     try {
       tools = await B.tools(); const mine = await B.mine();
       $('#tlList').innerHTML = group(tools).map(([g, L]) => `<div class="glass card"><h3 class="wb-h">${esc(g)}</h3>${L.map((t) => `<div class="wb-row"><div class="grow"><b>${esc(t.name)}</b><div class="muted small">${esc(t.use)}</div></div>${
-        t.files.length ? t.files.map((f) => `<button class="btn sm" data-t="${esc(t.name)}" data-f="${esc(f)}">${t.kind === 'installer' ? 'Install on this PC' : t.files.length > 1 ? esc(f.replace(/64?\.exe$|\.exe$/i, '')) : 'Open'}</button>`).join('') : ''}<button class="btn sm ghost" data-g="${esc(t.name)}">${icon('down')}${t.files.length ? 'Update' : 'Download'}</button></div>`).join('')}</div>`).join('')
+        t.files.length ? t.files.map((f) => `<button class="btn sm" data-t="${esc(t.name)}" data-f="${esc(f)}">${t.kind === 'installer' ? 'Install on this PC' : t.files.length > 1 ? esc(f.replace(/64?\.exe$|\.exe$/i, '')) : 'Open'}</button>`).join('') : ''}<button class="btn sm ghost" data-how="${esc(t.name)}">How to</button><button class="btn sm ghost" data-g="${esc(t.name)}">${icon('down')}${t.files.length ? 'Update' : 'Download'}</button></div>`).join('')}</div>`).join('')
         + `<div class="glass card"><h3 class="wb-h">Your own apps</h3>${mine.length ? mine.map((m) => `<div class="wb-row"><span class="grow">${esc(m)}</span><button class="btn sm" data-m="${esc(m)}">Open</button></div>`).join('') : '<div class="wb-row muted">Put programs in the My Apps folder and they appear here.</div>'}<div class="wb-row"><span class="grow"></span><button class="btn sm ghost" id="tlMine">${icon('folder')}Open My Apps folder</button></div></div>`;
       const missing = tools.filter((t) => !t.files.length).length;
       $('#tlSub').textContent = missing ? `${missing} of ${tools.length} not downloaded yet. Get them on your own PC first.` : 'All downloaded';
@@ -141,6 +142,7 @@
         try { await B.toolOpen(t.name, b.dataset.f); } catch (e) { toast(e.message); }
       }));
       $$('#tlList [data-g]').forEach((b) => b.addEventListener('click', () => getTools([b.dataset.g])));
+      $$('#tlList [data-how]').forEach((b) => b.addEventListener('click', () => window.WB.howTo(b.dataset.how)));
       $$('#tlList [data-m]').forEach((b) => b.addEventListener('click', () => B.mineOpen(b.dataset.m).catch((e) => toast(e.message))));
       $('#tlMine').addEventListener('click', () => B.folder('My Apps'));
     } catch (e) { $('#tlList').innerHTML = `<div class="glass card">${errBox(e.message)}</div>`; }

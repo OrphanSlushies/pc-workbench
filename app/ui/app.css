@@ -395,3 +395,24 @@ html[data-ui="clean"] .dd-menu { background: var(--solid); border-color: var(--c
 @media (max-width: 980px) { .nav-g { height: 1px; padding: 0; margin: 6px 8px; overflow: hidden; background: rgba(140,150,180,.35); color: transparent; flex: none; } }
 .wb-pick { align-items: flex-start; } .wb-pick input { margin-top: 2px; } .wb-pick .grow { flex: 1; min-width: 0; } .wb-desc { display: block; } .wb-pick .res { flex: none; }
 #suList .card { padding-bottom: 8px; }
+
+/* ── guide ── */
+.gd { display: grid; grid-template-columns: 250px 1fr; gap: 12px; align-items: start; }
+.gd-list { padding: 8px; display: flex; flex-direction: column; gap: 1px; }
+.gd-i { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.gd-i:hover { background: var(--hover); } .gd-i.on { background: rgba(110,168,255,.18); color: var(--text); font-weight: 600; }
+.gd-n { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; border: 1.5px solid currentColor; }
+.gd-n.s-ok, .gd-n.s-done { color: var(--good); } .gd-n.s-todo { color: var(--warn); } .gd-n.s-fix { color: var(--bad); }
+.gd-step { padding: 20px 22px; } .gd-step h2 { margin: 4px 0 6px; font-size: 21px; } .gd-step h3, .gd-start h3 { font-size: 14px; margin: 18px 0 8px; } .gd-step p { margin: 0; color: var(--muted); }
+.gd-stat { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--hover); }
+.gd-step ol, .gd-how { margin: 0; padding-left: 22px; } .gd-step li, .gd-how li { margin: 7px 0; line-height: 1.5; }
+.gd-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; } .gd .grow { flex: 1; }
+.gd-det { font-size: 15px; margin: 4px 0 14px; }
+.gd-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gd-card { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 16px; border-radius: 14px; border: 1px solid var(--btn-edge, rgba(255,255,255,.16)); background: var(--hover); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.gd-card:hover, .gd-card.rec { border-color: var(--accent); } .gd-card b { font-size: 16px; }
+#gdBack { position: fixed; right: 26px; bottom: 22px; z-index: 30; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.wb-flash { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 12px; }
+#howModal { width: min(560px, 92vw); }
+@media (max-width: 980px) { .gd { grid-template-columns: 1fr; } .gd-list { flex-direction: row; flex-wrap: wrap; } .gd-i span:last-child { display: none; } .gd-pick { grid-template-columns: 1fr; } }
+body.gd-back .view.on::after { content: ''; display: block; flex: none; height: 64px; }
