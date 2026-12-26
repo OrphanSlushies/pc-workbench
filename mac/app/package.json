@@ -1,0 +1,9 @@
+{
+  "name": "mac-workbench",
+  "productName": "Mac Workbench",
+  "version": "1.0.0",
+  "description": "Diagnose, repair, update and set up Macs from one app.",
+  "main": "main.js",
+  "author": "OrphanSlushies",
+  "license": "MIT"
+}

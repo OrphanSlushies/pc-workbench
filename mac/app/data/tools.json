@@ -1,0 +1,19 @@
+[
+ {"token": "coconutbattery", "name": "coconutBattery", "group": "Hardware", "use": "Battery wear and age, for this Mac and a plugged-in iPhone or iPad."},
+ {"token": "drivedx", "name": "DriveDx", "group": "Hardware", "use": "Detailed drive health. Free trial."},
+ {"token": "stats", "name": "Stats", "group": "Hardware", "use": "Temperatures, fans, memory and processor use in the menu bar."},
+ {"token": "macs-fan-control", "name": "Macs Fan Control", "group": "Hardware", "use": "Every temperature sensor and fan, with manual fan speed."},
+ {"token": "mactracker", "name": "Mactracker", "group": "Hardware", "use": "Specs, upgrade options and newest macOS for every Mac ever made."},
+ {"token": "etrecheckpro", "name": "EtreCheckPro", "group": "Troubleshooting", "use": "A full written report of what's slowing or breaking a Mac."},
+ {"token": "onyx", "name": "OnyX", "group": "Troubleshooting", "use": "Maintenance, cleaning and hidden settings in one place."},
+ {"token": "taskexplorer", "name": "TaskExplorer", "group": "Troubleshooting", "use": "A deeper Activity Monitor: what's running and who signed it."},
+ {"token": "grandperspective", "name": "GrandPerspective", "group": "Cleanup", "use": "Shows what is filling a drive, as a map."},
+ {"token": "appcleaner", "name": "AppCleaner", "group": "Cleanup", "use": "Removes an app together with its leftovers."},
+ {"token": "malwarebytes", "name": "Malwarebytes", "group": "Malware", "kind": "installer", "use": "Finds and removes Mac malware and adware."},
+ {"token": "knockknock", "name": "KnockKnock", "group": "Malware", "use": "Lists everything that starts by itself, to spot malware."},
+ {"token": "disk-drill", "name": "Disk Drill", "group": "Data recovery", "use": "Finds deleted files. The free version previews them only."},
+ {"token": "carbon-copy-cloner", "name": "Carbon Copy Cloner", "group": "Data recovery", "use": "Full copies of a drive before a repair. Free trial."},
+ {"token": "wifi-explorer", "name": "WiFi Explorer", "group": "Network", "use": "Wi-Fi signal strength and crowded channels. Free trial."},
+ {"token": "mist", "name": "Mist", "group": "USB and macOS", "kind": "installer", "use": "Downloads any macOS version and makes a USB installer."},
+ {"token": "keka", "name": "Keka", "group": "USB and macOS", "use": "Opens 7z, rar and other archives."}
+]

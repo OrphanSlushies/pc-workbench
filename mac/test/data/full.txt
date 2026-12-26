@@ -1,0 +1,36 @@
+Finding available software
+Software Update found the following full installers:
+* Title: macOS Tahoe, Version: 26.7.5, Size: 17958692KiB, Build: 25G450, Deferred: NO
+* Title: macOS Tahoe, Version: 26.7.4, Size: 17960155KiB, Build: 25G429, Deferred: NO
+* Title: macOS Tahoe, Version: 26.7.3, Size: 17957880KiB, Build: 25G342, Deferred: NO
+* Title: macOS Tahoe, Version: 26.7.2, Size: 17958879KiB, Build: 25G332, Deferred: NO
+* Title: macOS Tahoe, Version: 26.7.1, Size: 17950170KiB, Build: 25G241, Deferred: NO
+* Title: macOS Tahoe, Version: 26.7, Size: 17951133KiB, Build: 25G229, Deferred: NO
+* Title: macOS Tahoe, Version: 26.6.2, Size: 17953734KiB, Build: 25G83, Deferred: NO
+* Title: macOS Sequoia, Version: 15.8.5, Size: 15286452KiB, Build: 24H350, Deferred: NO
+* Title: macOS Sequoia, Version: 15.8.4, Size: 15287899KiB, Build: 24H326, Deferred: NO
+* Title: macOS Sequoia, Version: 15.8.3, Size: 15300076KiB, Build: 24H241, Deferred: NO
+* Title: macOS Sequoia, Version: 15.8.2, Size: 15297393KiB, Build: 24H232, Deferred: NO
+* Title: macOS Sequoia, Version: 15.8.1, Size: 15297386KiB, Build: 24H32, Deferred: NO
+* Title: macOS Sequoia, Version: 15.8, Size: 15296950KiB, Build: 24H23, Deferred: NO
+* Title: macOS Sequoia, Version: 15.7.9, Size: 15289021KiB, Build: 24G830, Deferred: NO
+* Title: macOS Sonoma, Version: 14.8.10, Size: 13333262KiB, Build: 23J643, Deferred: NO
+* Title: macOS Sonoma, Version: 14.8.9, Size: 13334756KiB, Build: 23J631, Deferred: NO
+* Title: macOS Ventura, Version: 13.7.8, Size: 11919053KiB, Build: 22H730, Deferred: NO
+* Title: macOS Monterey, Version: 12.7.6, Size: 12118346KiB, Build: 21H1320, Deferred: NO
+* Title: macOS Monterey, Version: 12.7.4, Size: 12117810KiB, Build: 21H1123, Deferred: NO
+* Title: macOS Big Sur, Version: 11.7.11, Size: 12122736KiB, Build: 20G1443, Deferred: NO
+* Title: macOS Big Sur, Version: 11.7.10, Size: 12125478KiB, Build: 20G1427, Deferred: NO
+* Title: macOS Catalina, Version: 10.15.7, Size: 8055650KiB, Build: 19H15, Deferred: NO
+* Title: macOS Catalina, Version: 10.15.7, Size: 8054879KiB, Build: 19H4, Deferred: NO
+* Title: macOS Catalina, Version: 10.15.7, Size: 8055522KiB, Build: 19H2, Deferred: NO
+* Title: macOS Catalina, Version: 10.15.6, Size: 8055450KiB, Build: 19G2021, Deferred: NO
+* Title: macOS Catalina, Version: 10.15.6, Size: 8056662KiB, Build: 19G2006, Deferred: NO
+* Title: macOS Catalina, Version: 10.15.5, Size: 8043778KiB, Build: 19F2200, Deferred: NO
+* Title: macOS Catalina, Version: 10.15.4, Size: 8057341KiB, Build: 19E2269, Deferred: NO
+* Title: macOS Catalina, Version: 10.15.3, Size: 7992550KiB, Build: 19D2064, Deferred: NO
+* Title: macOS Mojave, Version: 10.14.6, Size: 5896894KiB, Build: 18G103, Deferred: NO
+* Title: macOS Mojave, Version: 10.14.5, Size: 5892394KiB, Build: 18F2059, Deferred: NO
+* Title: macOS Mojave, Version: 10.14.4, Size: 5894794KiB, Build: 18E2034, Deferred: NO
+* Title: macOS High Sierra, Version: 10.13.6, Size: 5099306KiB, Build: 17G66, Deferred: NO
+exit 0

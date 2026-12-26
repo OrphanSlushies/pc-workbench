@@ -1,0 +1,22 @@
+[
+ {"id": "firefox", "name": "Firefox", "group": "Browsers", "desc": "Fast, private web browser."},
+ {"id": "google-chrome", "name": "Google Chrome", "group": "Browsers", "desc": "Google's web browser. Syncs with a Google account."},
+ {"id": "brave-browser", "name": "Brave", "group": "Browsers", "desc": "Chrome-style browser that blocks ads by default."},
+ {"id": "libreoffice", "name": "LibreOffice", "group": "Documents", "desc": "Free office suite. Opens Word, Excel and PowerPoint files."},
+ {"id": "adobe-acrobat-reader", "name": "Adobe Acrobat Reader", "group": "Documents", "desc": "Adobe's PDF reader. Preview already handles most PDFs."},
+ {"id": "coteditor", "name": "CotEditor", "group": "Documents", "desc": "Simple text editor with code colors."},
+ {"id": "thunderbird", "name": "Thunderbird email", "group": "Documents", "desc": "Email app for Gmail, Outlook and other accounts."},
+ {"id": "vlc", "name": "VLC", "group": "Media", "desc": "Plays almost any video or music file."},
+ {"id": "handbrake-app", "name": "HandBrake", "group": "Media", "desc": "Converts and shrinks videos."},
+ {"id": "obs", "name": "OBS Studio", "group": "Media", "desc": "Records the screen and streams live."},
+ {"id": "spotify", "name": "Spotify", "group": "Media", "desc": "Music and podcasts."},
+ {"id": "keka", "name": "Keka", "group": "Utilities", "desc": "Opens and makes zip, 7z and rar files."},
+ {"id": "rectangle", "name": "Rectangle", "group": "Utilities", "desc": "Snaps windows into place with keys, like Windows does."},
+ {"id": "bitwarden", "name": "Bitwarden", "group": "Utilities", "desc": "Password manager that syncs between devices."},
+ {"id": "keepassxc", "name": "KeePassXC", "group": "Utilities", "desc": "Password manager that stays on the Mac, with no account."},
+ {"id": "localsend", "name": "LocalSend", "group": "Utilities", "desc": "Sends files between phones and computers over Wi-Fi."},
+ {"id": "zoom", "name": "Zoom", "group": "Chat and games", "desc": "Video calls and meetings."},
+ {"id": "discord", "name": "Discord", "group": "Chat and games", "desc": "Voice, video and text chat for groups."},
+ {"id": "whatsapp", "name": "WhatsApp", "group": "Chat and games", "desc": "Messages and calls, linked to a phone."},
+ {"id": "steam", "name": "Steam", "group": "Chat and games", "desc": "Game store and library. Finishes setup online."}
+]

@@ -1,0 +1,30 @@
+2026-12-26 15:33:12.234 system_profiler[1233:6586] dimmManufacturer = 1, should be 2
+{
+  "SPMemoryDataType" : [
+    {
+      "_items" : [
+        {
+          "_name" : "Location",
+          "dimm_manufacturer" : "0x0000",
+          "dimm_part_number" : "None",
+          "dimm_size" : "3 GB",
+          "dimm_speed" : "1600 MHz",
+          "dimm_status" : "ok",
+          "dimm_type" : "RAM"
+        },
+        {
+          "_name" : "Location",
+          "dimm_manufacturer" : "unknown",
+          "dimm_part_number" : "None",
+          "dimm_size" : "11 GB",
+          "dimm_speed" : "1600 MHz",
+          "dimm_status" : "ok",
+          "dimm_type" : "RAM"
+        }
+      ],
+      "_name" : "global_name",
+      "global_ecc_state" : "ecc_disabled",
+      "is_memory_upgradeable" : "Yes"
+    }
+  ]
+}exit 0

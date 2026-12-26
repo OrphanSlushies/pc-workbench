@@ -1,0 +1,47 @@
+{
+  "SPSerialATADataType" : [
+    {
+      "_items" : [
+        {
+          "_name" : "VEERTU ANKA",
+          "bsd_name" : "disk0",
+          "detachable_drive" : "no",
+          "device_model" : "VEERTU ANKA                             ",
+          "device_revision" : "209     ",
+          "partition_map_type" : "guid_partition_map_type",
+          "removable_media" : "no",
+          "size" : "348.97 GB",
+          "size_in_bytes" : 348966092800,
+          "smart_status" : "Verified",
+          "spsata_medium_type" : "Rotational",
+          "spsata_ncq" : "Yes",
+          "spsata_ncq_depth" : "32",
+          "volumes" : [
+            {
+              "_name" : "EFI",
+              "bsd_name" : "disk0s1",
+              "file_system" : "MS-DOS FAT32",
+              "iocontent" : "EFI",
+              "size" : "209.7 MB",
+              "size_in_bytes" : 209715200,
+            },
+            {
+              "_name" : "Macintosh HD - Data",
+              "bsd_name" : "disk0s2",
+              "iocontent" : "Apple_APFS",
+              "size" : "348.62 GB",
+              "size_in_bytes" : 348622118912
+            }
+          ]
+        }
+      ],
+      "_name" : "Generic AHCI Controller",
+      "spsata_negotiatedlinkspeed" : "6 Gigabit",
+      "spsata_physical_interconnect" : "SATA",
+      "spsata_portdescription" : "AHCI Version 1.30 Supported",
+      "spsata_portspeed" : "6 Gigabit",
+      "spsata_product" : "AHCI Controller",
+      "spsata_vendor" : "Generic"
+    }
+  ]
+}exit 0
