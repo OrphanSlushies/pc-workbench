@@ -2,10 +2,10 @@
 //   MW_THROWAWAY=1 MW_SUDO=1 node mac/dev/live.js [basics|downloads]
 const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path');
 if (!process.env.MW_THROWAWAY) { console.error('Only for a throwaway Mac. Set MW_THROWAWAY=1 to go ahead.'); process.exit(2); }
-const A = require('assert/strict'), sh = require('../app/sh'), health = require('../app/health'), casks = require('../app/casks'), apps = require('../app/apps'), clean = require('../app/clean'), startup = require('../app/startup'), fixes = require('../app/fixes'), bench = require('../app/bench'), lib = require('../app/lib'), update = require('../app/update'), cache = require('../app/cache');
+const A = require('assert/strict'), sh = require('../app/sh'), health = require('../app/health'), casks = require('../app/casks'), apps = require('../app/apps'), clean = require('../app/clean'), startup = require('../app/startup'), fixes = require('../app/fixes'), bench = require('../app/bench'), lib = require('../app/lib'), update = require('../app/update'), cache = require('../app/cache'), disk = require('../app/disk');
 const HOME = os.homedir(), kit = fs.mkdtempSync(path.join(os.tmpdir(), 'mw-kit-')), H = {}, shell = { trashItem: async () => { throw new Error('not here'); }, openPath: async () => '' };
 let failed = 0; const step = async (name, fn) => { const t = Date.now(); try { const r = await fn(); console.log(`PASS ${name} (${((Date.now() - t) / 1000).toFixed(1)}s) ${r === undefined ? '' : typeof r === 'string' ? r : JSON.stringify(r)}`); } catch (e) { failed++; console.log(`FAIL ${name}: ${e.stack.split('\n').slice(0, 3).join(' | ')} ${e.cause || ''}`); } };
-let target = ''; bench.register({ handle: (c, f) => (H[c] = f), send() {}, kit, version: '1.0.0', fetcher: fetch, shell, dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [target] }) }, getWin: () => null });
+const H1 = (h) => h['Free space'].find((v) => v.main); let target = ''; bench.register({ handle: (c, f) => (H[c] = f), send() {}, kit, version: '1.0.0', fetcher: fetch, shell, dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [target] }) }, getWin: () => null });
 
 async function basics() {
   const arm = await health.isArm();
@@ -39,6 +39,11 @@ async function basics() {
     fs.mkdirSync(`${HOME}/Documents/mw test/ü`, { recursive: true }); fs.writeFileSync(`${HOME}/Documents/mw test/ü/a.txt`, 'hello'); target = HOME; await A.rejects(H['bench:target'](), /different drive/);
     target = '/Volumes/MWTEST'; await H['bench:target'](); const size = await H['bench:measure'](), r = await H['bench:backup'](); A.deepEqual(r.bad, []); A.equal(fs.readFileSync(path.join(r.dest, 'Documents/mw test/ü/a.txt'), 'utf8'), 'hello'); await sh.run('/usr/bin/hdiutil', ['detach', '-force', target]); return { size, files: r.files, img: !!img };
   });
+  await step('disk space, whole Mac', async () => {
+    const r = await disk.scan('/'), d = H1(await health.check(['Free space'])), top = disk.view('/', 2, (p) => lib.trashBlock(p, HOME)); A.ok(r.size > 5e9, JSON.stringify(r)); A.ok(r.size < (d.size - d.free) * 1.1, `counted ${r.size}, macOS says ${d.size - d.free}`); A.ok(!top.children.some((c) => /^(Volumes|dev|\.nofollow|\.resolve)$/.test(c.name)));
+    A.ok(top.children.find((c) => c.name === 'Users')); A.ok(top.children.every((c) => c.small || c.lock)); return { ...r, used: d.size - d.free, top: top.children.slice(0, 8).map((c) => `${c.name} ${(c.size / 1e9).toFixed(1)}`) };
+  });
+  await step('disk space matches du', async () => { const p = '/Applications', r = await disk.scan(p), du = parseInt((await sh.run('/usr/bin/du', ['-skx', p], { timeout: 300000 })).out, 10) * 1024; A.ok(Math.abs(r.size - du) < du * 0.02, `${r.size} against ${du}`); return { size: r.size, du }; });
   await step('cache viewer', async () => { const r = await cache.scan([], () => {}); return { sources: r.sources.map((s) => s.name), items: r.items.length }; });
   if (process.env.MW_DMG) await step('self-update', async () => {
     const at = path.join(kit, 'Mac Workbench.app'); fs.mkdirSync(at); const b = fs.readFileSync(process.env.MW_DMG), sha256 = require('crypto').createHash('sha256').update(b).digest('hex'), f = async () => new Response(b);

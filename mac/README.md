@@ -20,6 +20,7 @@ On a USB drive, everything it saves stays next to the app in `Mac Workbench Data
 - **Tools:** downloads and opens 17 tools, and gets full macOS installers from Apple
 - **Updates:** macOS, and most apps from outside the App Store
 - **Set up and tidy:** installs the usual apps, removes apps with their leftovers, shows which apps are Intel only, manages startup items, cleans up junk and views app caches
+- **Disk space:** scans a drive or folder and shows what's using the room, as a ring chart, a sorted list and file types. It can move the owner's own files to the Trash, never macOS or app files
 
 ## How it stays safe
 
