@@ -47,5 +47,9 @@ jobs:
           if ($v -ne (Get-Content app/package.json | ConvertFrom-Json).version) { Write-Host "start skipped: v$v is still the newest release"; exit 0 }
           curl.exe -fsSLo "$env:RUNNER_TEMP/old.zip" https://github.com/OrphanSlushies/pc-workbench/releases/download/v1.8.0/PC-Workbench-v1.8.0.zip
           Expand-Archive "$env:RUNNER_TEMP/old.zip" C:\wb
-          $env:__COMPAT_LAYER = 'RunAsInvoker' # 1.9.0 and older can't open under this machine's account without it
-          node test/windows-update.js 'C:\wb\PC Workbench' $v
+          # an ordinary home-style account: 1.9.0 and older can't open under this machine's own one
+          $sec = ConvertTo-SecureString ('Wb-' + [guid]::NewGuid().ToString('N').Substring(0, 16) + '!') -AsPlainText -Force
+          New-LocalUser bob -Password $sec | Out-Null; Add-LocalGroupMember Administrators bob
+          Set-Content C:\wb\go.cmd 'start "" "C:\wb\PC Workbench\PC Workbench.exe"'
+          Start-Process cmd.exe -Credential ([pscredential]::new("$env:COMPUTERNAME\bob", $sec)) -WorkingDirectory C:\ -ArgumentList '/c C:\wb\go.cmd'
+          node test/windows-update.js 'C:\wb\PC Workbench' $v C:\Users\bob\AppData\Local\Temp
