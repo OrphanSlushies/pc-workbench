@@ -1,3 +1,8 @@
+2.1.0
+- Updates are safer: the app keeps the version it replaces. If a new one doesn't open, the old one is put back by itself and that update is skipped.
+- Go back to the last version from Settings. If the app won't open at all on some PC, open "Go back to the last version" in the PC Workbench folder.
+- New versions are only published after they pass tests on real Windows, including updating from the version before.
+
 2.0.1
 - Search waits for the full list of repairs and tools, so pressing Enter right away goes to the right place on a slow USB drive.
 

@@ -21,7 +21,7 @@
     return isNaN(dt) ? '' : dt.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   };
   let toastT;
-  const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 4000); };
+  const toast = (msg, ms = 4000) => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); };
   const busy = (btn, on) => { if (!btn) return; btn.disabled = on; btn.classList.toggle('busy', on); };
   const loading = (msg) => `<div class="loading"><div class="spinner"></div>${esc(msg)}</div>`;
   const errBox = (msg) => `<div class="empty"><div class="big bad">Something went wrong</div><div>${esc(msg)}</div></div>`;
@@ -905,6 +905,16 @@
     busy($('#updCheck'), false);
   });
   paintUpdFolder();
+  hk.update.previous().then((v) => { $('#updBackRow').classList.toggle('hidden', !v); $('#updBackVer').textContent = v; }).catch(() => {});
+  $('#updBack').addEventListener('click', async () => {
+    if (!confirm(`Go back to version ${$('#updBackVer').textContent}? The app will restart. Your settings, reports and tools stay.`)) return;
+    busy($('#updBack'), true);
+    try { await hk.update.goBack(); } catch (e) { toast(e.message); busy($('#updBack'), false); }
+  });
+  hk.update.onBack(({ version, failed, now }) => {
+    const text = failed ? `Version ${version} didn't open, so ${now} was put back. The next version will install as usual.` : `You're back on ${now}. Version ${version} won't install by itself again.`;
+    $('#updState').textContent = text; toast(text, 12000);
+  });
 
   window.WB = { $, $$, esc, icon, fmtBytes, plural, toast, busy, loading, errBox, setTile, setBadge, show, state, openPanel, paintPc };
   // a check that's already running is shared, not started twice

@@ -57,6 +57,7 @@
     { t: 'Settings', go: 'settings', k: 'options preferences' },
     { t: 'Dark, light or glass style', go: 'settings', f: '#uiSel', k: 'theme mode look appearance color clean' },
     { t: 'Update PC Workbench', go: 'settings', f: '#updCheck', k: 'version app self update offline zip' },
+    { t: 'Go back to the last version', go: 'settings', f: '#updCheck', k: 'undo update previous older downgrade rollback' },
     { t: 'This is my PC', go: 'settings', f: '#drMine', k: 'keep saved tools installers current automatic' },
     { t: 'Name this PC', go: 'name', k: 'rename owner whose folder reports label' },
   ];

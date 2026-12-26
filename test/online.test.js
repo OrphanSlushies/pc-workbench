@@ -24,3 +24,13 @@ test('exe build number', () => {
   A.equal(o.pickFile(info('1.9.1', '45.8.2+2'), '1.9.1', '45.8.2').name, 'PC-Workbench-v1.9.1.zip', 'older copies get the new exe'); A.equal(o.pickFile(info('1.9.1', '45.8.2+2'), '1.9.1', '45.8.2+2').name, 'pc-workbench-update-v1.9.1.zip');
   const e = require('../app/elevate'); A.ok(e.highLevel('"Mandatory Label\\High Mandatory Level","Label","S-1-16-12288",""')); A.ok(!e.highLevel('"x","Label","S-1-16-8192",""')); A.ok(e.script("E:\\Mom's\\PC Workbench.exe").includes("'E:\\Mom''s\\PC Workbench.exe'"));
 });
+test('updater script and going back', () => {
+  const Module = require('module'), orig = Module._load; process.env.HK_TEST = '1';
+  Module._load = function (r, ...a) { return r === 'electron' ? { app: {}, BrowserWindow: class {}, ipcMain: { handle() {} }, shell: {} } : orig.call(this, r, ...a); };
+  const m = require('../app/main.js'); Module._load = orig;
+  const s = m.updaterBody(fs.readFileSync(path.join(__dirname, '..', 'app', 'updater.ps1'), 'utf8'), { Zip: "E:\\Mom's $& kit\\a.zip", AppDir: 'E:\\x', WaitPid: 7, Back: false, From: '2.1.0' });
+  A.ok(s.includes("$Zip = 'E:\\Mom''s $& kit\\a.zip'\n") && s.includes('$WaitPid = 7\n') && s.includes('$Back = $false\n') && !/^param|^#/m.test(s));
+  A.ok(Buffer.from(s, 'utf16le').toString('base64').length < 28000, 'Windows allows 32,767 characters on a command line');
+  fs.mkdirSync('/tmp/ps', { recursive: true }); fs.writeFileSync('/tmp/ps/UPDATER.ps1', s);
+  A.deepEqual(m.wentBack('2.2.0 failed\r\n'), { version: '2.2.0', failed: true }); A.equal(m.wentBack('2.2.0 chosen').failed, false); A.equal(m.wentBack('junk'), null); A.equal(m.wentBack(''), null);
+});

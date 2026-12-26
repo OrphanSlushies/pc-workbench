@@ -778,8 +778,10 @@ async function findUpdate() {
   return { dir, found: true, ...best };
 }
 
-async function checkUpdate(manual) {
+// A version this copy went back from is only offered again when someone presses Check now.
+async function checkUpdate(manual, asked) {
   const r = await findUpdate();
+  if (r.found && !asked && r.version === loadSettings().skipVersion) return { dir: r.dir, found: false };
   if (r.found && (manual || lastOffered !== r.version)) { lastOffered = r.version; send('update:available', r); }
   return r;
 }
@@ -803,12 +805,12 @@ let touched = false, onlineBusy = null, benchApi = null;
 const autoOn = () => loadSettings().autoUpdate !== false;
 const patchSettings = (o) => { try { saveSettings({ ...loadSettings(), ...o }); } catch { /* read-only drive */ } };
 
-function onlineUpdate() {
+function onlineUpdate(asked) {
   if (onlineBusy) return onlineBusy;
   onlineBusy = (async () => {
     const fetcher = (u, o) => net.fetch(u, o);
     const rel = await online.latest({ fetcher, current: app.getVersion(), electron: online.shellId(process.versions.electron, process.resourcesPath) });
-    if (!rel.newer) return { newer: false };
+    if (!rel.newer || (!asked && rel.version === loadSettings().skipVersion)) return { newer: false };
     send('update:online', { version: rel.version });
     let last = 0;
     const file = await online.download(rel, { fetcher, dir: updateDir(), onProgress: (got, total) => { const now = Date.now(); if (now - last > 400) { last = now; send('update:online', { version: rel.version, got, total }); } } });
@@ -818,7 +820,29 @@ function onlineUpdate() {
   return onlineBusy;
 }
 
+/* The updater keeps the version it replaces in Data\Previous, and puts it back if the new one doesn't open. */
+const dataFile = (n) => path.join(KIT, 'Data', n);
+const wentBack = (text) => { const m = String(text).trim().match(/^(\d+\.\d+\.\d+) (failed|chosen)$/); return m ? { version: m[1], failed: m[2] === 'failed' } : null; };
+async function previousVersion() {
+  const v = (await fsp.readFile(path.join(dataFile('Previous'), 'version.txt'), 'utf8').catch(() => '')).trim();
+  return /^\d+\.\d+\.\d+$/.test(v) && cmpVer(v, app.getVersion()) < 0 ? v : '';
+}
+async function afterGoingBack() {
+  const b = wentBack(await fsp.readFile(dataFile('went-back.txt'), 'utf8').catch(() => ''));
+  if (!b) return;
+  if (cmpVer(b.version, app.getVersion()) > 0) {
+    const zip = loadSettings().downloaded;
+    if (zip && path.basename(zip) === zip && zip.includes(`-v${b.version}.zip`)) await fsp.rm(path.join(updateDir(), zip), { force: true }).catch(() => {});
+    patchSettings({ skipVersion: b.version, downloaded: '' });
+    send('update:back', { ...b, now: app.getVersion() });
+  }
+  // Electron's own fs sees app.asar as a folder and can't delete it, so this needs the plain one
+  const plain = require('original-fs').promises;
+  for (const f of [dataFile('Previous'), dataFile('went-back.txt'), path.join(KIT, 'Go back to the last version.cmd')]) await plain.rm(f, { recursive: true, force: true }).catch(() => {});
+}
+
 async function startUp() {
+  await afterGoingBack();
   // an update this app downloaded and has already installed isn't needed any more
   const s = loadSettings(), m = String(s.downloaded || '').match(/-v(\d+\.\d+\.\d+)\.zip$/i);
   if (m && path.basename(s.downloaded) === s.downloaded && cmpVer(m[1], app.getVersion()) <= 0) { await fsp.rm(path.join(updateDir(), s.downloaded), { force: true }).catch(() => {}); patchSettings({ downloaded: '' }); }
@@ -840,12 +864,21 @@ async function startUp() {
 async function installUpdate(file) {
   const r = await findUpdate();
   if (!r.found || r.file !== file) throw new Error('That update file is gone. Check again.');
+  return runUpdater({ Zip: file, Version: r.version });
+}
+async function goBack() {
+  if (!(await previousVersion())) throw new Error('There is no earlier version to go back to.');
+  return runUpdater({ Back: true });
+}
+
+// Starts the updater and closes the app
+async function runUpdater(opt) {
   const appDir = path.dirname(process.execPath);
   const nonce = Math.random().toString(36).slice(2);
   const logFile = path.join(os.tmpdir(), 'pc-workbench-update.log');
   // Run the updater as an encoded command (not -File), so PowerShell's script execution policy can't block it.
   let body = await fsp.readFile(path.join(__dirname, 'updater.ps1'), 'utf8');
-  body = body.replace(/^param\([\s\S]*?\n\)\s*$/m, `$Zip = ${psStr(file)}\n$AppDir = ${psStr(appDir)}\n$WaitPid = ${process.pid}\n$Nonce = ${psStr(nonce)}\n`);
+  body = updaterBody(body, { Zip: '', Version: '', Back: false, ...opt, AppDir: appDir, WaitPid: process.pid, Nonce: nonce, From: app.getVersion() });
   // Start-Process (ShellExecute) gives the updater its own independent, hidden PowerShell.
   // (A detached child_process.spawn of powershell.exe never ran on Windows.) The body is passed
   // as -EncodedCommand, so the script execution policy doesn't apply.
@@ -862,6 +895,12 @@ Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @('-N
     if (txt.includes(nonce)) { setTimeout(() => app.quit(), 200); return true; }
   }
   throw new Error("The updater didn't start, so the app stayed open. Try again, or tell Claude.");
+}
+
+// The script with its parameters filled in. Comments go, to stay well under Windows' limit for a command line.
+function updaterBody(text, o) {
+  const val = (v) => (typeof v === 'boolean' ? (v ? '$true' : '$false') : typeof v === 'number' ? v : psStr(v));
+  return text.replace(/\r/g, '').replace(/^param\([\s\S]*?\n\)\s*$/m, () => Object.entries(o).map(([k, v]) => `$${k} = ${val(v)}`).join('\n') + '\n').replace(/^\s*#.*\n/gm, '').replace(/^ +/gm, '');
 }
 
 /* ───────────────────────── IPC ───────────────────────── */
@@ -960,17 +999,20 @@ handle('win:ctl', (what) => {
 handle('sys:restart', () => { app.relaunch(); app.exit(0); });
 handle('update:check', async () => {
   let offline = '';
-  try { await onlineUpdate(); } catch (e) { offline = e.message; }
-  return { ...(await checkUpdate(true)), offline };
+  try { await onlineUpdate(true); } catch (e) { offline = e.message; }
+  return { ...(await checkUpdate(true, true)), offline };
 });
 handle('update:auto', (on) => { if (typeof on === 'boolean') patchSettings({ autoUpdate: on }); return autoOn(); });
 handle('update:install', (file) => installUpdate(file));
+handle('update:previous', previousVersion);
+handle('update:goBack', goBack);
+handle('update:opened', () => fsp.rm(dataFile('opening.txt'), { force: true }).then(() => true));
 handle('update:folder', () => ({ dir: updateDir(), isDefault: !loadSettings().updateDir }));
 handle('update:pick', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Folder where you save ' + DEFAULT_NAME + ' updates', defaultPath: updateDir(), properties: ['openDirectory'] });
   if (r.canceled || !r.filePaths[0]) return { dir: updateDir() };
   saveSettings({ ...loadSettings(), updateDir: r.filePaths[0] });
-  watchUpdates(); checkUpdate(true).catch(() => {});
+  watchUpdates(); checkUpdate(true, true).catch(() => {});
   return { dir: updateDir() };
 });
 handle('update:openFolder', () => shell.openPath(updateDir()));
@@ -1137,4 +1179,4 @@ else {
 }
 
 
-if (process.env.HK_TEST) module.exports = { DRIVES_LIST, WU_LIST, NV_INFO, APPS_LIST, RB_QUERY, RB_EMPTY, STARTUP_LIST, DRIVERS_LIST, startupSetScript, wuInstallScript, psStr, junkTargets };
+if (process.env.HK_TEST) module.exports = { updaterBody, wentBack, DRIVES_LIST, WU_LIST, NV_INFO, APPS_LIST, RB_QUERY, RB_EMPTY, STARTUP_LIST, DRIVERS_LIST, startupSetScript, wuInstallScript, psStr, junkTargets };

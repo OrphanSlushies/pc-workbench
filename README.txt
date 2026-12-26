@@ -1,4 +1,4 @@
-PC WORKBENCH v2.0.1
+PC WORKBENCH v2.1.0
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -37,7 +37,14 @@ GOOD TO KNOW
 UPDATES
 The app checks github.com/OrphanSlushies/pc-workbench each time it opens and
 updates itself. You can turn that off in Settings.
+It keeps the version before. To return to it, use Settings, or open
+"Go back to the last version" in this folder if the app won't open.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+2.1.0
+- Updates are safer: the app keeps the version it replaces. If a new one doesn't open, the old one is put back by itself and that update is skipped.
+- Go back to the last version from Settings. If the app won't open at all on some PC, open "Go back to the last version" in the PC Workbench folder.
+- New versions are only published after they pass tests on real Windows, including updating from the version before.
 
 2.0.1
 - Search waits for the full list of repairs and tools, so pressing Enter right away goes to the right place on a slow USB drive.

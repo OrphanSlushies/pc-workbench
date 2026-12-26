@@ -1,14 +1,61 @@
-// Real self-update on Windows: the workflow opens an older release; this waits for it to replace itself and reopen.
-const { execSync } = require('child_process'), fs = require('fs'), path = require('path');
-const kit = process.argv[2], want = process.argv[3], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const version = () => { try { const b = fs.readFileSync(path.join(kit, 'resources', 'app.asar')).toString('latin1'); return (b.match(/"name":\s*"pc-workbench"[\s\S]{0,300}?"version":\s*"([\d.]+)"/) || [])[1] || '?'; } catch { return 'busy'; } };
+// Real self-update on Windows. The workflow opens an older release first; this waits for it to replace itself and reopen.
+// With a package folder as well, it then feeds the new version two broken updates and checks that it goes back, and presses Go back.
+const { execSync, execFileSync } = require('child_process'), fs = require('fs'), path = require('path');
+const [, , kit, want, tmp, pkg] = process.argv, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const inKit = (...p) => path.join(kit, ...p), rd = (p) => { try { return fs.readFileSync(p, 'utf8').trim(); } catch (e) { return e.code; } };
+const version = () => { try { const b = fs.readFileSync(inKit('resources', 'app.asar')).toString('latin1'); return (b.match(/"name":\s*"pc-workbench"[\s\S]{0,300}?"version":\s*"([\d.]+)"/) || [])[1] || '?'; } catch { return 'busy'; } };
+const running = () => /PC Workbench/.test(execSync('tasklist /FI "IMAGENAME eq PC Workbench.exe" /NH', { encoding: 'utf8' }));
+const until = async (f, s) => { for (let i = 0; i < s; i++) { if (f()) return true; await sleep(1000); } return false; };
+let bad = 0; const ok = (name, pass, info = '') => { if (!pass) bad++; console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}  ${info}`); };
+const stop = async () => { try { execSync('taskkill /F /IM "PC Workbench.exe"', { stdio: 'ignore' }); } catch { /* not running */ } await sleep(3000); };
+const start = () => execFileSync('cmd.exe', ['/c', 'start', '', inKit('PC Workbench.exe')], { stdio: 'ignore' });
+const settings = () => { try { return JSON.parse(rd(inKit('Data', 'settings.json'))); } catch { return {}; } };
 (async () => {
-  fs.mkdirSync(path.join(kit, 'Reports', "Mom's laptop"), { recursive: true }); fs.writeFileSync(path.join(kit, 'Reports', "Mom's laptop", 'keep.txt'), 'x');
-  console.log('start', version());
-  let v = ''; for (let i = 0; i < 90; i++) { await sleep(2000); v = version(); if (v === want) break; }
-  await sleep(15000); const n = execSync('tasklist /FI "IMAGENAME eq PC Workbench.exe" /NH', { encoding: 'utf8' }).split('\n').filter((l) => /PC Workbench/.test(l)).length;
-  const kept = fs.existsSync(path.join(kit, 'Reports', "Mom's laptop", 'keep.txt')); console.log('now', v, '| running again:', n > 0, '| reports kept:', kept, '| folder', fs.readdirSync(kit).filter((f) => !/\.(dll|pak|bin|dat|json)$/.test(f)).join(', '));
-  const rd = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch (e) { return e.code; } }, tmp = process.argv[4];
-  console.log('log:', rd(path.join(tmp, 'pc-workbench-update.log')), '\nupdates:', fs.readdirSync(path.join(kit, 'Updates')).join(', '), '\nsettings:', rd(path.join(kit, 'Data', 'settings.json')), '\n', execSync('tasklist /NH', { encoding: 'utf8' }).split('\n').filter((l) => /power|workbench/i.test(l)).join('\n'));
-  const ok = v === want && n > 0 && kept; console.log(ok ? 'PASS self-update' : 'FAIL self-update'); process.exit(ok ? 0 : 1);
-})();
+  fs.mkdirSync(inKit('Reports', "Mom's laptop"), { recursive: true }); fs.writeFileSync(inKit('Reports', "Mom's laptop", 'keep.txt'), 'x');
+  const old = version(); console.log('start', old);
+  await until(() => version() === want, 180); await sleep(20000);
+  ok('updates itself', version() === want && running(), `${old} to ${version()}, running: ${running()}`);
+  ok('reports are kept', fs.existsSync(inKit('Reports', "Mom's laptop", 'keep.txt')));
+  // what's on screen and running, for a check that failed
+  const look = () => { try { console.log(execFileSync('powershell.exe', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'Workbench|WerFault|whoami' } | ForEach-Object { $_.Name + ' ' + $_.ProcessId + ' ' + $_.CommandLine }; Get-Process | Where-Object MainWindowTitle | ForEach-Object { 'window: ' + $_.ProcessName + ': ' + $_.MainWindowTitle }; Get-NetTCPConnection -LocalPort 9333 -ErrorAction SilentlyContinue | Out-String"], { encoding: 'utf8' })); } catch (e) { console.log(e.stdout || e.message); } };
+  if (pkg) {
+    const asar = path.join(__dirname, '..', 'build', 'tools', 'node_modules', '@electron', 'asar', 'bin', 'asar.mjs'), work = path.join(tmp, 'wb-broken');
+    // an update zip made from the app under test, changed by "edit"
+    const broken = (v, edit) => {
+      fs.rmSync(work, { recursive: true, force: true }); execFileSync('node', [asar, 'extract', inKit('resources', 'app.asar'), path.join(work, 'app')]);
+      const j = path.join(work, 'app', 'package.json'); fs.writeFileSync(j, fs.readFileSync(j, 'utf8').replace(/"version": "[^"]+"/, `"version": "${v}"`)); edit(path.join(work, 'app'));
+      fs.mkdirSync(path.join(work, 'zip', 'resources'), { recursive: true }); execFileSync('node', [asar, 'pack', path.join(work, 'app'), path.join(work, 'zip', 'resources', 'app.asar')]);
+      const z = path.join(work, 'u.zip'); execFileSync('powershell.exe', ['-NoProfile', '-Command', `Compress-Archive -Path '${path.join(work, 'zip')}\\*' -DestinationPath '${z}'`]);
+      fs.copyFileSync(z, inKit('Updates', `pc-workbench-update-v${v}.zip`));
+    };
+    const tryUpdate = async (v, edit) => { await stop(); broken(v, edit); start(); const went = await until(() => version() === v, 90); return went; };
+    // the updater's last line, once the new version has said it works
+    const opened = (v) => until(() => rd(path.join(tmp, 'pc-workbench-update.log')).includes(`${v} opened`), 120);
+    const back = (v) => until(() => version() === want && settings().skipVersion === v, 260);
+    let went = await tryUpdate('97.0.0', (a) => fs.writeFileSync(path.join(a, 'main.js'), 'process.exit(1);\n'));
+    ok('an update that closes at once is undone', went && await back('97.0.0') && running(), `installed: ${went}, now ${version()}, skips ${settings().skipVersion}`);
+    fs.rmSync(inKit('Updates', 'pc-workbench-update-v97.0.0.zip'), { force: true });
+    went = await tryUpdate('98.0.0', (a) => fs.writeFileSync(path.join(a, 'ui', 'app.js'), 'throw new Error("broken page");\n'));
+    ok('an update with a dead page is undone', went && await back('98.0.0') && running(), `installed: ${went}, now ${version()}, skips ${settings().skipVersion}`);
+    await sleep(30000); ok('and it is not installed again', version() === want && running(), version()); fs.rmSync(inKit('Updates', 'pc-workbench-update-v98.0.0.zip'), { force: true });
+    went = await tryUpdate('99.0.0', () => {}); await opened('99.0.0'); await sleep(15000);
+    ok('a good update stays', went && version() === '99.0.0' && running() && fs.existsSync(inKit('Data', 'Previous', 'version.txt')), `${version()}, kept ${rd(inKit('Data', 'Previous', 'version.txt'))}`);
+    await stop(); fs.rmSync(inKit('Updates', 'pc-workbench-update-v99.0.0.zip'), { force: true });
+    const cmd = inKit('Go back to the last version.cmd'); execFileSync('cmd.exe', ['/d', '/c', cmd], { input: '\r\n\r\n\r\n', stdio: ['pipe', 'inherit', 'inherit'] });
+    ok('the Go back file works', version() === want, version()); start(); ok('the app opens after it and skips that version', await until(() => settings().skipVersion === '99.0.0' && !fs.existsSync(cmd) && !fs.existsSync(inKit('Data', 'Previous')), 60));
+    // the button in Settings
+    await tryUpdate('99.1.0', () => {}); await opened('99.1.0'); await stop(); fs.rmSync(inKit('Updates', 'pc-workbench-update-v99.1.0.zip'), { force: true });
+    execFileSync('powershell.exe', ['-NoProfile', '-Command', `Start-Process '${inKit('PC Workbench.exe')}' -ArgumentList '--remote-debugging-port=9333'`], { stdio: 'ignore' });
+    try {
+      let page; for (let i = 0; i < 60 && !page; i++) { await sleep(1000); try { page = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((t) => t.type === 'page'); } catch (e) { if (i === 59) console.log(String(e), e.cause); } }
+      if (!page) look();
+      if (!page) throw new Error(`no page to test, running: ${running()}`);
+      await sleep(5000); const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
+      const got = new Promise((r) => (ws.onmessage = (m) => r(JSON.parse(m.data).result.result.value)));
+      ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { returnByValue: true, expression: "window.confirm=()=>true;const r=document.querySelector('#updBackRow');const s=!r.classList.contains('hidden')+' '+document.querySelector('#updBackVer').textContent;document.querySelector('#updBack').click();s" } }));
+      const seen = await got; ok('the Go back button works', seen === `true ${want}` && await until(() => version() === want, 60) && await until(() => settings().skipVersion === '99.1.0', 60) && running(), `button: ${seen}, now ${version()}`);
+    } catch (e) { ok('the Go back button works', false, e.stack); }
+  }
+  console.log('folder:', fs.readdirSync(kit).filter((f) => !/\.(dll|pak|bin|dat|json)$/.test(f)).join(', '), '\nlog:', rd(path.join(tmp, 'pc-workbench-update.log')), '\nupdates:', fs.readdirSync(inKit('Updates')).join(', '), '\nsettings:', JSON.stringify(settings()));
+  console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.log('FAIL', e.stack); process.exit(1); });

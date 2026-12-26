@@ -1,17 +1,21 @@
-# Publishes a release whenever the version in app/package.json is new.
+# Publishes a release when the version in app/package.json is new, once the tests pass on real Windows.
+# Started by hand on another branch, it runs the same tests and publishes nothing.
 name: Release
 on:
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: write
-concurrency: release
+  contents: read
+concurrency: release-${{ github.ref }}
 jobs:
-  release:
+  check:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
+    outputs:
+      ver: ${{ steps.v.outputs.ver }}
+      new: ${{ steps.v.outputs.new }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,19 +32,34 @@ jobs:
           node --test test/bench.test.js test/lib.test.js test/online.test.js test/guide.test.js test/kit.test.js test/hwtest.test.js test/encrypt.test.js test/names.test.js test/disk.test.js test/pages.test.js
           node test/ps.test.js
           pwsh -NoProfile -File test/parse.ps1
-      - name: Build
-        if: steps.v.outputs.new == 'yes'
-        run: |
-          curl -fsSL -o build/electron.zip https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-win32-x64.zip
-          echo "995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3  build/electron.zip" | sha256sum -c -
-          (cd build/Scripts/Win11Debloat-offline && sha256sum -c SHA256SUMS)
-          (cd build/tools && npm ci --no-audit --no-fund)
-          build/build.sh
+  windows:
+    needs: check
+    if: needs.check.outputs.new == 'yes'
+    uses: ./.github/workflows/windows.yml
+  package:
+    needs: check
+    if: needs.check.outputs.new == 'yes'
+    uses: ./.github/workflows/windows-update.yml
+  publish:
+    needs: [check, windows, package]
+    if: github.ref == 'refs/heads/main' && needs.check.outputs.new == 'yes'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VER: ${{ needs.check.outputs.ver }}
+    steps:
+      - uses: actions/checkout@v4
+      # the very files that were just tested
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: out
       - name: Publish
-        if: steps.v.outputs.new == 'yes'
         run: |
-          VER=${{ steps.v.outputs.ver }}
+          (cd out && sha256sum -c SHA256SUMS.txt)
           awk 'NR>1 && /^[0-9]+\.[0-9]+\.[0-9]+$/ {exit} NR>1' app/CHANGES.txt > notes.md
           printf '\n**New here?** Download **PC-Workbench-v%s.zip**. The other files are for the app'"'"'s own updater.\n' "$VER" >> notes.md
           gh release create "v$VER" --target "$GITHUB_SHA" --title "PC Workbench $VER" --notes-file notes.md \
-            "build/out/PC-Workbench-v$VER.zip" "build/out/pc-workbench-update-v$VER.zip" build/out/update.json build/out/SHA256SUMS.txt
+            "out/PC-Workbench-v$VER.zip" "out/pc-workbench-update-v$VER.zip" out/update.json out/SHA256SUMS.txt

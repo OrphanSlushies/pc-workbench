@@ -65,5 +65,6 @@ contextBridge.exposeInMainWorld('hk', {
     onOnline: (fn) => on('update:online', fn), onInstalling: (fn) => on('update:installing', fn), install: (f) => call('update:install', f),
     folder: () => call('update:folder'), pick: () => call('update:pick'), openFolder: () => call('update:openFolder'),
     onAvailable: (fn) => on('update:available', fn),
+    previous: () => call('update:previous'), goBack: () => call('update:goBack'), opened: () => call('update:opened'), onBack: (fn) => on('update:back', fn),
   },
 });

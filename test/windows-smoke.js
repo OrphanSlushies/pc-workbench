@@ -16,6 +16,8 @@ let bad = 0; const ok = (name, pass, info = '') => { if (!pass) bad++; console.l
   // a check that never answers stops the test after four minutes instead of holding it until the job times out
   const run = async (js) => { let t; const r = await Promise.race([send('Runtime.evaluate', { expression: `(async()=>{try{return {v:await (${js})}}catch(e){return {e:e.message}}})()`, awaitPromise: true, returnByValue: true }), new Promise((ok) => { t = setTimeout(() => ok(null), 240000); })]); clearTimeout(t); if (!r) throw new Error(`no answer after 4 minutes, so the rest was skipped. Page errors: ${errs.join(' | ') || 'none'}. Check: ${js.slice(0, 200)}`); return r.result.result.value; };
   const test = async (name, js, check, show = (v) => v) => { const t = Date.now(), r = await run(js); let pass = false; try { pass = !r.e && !!check(r.v); } catch { pass = false; } ok(`${name} (${((Date.now() - t) / 1000).toFixed(1)}s)`, pass, r.e ? `error: ${r.e}` : show(r.v)); return r.v; };
+  // for checks that depend on someone else's server: a busy one gets two more tries before it counts as a failure
+  const net = async (name, js, check, show) => { for (let i = 0; i < 2; i++) { const r = await run(js); let pass = false; try { pass = !r.e && !!check(r.v); } catch { pass = false; } if (pass) { ok(name, true, show ? show(r.v) : r.v); return r.v; } console.log(`      ${name}: trying again after ${JSON.stringify(r).slice(0, 300)}`); await sleep(30000); } return test(name, js, check, show); };
   await sleep(4000);
   await test('admin and version', 'hk.info ? hk.info() : 1', (v) => v);
   await test('health check', 'hk.bench.health()', (v) => v.raw.Windows.build > 20000 && v.raw.Installed && v.pc, (v) => ({ unread: v.unread, raw: Object.keys(v.raw).length, inst: v.raw.Installed, restore: v.raw.Restore, act: v.raw.Activation, bl: v.raw.BitLocker, dns: v.raw.DNS }));
@@ -28,16 +30,16 @@ let bad = 0; const ok = (name, pass, info = '') => { if (!pass) bad++; console.l
   await test('battery', 'hk.bench.battery()', (v) => Array.isArray(v.batteries)); await test('drives for the local shortcut', 'hk.bench.localDrives()', (v) => Array.isArray(v));
   await test('graphics info', 'hk.bench.gpu()', (v) => Array.isArray(v.cards)); await test('driver state', 'hk.bench.drvState()', (v) => Number.isInteger(v.missing));
   await test('save drivers', 'hk.bench.drvSave()', (v) => v.count > 0); await test('saved drivers are found again', 'hk.bench.drvState()', (v) => v.saved && v.saved.count > 0, (v) => v.saved);
-  await test('ISO check', 'hk.bench.isoCheck(true)', (v) => v.state === 'none' && /^\d\dH\d$/.test(v.version)); await test('Intel Wi-Fi driver', 'hk.bench.wifiGet()', (v) => v.version);
+  await net('ISO check', 'hk.bench.isoCheck(true)', (v) => v.state === 'none' && /^\d\dH\d$/.test(v.version)); await net('Intel Wi-Fi driver', 'hk.bench.wifiGet()', (v) => v.version);
   await test('users to back up', 'hk.bench.users()', (v) => v.length > 0); await test('installed apps', 'hk.apps.list()', (v) => v.length > 5, (v) => v.length); await test('startup apps', 'hk.startup.list()', (v) => v !== undefined, (v) => v && v.length);
   await test('other drivers', 'hk.drv.list()', (v) => v.drivers, (v) => v.drivers.length); await test('junk scan', 'hk.junk.scan()', (v) => v.length, (v) => v.length);
   const rp = await run("hk.bench.repair('restore')"); ok('restore point, or a readable reason (Windows Server has none)', rp.v ? rp.v.msg : /not supported/.test(rp.e) && !/CLIXML|_x000/.test(rp.e), rp);
   for (const id of ['printer', 'time', 'network-skip'].slice(0, 2)) await test(`repair: ${id}`, `hk.bench.repair('${id}')`, (v) => typeof v.msg === 'string');
   await test('Windows updates list', 'hk.wu.list()', (v) => v && 'updates' in v, (v) => [].concat(v.updates || []).length); await test('app updates list', 'hk.wg.list()', (v) => v !== undefined, (v) => JSON.stringify(v).slice(0, 120));
-  await test('install an app', "hk.bench.install(['SumatraPDF.SumatraPDF'])", (v) => v.every((x) => x.ok)); await test('it shows as installed', 'hk.apps.list()', (v) => v.some((a) => /sumatra/i.test(a.name)), (v) => v.length);
+  await net('install an app', "hk.bench.install(['SumatraPDF.SumatraPDF'])", (v) => v.every((x) => x.ok)); await test('it shows as installed', 'hk.apps.list()', (v) => v.some((a) => /sumatra/i.test(a.name)), (v) => v.length);
   await test('update everything on the drive', 'hk.bench.driveUpdate()', () => true);
-  await test('download a tool', "hk.bench.toolsGet(['Rufus','CrystalDiskInfo','Display Driver Uninstaller'])", (v) => v.every((x) => x.ok));
-  await test('save an app installer', "hk.bench.appsSave(['7zip.7zip'])", (v) => v.every((x) => x.ok));
+  await net('download a tool', "hk.bench.toolsGet(['Rufus','CrystalDiskInfo','Display Driver Uninstaller'])", (v) => v.every((x) => x.ok));
+  await net('save an app installer', "hk.bench.appsSave(['7zip.7zip'])", (v) => v.every((x) => x.ok));
   const dt = 'C:\\ds-test', js = (x) => JSON.stringify(x); fs.mkdirSync(dt + '\\sub\\deep', { recursive: true }); fs.writeFileSync(dt + '\\sub\\big.bin', Buffer.alloc(5e6, 1)); fs.writeFileSync(dt + '\\sub\\deep\\a.txt', 'x'.repeat(5000)); fs.writeFileSync(dt + '\\only-online.bin', '');
   spawnSync('fsutil', ['sparse', 'setflag', dt + '\\only-online.bin']); fs.truncateSync(dt + '\\only-online.bin', 200e6); spawnSync('cmd', ['/c', 'mklink', '/J', dt + '\\loop', dt]);
   await test('drives', 'hk.disk.drives()', (v) => v.length > 0 && v[0].size > v[0].free); await test('scan a folder', `hk.disk.scan(${js(dt)})`, (v) => v.files === 3 && v.size > 5e6 && v.size < 6e6);
