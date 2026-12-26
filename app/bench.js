@@ -1,0 +1,435 @@
+// PC Workbench — health check, repairs, backup, tools, new PC setup and AMD / Intel graphics checks.
+const path = require('path');
+const fs = require('fs');
+const fsp = fs.promises;
+const os = require('os');
+const { cmpVer, cleanLine } = require('./lib');
+
+const psStr = (s) => "'" + String(s).replace(/'/g, "''") + "'";
+const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const gb = (n, d = 0) => (Number(n) / 1073741824).toFixed(d);
+
+/* ───────────────────────── health check (read only) ───────────────────────── */
+const HEALTH = `
+$h = @{}; $un = New-Object System.Collections.ArrayList
+function Read-Part($n, [scriptblock]$b) { try { $h[$n] = & $b } catch { [void]$un.Add($n) } }
+function Format-Day($x) { if ($x) { ([datetime]$x).ToString('yyyy-MM-ddTHH:mm:ss') } else { '' } }
+function Measure-Event($f) { try { @(Get-WinEvent -FilterHashtable $f -ErrorAction Stop).Count } catch { if ($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*') { 0 } else { throw } } }
+$since = (Get-Date).AddDays(-30)
+'@@P Reading hardware…'
+Read-Part 'Windows' { $o = Get-CimInstance Win32_OperatingSystem; @{ caption = $o.Caption; build = [int]$o.BuildNumber; boot = (Format-Day $o.LastBootUpTime) } }
+Read-Part 'Computer' { $c = Get-CimInstance Win32_ComputerSystem; @{ maker = $c.Manufacturer; model = $c.Model; mem = [double]$c.TotalPhysicalMemory } }
+Read-Part 'BIOS' { $b = Get-CimInstance Win32_BIOS; @{ version = $b.SMBIOSBIOSVersion; date = (Format-Day $b.ReleaseDate) } }
+Read-Part 'Processor' { [string](Get-CimInstance Win32_Processor | Select-Object -First 1).Name }
+Read-Part 'Graphics' { @(Get-CimInstance Win32_VideoController | ForEach-Object { [string]$_.Name }) }
+Read-Part 'Memory' { @(Get-CimInstance Win32_PhysicalMemory | ForEach-Object { @{ slot = $_.DeviceLocator; size = [double]$_.Capacity; speed = [int]$_.Speed; form = [int]$_.FormFactor } }) }
+Read-Part 'Memory slots' { [int](Get-CimInstance Win32_PhysicalMemoryArray | Measure-Object MemoryDevices -Sum).Sum }
+'@@P Checking drives…'
+Read-Part 'Drives' { @(Get-PhysicalDisk | ForEach-Object { @{ name = $_.FriendlyName; health = "$($_.HealthStatus)"; size = [double]$_.Size; media = "$($_.MediaType)" } }) }
+Read-Part 'Free space' { @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object { @{ id = $_.DeviceID; size = [double]$_.Size; free = [double]$_.FreeSpace } }) }
+Read-Part 'Drive errors' { Measure-Event @{ LogName = 'System'; ProviderName = 'disk'; Level = 1, 2, 3; StartTime = $since } }
+'@@P Looking for crashes…'
+Read-Part 'Blue screens' { Measure-Event @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WER-SystemErrorReporting'; Id = 1001; StartTime = $since } }
+Read-Part 'Sudden shutdowns' { Measure-Event @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 41; StartTime = $since } }
+Read-Part 'Devices' { @(Get-CimInstance Win32_PnPEntity -Filter 'ConfigManagerErrorCode <> 0' | ForEach-Object { @{ name = [string]$_.Name; code = [int]$_.ConfigManagerErrorCode } }) }
+'@@P Checking security…'
+Read-Part 'Antivirus' { @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct | ForEach-Object { [string]$_.displayName }) }
+Read-Part 'Microsoft Defender' { [bool](Get-MpComputerStatus).RealTimeProtectionEnabled }
+Read-Part 'BitLocker' { @(Get-BitLockerVolume | ForEach-Object { @{ drive = $_.MountPoint; on = ("$($_.ProtectionStatus)" -eq 'On') } }) }
+Read-Part 'Activation' { $a = Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL"; [bool](@($a) | Where-Object { $_.LicenseStatus -eq 1 }) }
+Read-Part 'Startup programs' { @(Get-CimInstance Win32_StartupCommand | ForEach-Object { [string]$_.Name }) }
+'@@P Testing the internet…'
+Read-Part 'Internet' { [bool](Test-Connection -ComputerName 1.1.1.1 -Count 2 -Quiet) }
+$h['DNS'] = $(try { [bool][System.Net.Dns]::GetHostAddresses('www.microsoft.com') } catch { $false })
+$h['Reboot'] = (Test-Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing\\RebootPending') -or (Test-Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Auto Update\\RebootRequired')
+$h['pc'] = $env:COMPUTERNAME; $h['unread'] = @($un)
+'@@R ' + (ConvertTo-Json -Compress -Depth 5 -InputObject $h)
+`;
+
+function findings(h, now = Date.now()) {
+  const f = [];
+  const add = (level, text, go) => f.push({ level, text, go: go || '' });
+  for (const d of arr(h.Drives)) if (d.health && d.health !== 'Healthy') add('fix', `Drive "${d.name}" reports ${d.health}. Back up now, before any repair.`, 'backup');
+  if (h['Drive errors'] > 0) add('check', `${h['Drive errors']} drive warnings in the last 30 days. Check it with CrystalDiskInfo and back up.`, 'tools');
+  for (const v of arr(h['Free space'])) {
+    if (!(v.size > 0)) continue;
+    const p = Math.round((100 * v.free) / v.size);
+    if (p < 10) add('fix', `${v.id} has only ${p}% free.`, 'clean'); else if (p < 20) add('check', `${v.id} has ${p}% free.`, 'clean');
+  }
+  const mem = h.Computer && h.Computer.mem;
+  if (mem && mem / 1073741824 < 6) add('check', `Only ${gb(mem)} GB of memory. This is a likely cause of slowness. See Memory below for whether it can be upgraded.`);
+  if (h['Blue screens'] > 0) add('fix', `${h['Blue screens']} blue screens in the last 30 days. Open BlueScreenView before cleaning up.`, 'tools');
+  if (h['Sudden shutdowns'] > 0) add('check', `${h['Sudden shutdowns']} sudden shutdowns in the last 30 days. Check power, heat and battery.`);
+  for (const d of arr(h.Devices)) add('check', d.code === 22 ? `Device turned off: ${d.name || 'Unknown device'}` : `Device problem: ${d.name || 'Unknown device'} (code ${d.code}). Usually a driver.`, d.code === 22 ? '' : 'drv');
+  if (h['Microsoft Defender'] === false) {
+    const other = arr(h.Antivirus).filter((n) => n && !/defender/i.test(n));
+    if (other.length) add('check', `Defender is off because another antivirus is registered: ${other.join(', ')}. Make sure it is active and not expired.`);
+    else add('fix', 'Virus protection is off.');
+  }
+  for (const b of arr(h.BitLocker)) if (b.on) add('check', `${b.drive} is encrypted. Make sure the owner has the recovery key before BIOS or hardware changes.`, 'backup');
+  if (h.Activation === false) add('check', "Windows isn't activated.");
+  if (h.Reboot) add('check', 'Windows is waiting for a restart. Restart before troubleshooting.');
+  if (h.Windows && h.Windows.boot) { const days = Math.floor((now - new Date(h.Windows.boot)) / 864e5); if (days >= 14) add('check', `Not restarted for ${days} days.`); }
+  if (h.Windows && h.Windows.build && h.Windows.build < 22000) add('check', 'This is Windows 10 or older, which no longer gets normal free updates.');
+  if (h.DNS === false) add('fix', h.Internet ? "Connected, but website names don't resolve (DNS). Try Reset network." : 'No internet connection.', 'repair');
+  return f.sort((a, b) => (a.level === 'fix' ? 0 : 1) - (b.level === 'fix' ? 0 : 1));
+}
+
+function healthTables(h) {
+  const form = { 8: 'DIMM (desktop, replaceable)', 12: 'SODIMM (laptop, usually replaceable)' };
+  const w = h.Windows || {}, c = h.Computer || {}, b = h.BIOS || {};
+  return [
+    { title: 'Computer', rows: [['Name', h.pc], ['Model', c.model && c.maker && !String(c.model).toLowerCase().startsWith(String(c.maker).toLowerCase()) ? `${c.maker} ${c.model}` : c.model], ['Processor', h.Processor], ['Graphics', arr(h.Graphics).join(', ')], ['Windows', w.caption ? `${w.caption} (build ${w.build})` : ''], ['BIOS', b.version ? `${b.version}${b.date ? `, ${b.date.slice(0, 10)}` : ''}` : ''], ['Last start', (w.boot || '').replace('T', ' ')]] },
+    { title: 'Memory', rows: [['Slots', `${arr(h.Memory).length} used of ${h['Memory slots'] ?? '?'} reported`], ...arr(h.Memory).map((m) => [m.slot, `${gb(m.size)} GB, ${m.speed} MT/s, ${form[m.form] || 'may be built in, so check the model before buying'}`])] },
+    { title: 'Drives', rows: [...arr(h.Drives).map((d) => [d.name, `${gb(d.size)} GB ${d.media}, health: ${d.health}`]), ...arr(h['Free space']).filter((v) => v.size > 0).map((v) => [v.id, `${gb(v.free)} GB free of ${gb(v.size)} GB`])] },
+    { title: 'Startup programs', rows: [['Count', String(arr(h['Startup programs']).length)], ['Names', arr(h['Startup programs']).join(', ')]] },
+  ];
+}
+
+function reportHtml(h, version, when = new Date()) {
+  const css = 'body{font:15px/1.5 "Segoe UI",Arial,sans-serif;max-width:900px;margin:32px auto;padding:0 16px;color:#1b2430}h1{margin-bottom:0}h2{margin:28px 0 8px;font-size:18px}table{border-collapse:collapse;width:100%}td{border-top:1px solid #dde3ea;padding:6px 8px 6px 0;vertical-align:top;word-break:break-word}td:first-child{width:34%;color:#55616f}.f{padding:8px 12px;margin:6px 0;border-radius:6px}.fix{background:#fde4e1}.check{background:#fff1cf}.good{background:#def3e4}@media print{body{margin:0}}';
+  const f = findings(h), un = arr(h.unread);
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PC health report</title><style>${css}</style></head><body><h1>PC health report</h1><p>${esc(h.pc)}, ${esc(when.toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' }))}</p><h2>What needs attention</h2>${
+    f.length ? f.map((x) => `<div class="f ${x.level}"><b>${x.level === 'fix' ? 'Fix' : 'Check'}</b>: ${esc(x.text)}</div>`).join('') : '<div class="f good">No problems found in the items checked.</div>'}${
+    un.length ? `<p>Could not read: ${esc(un.join(', '))}.</p>` : ''}${
+    healthTables(h).map((t) => `<h2>${esc(t.title)}</h2><table>${t.rows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`).join('')}<p>PC Workbench ${esc(version)}. This check changed no settings on the PC.</p></body></html>`;
+}
+
+/* ───────────────────────── AMD and Intel graphics ───────────────────────── */
+const GPU_INFO = `
+$soft = @{}
+Get-ChildItem 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}' -ErrorAction SilentlyContinue | ForEach-Object {
+  $p = Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue
+  if ($p.MatchingDeviceId -match 'ven_1002' -and $p.RadeonSoftwareVersion) { $soft[[string]$p.DriverDesc] = [string]$p.RadeonSoftwareVersion }
+}
+$g = @(Get-CimInstance Win32_VideoController | ForEach-Object { @{ name = [string]$_.Name; driver = [string]$_.DriverVersion; pnp = [string]$_.PNPDeviceID; radeon = $soft[[string]$_.Name] } })
+$nb = [bool](@((Get-CimInstance Win32_SystemEnclosure).ChassisTypes) | Where-Object { $_ -in 8,9,10,11,12,14,18,21,30,31,32 })
+'@@R ' + (ConvertTo-Json -Compress -Depth 4 -InputObject @{ gpus = $g; notebook = $nb; cpu = [string](Get-CimInstance Win32_Processor | Select-Object -First 1).Name })
+`;
+const AMD_PAGE = 'https://www.amd.com/en/support/download/drivers.html';
+const AMD_LIST = 'https://raw.githubusercontent.com/GPUOpen-Drivers/amd-vulkan-versions/master/amdversions.xml';
+const INTEL = {
+  arc: { page: 'https://www.intel.com/content/www/us/en/download/785597/intel-arc-graphics-windows.html', name: 'Arc and Core Ultra' },
+  gen11: { page: 'https://www.intel.com/content/www/us/en/download/864990/intel-11th-14th-gen-processor-graphics-windows.html', name: '11th to 14th Gen' },
+  gen7: { page: 'https://www.intel.com/content/www/us/en/download/776137/intel-7th-10th-gen-processor-graphics-windows.html', name: '7th to 10th Gen' },
+};
+const INTEL_HELP = 'https://www.intel.com/content/www/us/en/support/detect.html';
+
+// Which of Intel's three driver lines fits. Returns null when unsure, so the app never guesses.
+function intelLine(gpuName, cpuName) {
+  const g = String(gpuName || ''), c = String(cpuName || '').replace(/\((R|TM)\)/gi, '').replace(/\s+/g, ' ');
+  if (/\bArc\b.*\bPro\b/i.test(g)) return null; // Arc Pro has its own workstation driver
+  if (/\bArc\b/i.test(g) || /Core Ultra/i.test(c)) return 'arc';
+  let m = c.match(/\bi[3579]-(\d{4,5})/i);
+  if (m) {
+    const gen = m[1].length === 5 || /^1[0-4]/.test(m[1]) ? Number(m[1].slice(0, 2)) : Number(m[1][0]);
+    return gen >= 11 && gen <= 14 ? 'gen11' : gen >= 7 && gen <= 10 ? 'gen7' : null;
+  }
+  if (/\bi3-N30[05]\b|\bN(95|97|100|150|200|250|50)\b|\bCore 3 N35[05]\b/i.test(c)) return 'gen11'; // Alder Lake-N, Twin Lake
+  return null;
+}
+function parseIntel(html) {
+  const s = String(html);
+  const top = s.match(/installs\s+Intel(?:&#174;|&reg;|®)?\s+Graphics Driver\s+(\d+\.\d+\.\d+\.\d{4})/i) || s.match(/Version\s*:?\s*(?:<[^>]*>\s*)*(\d+\.\d+\.\d+\.\d{4})/i);
+  if (!top) return null;
+  const tail = top[1].split('.').pop();
+  const link = [...s.matchAll(/https:\/\/downloadmirror\.intel\.com\/\d+\/gfx_win_101\.(\d{4})\.exe/gi)].find((m) => m[1] === tail);
+  return { version: top[1], url: link ? link[0] : null };
+}
+function parseAmdPage(html) {
+  const all = [...String(html).matchAll(/adrenalin-edition-(\d+\.\d+\.\d+)-/gi)].map((m) => m[1]);
+  return all.sort((a, b) => cmpVer(b, a))[0] || null;
+}
+function parseAmdList(xml) {
+  const all = [...String(xml).matchAll(/<driver version="(\d+\.\d+\.\d+)" operating-system="Windows">/g)].map((m) => m[1]);
+  return all.sort((a, b) => cmpVer(b, a))[0] || null;
+}
+const amdOld = (name) => /\b(HD|R5|R7|R9)\b/i.test(name) || /FirePro/i.test(name);
+const amdPro = (name) => /Radeon.*\bPro\b|\bWX\b/i.test(name);
+
+async function getText(fetcher, url) {
+  const r = await fetcher(url, { signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.text();
+}
+async function amdCheck(g, fetcher) {
+  const out = { vendor: 'AMD', gpu: g.name, installed: g.radeon || null, wddm: g.driver, page: AMD_PAGE };
+  if (amdOld(g.name) || amdPro(g.name)) return { ...out, note: amdPro(g.name) ? 'This is a Radeon Pro card, which has its own drivers. Pick the exact model on AMD\'s page.' : 'AMD no longer releases regular drivers for this card. Its last driver is on AMD\'s page.' };
+  try { out.latest = parseAmdPage(await getText(fetcher, AMD_PAGE)); out.source = "AMD's driver page"; } catch { /* try the list below */ }
+  if (!out.latest) { try { out.latest = parseAmdList(await getText(fetcher, AMD_LIST)); out.source = "AMD's public version list, which can be a few weeks behind"; } catch { /* reported below */ } }
+  if (!out.latest) return { ...out, error: "Couldn't reach AMD's driver page. Check the internet connection, or open the page." };
+  if (!out.installed) return { ...out, note: "This PC has a basic driver that doesn't report an AMD Software version, so it can't be compared." };
+  out.newer = cmpVer(out.latest, out.installed) > 0;
+  return out;
+}
+async function intelCheck(g, cpu, fetcher) {
+  const out = { vendor: 'Intel', gpu: g.name, installed: g.driver, page: INTEL_HELP };
+  const line = intelLine(g.name, cpu);
+  if (!line) return { ...out, note: "I can't tell which Intel driver fits this chip. Intel's own scan can." };
+  out.page = INTEL[line].page; out.line = INTEL[line].name;
+  let r = null;
+  try { r = parseIntel(await getText(fetcher, out.page)); } catch { /* reported below */ }
+  if (!r) return { ...out, error: "Couldn't read the latest version from Intel's page. Open the page to check it." };
+  out.latest = r.version; out.url = r.url; out.newer = cmpVer(r.version, g.driver) > 0;
+  return out;
+}
+
+/* ───────────────────────── repairs ───────────────────────── */
+const REPAIRS = [
+  { id: 'restore', name: 'Create a restore point', desc: 'Lets you undo system changes later. Do this first.', icon: 'save' },
+  { id: 'files', name: 'Repair Windows files', desc: 'Runs DISM and SFC. Takes 15 to 45 minutes. Keep the PC plugged in.', icon: 'win' },
+  { id: 'update', name: 'Reset Windows Update', desc: 'Fixes updates that get stuck. The old download folder is kept, renamed.', icon: 'refresh', ask: 'Reset the Windows Update download folder?' },
+  { id: 'network', name: 'Reset network', desc: 'Fixes many "connected, no internet" problems. Needs a restart.', icon: 'net', ask: 'Reset network settings? This removes any fixed IP address, and VPN apps may need reinstalling.' },
+  { id: 'printer', name: 'Clear stuck print jobs', desc: 'Empties the print queue and restarts printing.', icon: 'print', ask: 'Delete every waiting print job?' },
+  { id: 'audio', name: 'Restart sound', desc: 'Restarts the Windows audio services.', icon: 'music' },
+  { id: 'time', name: 'Fix the clock', desc: 'Syncs with internet time. A wrong clock breaks websites and sign-ins.', icon: 'clock' },
+  { id: 'store', name: 'Reset Microsoft Store', desc: 'Clears the Store cache when apps won\'t download.', icon: 'apps' },
+  { id: 'chkdsk', name: 'Check the Windows drive', desc: 'Looks for file system errors. Doesn\'t change anything.', icon: 'temp' },
+  { id: 'battery', name: 'Battery report', desc: 'Shows how much capacity a laptop battery has left.', icon: 'power' },
+  { id: 'memtest', name: 'Test memory', desc: 'Opens the Windows memory test, which restarts the PC.', icon: 'chip' },
+  { id: 'bios', name: 'Restart into BIOS', desc: 'For boot order and hardware settings.', icon: 'gear', ask: 'Restart into BIOS now? Save your work first. If the drive is encrypted, make sure the recovery key is saved.' },
+  { id: 'recovery', name: 'Restart into recovery', desc: 'For Safe Mode, startup repair and System Restore.', icon: 'shield', ask: 'Restart into the recovery menu now? Save your work first. If the drive is encrypted, make sure the recovery key is saved.' },
+];
+const DONE = (msg) => `'@@R ' + (ConvertTo-Json -Compress -InputObject @{ ok = $true; msg = ${psStr(msg)} })`;
+const REPAIR_PS = {
+  restore: `Enable-ComputerRestore -Drive ($env:SystemDrive + '\\')
+$w = $null; Checkpoint-Computer -Description 'PC Workbench' -RestorePointType MODIFY_SETTINGS -WarningVariable w -WarningAction SilentlyContinue
+if ($w) { '@@R ' + (ConvertTo-Json -Compress -InputObject @{ ok = $false; msg = 'Windows already made one in the last 24 hours, so no new one was created.' }) } else { ${DONE('Restore point created.')} }`,
+  update: `try {
+  Stop-Service wuauserv, bits -Force
+  Rename-Item -LiteralPath ($env:SystemRoot + '\\SoftwareDistribution') -NewName ('SoftwareDistribution.old-' + (Get-Date -Format 'yyyyMMddHHmmss'))
+} finally { Start-Service bits, wuauserv -ErrorAction SilentlyContinue }
+${DONE('Done. Check for updates again.')}`,
+  network: `& ipconfig.exe /flushdns | Out-Null
+& netsh.exe winsock reset | Out-Null; $a = $LASTEXITCODE
+& netsh.exe int ip reset | Out-Null
+if ($a -ne 0) { throw 'Windows refused the reset. Make sure the app is running as administrator.' }
+${DONE('Done. Restart the PC to finish.')}`,
+  printer: `try {
+  Stop-Service Spooler -Force
+  Get-ChildItem -LiteralPath ($env:SystemRoot + '\\System32\\spool\\PRINTERS') -File | Remove-Item -Force
+} finally { Start-Service Spooler -ErrorAction SilentlyContinue }
+${DONE('Print queue cleared.')}`,
+  audio: `Restart-Service AudioEndpointBuilder -Force; Start-Service Audiosrv\n${DONE('Sound restarted.')}`,
+  time: `Set-Service w32time -StartupType Manual; Start-Service w32time; & w32tm.exe /resync /force | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "The clock didn't sync. Check the internet connection and the time zone." }
+${DONE('Clock synced. Check that the time zone is right too.')}`,
+};
+
+/* ───────────────────────── backup + BitLocker ───────────────────────── */
+const PERSONAL = ['Desktop', 'Documents', 'Pictures', 'Videos', 'Music', 'Downloads', 'Favorites'];
+const driveOf = (p) => { const m = String(p).match(/^([A-Za-z]):/); return m ? m[1].toUpperCase() : String(p).startsWith('\\\\') ? '\\\\' : ''; };
+const goodTarget = (src, dst) => !!driveOf(dst) && driveOf(src) !== driveOf(dst);
+const BITLOCKER = `
+$v = @(Get-BitLockerVolume | ForEach-Object { @{ drive = $_.MountPoint; on = ("$($_.ProtectionStatus)" -eq 'On'); keys = @($_.KeyProtector | Where-Object { "$($_.KeyProtectorType)" -eq 'RecoveryPassword' } | ForEach-Object { @{ id = $_.KeyProtectorId; key = $_.RecoveryPassword } }) } })
+'@@R ' + (ConvertTo-Json -Compress -Depth 5 -InputObject $v)
+`;
+async function measure(dir) {
+  let size = 0, files = 0; const stack = [dir];
+  while (stack.length) {
+    const d = stack.pop(); let ents;
+    try { ents = await fsp.readdir(d, { withFileTypes: true }); } catch { continue; }
+    for (const e of ents) {
+      if (e.isSymbolicLink()) continue;
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) stack.push(p); else { files++; try { size += (await fsp.lstat(p)).size; } catch { /* unreadable */ } }
+    }
+  }
+  return { size, files };
+}
+
+/* ───────────────────────── tools ───────────────────────── */
+const safeName = (n) => String(n).replace(/[^\w\- ]/g, '');
+const glob = (pat) => new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$', 'i');
+async function walk(dir, depth = 5, out = []) {
+  let ents; try { ents = await fsp.readdir(dir, { withFileTypes: true }); } catch { return out; }
+  for (const e of ents) { const p = path.join(dir, e.name); if (e.isDirectory() && depth > 0) await walk(p, depth - 1, out); else if (e.isFile()) out.push(p); }
+  return out;
+}
+function pickExes(tool, files) {
+  if (tool.kind === 'installer') return files.filter((f) => /\.(exe|msi)$/i.test(f)).slice(0, 1);
+  const out = [];
+  for (const pat of tool.exe || []) for (const f of files) if (glob(pat).test(path.basename(f)) && !out.includes(f)) out.push(f);
+  return out;
+}
+function wingetDownloadArgs(t, dest, useType) {
+  const a = ['download', '--id', t.id, '--exact', '--source', 'winget', '--architecture', t.arch, '--download-directory', dest, '--skip-dependencies', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'];
+  if (useType && t.type) a.push('--installer-type', t.type);
+  return a;
+}
+
+function register(ctx) {
+  const { handle, send, runPs, runProc, shell, dialog, fetcher, kit, version, getWin, download } = ctx;
+  const TOOLS = require('./data/tools.json'), APPS = require('./data/apps.json');
+  const dir = (n) => path.join(kit, n);
+  const ensure = async (n) => { await fsp.mkdir(dir(n), { recursive: true }); return dir(n); };
+  let lastHealth = null, job = null;
+  // only one long job at a time, so two repairs can't fight each other
+  const once = (name, fn) => async (...a) => { if (job) throw new Error(`Wait for "${job}" to finish first.`); job = name; try { return await fn(...a); } finally { job = null; } };
+  const stream = (ch) => (line) => { const l = cleanLine(String(line).replace(/\0/g, '')); if (l) send(ch, l); };
+
+  handle('bench:health', async () => {
+    const h = await runPs(HEALTH, (l) => send('bench:progress', l));
+    lastHealth = h;
+    return { findings: findings(h), tables: healthTables(h), unread: arr(h.unread), pc: h.pc };
+  });
+  handle('bench:report', async () => {
+    if (!lastHealth) throw new Error('Run the health check first.');
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    const file = path.join(await ensure('Reports'), `${safeName(lastHealth.pc)}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.html`);
+    await fsp.writeFile(file, reportHtml(lastHealth, version));
+    const e = await shell.openPath(file); if (e) throw new Error(e);
+    return file;
+  });
+
+  handle('bench:gpu', async () => {
+    const i = await runPs(GPU_INFO);
+    const cards = [];
+    for (const g of arr(i.gpus)) {
+      if (/VEN_1002/i.test(g.pnp || '')) cards.push(await amdCheck(g, fetcher));
+      else if (/VEN_8086/i.test(g.pnp || '')) cards.push(await intelCheck(g, i.cpu, fetcher));
+    }
+    return { cards, notebook: i.notebook };
+  });
+  handle('bench:intelGet', once('Intel driver download', async (url, ver) => {
+    if (!/^https:\/\/downloadmirror\.intel\.com\/\d+\/gfx_win_101\.\d{4}\.exe$/i.test(url)) throw new Error('Unexpected download address.');
+    return download(url, `intel-graphics-${String(ver).replace(/[^\d.]/g, '')}.exe`, /O="?Intel Corporation/i);
+  }));
+
+  handle('bench:repairs', () => REPAIRS);
+  handle('bench:repair', once('Repair', async (id) => {
+    const line = stream('bench:progress');
+    if (REPAIR_PS[id]) return runPs(REPAIR_PS[id]);
+    if (id === 'files') {
+      line('Step 1 of 2: DISM'); const a = await runProc('DISM.exe', ['/Online', '/Cleanup-Image', '/RestoreHealth'], {}, line);
+      line('Step 2 of 2: SFC'); const b = await runProc('sfc.exe', ['/scannow'], {}, line);
+      const ok = (a.code === 0 || a.code === 3010) && b.code === 0;
+      return { ok, msg: ok ? 'Finished. Restart the PC.' : `Finished with problems (DISM ${a.code}, SFC ${b.code}).`, output: (a.output + '\n' + b.output).replace(/\0/g, '').split(/\r?\n/).map(cleanLine).filter((l) => l && !/%/.test(l)).slice(-14).join('\n') };
+    }
+    if (id === 'store') { const r = await runProc('wsreset.exe', []); return { ok: r.code === 0, msg: r.code === 0 ? 'Store cache cleared.' : 'The Store reset didn\'t finish.' }; }
+    if (id === 'chkdsk') {
+      const r = await runProc('chkdsk.exe', [process.env.SystemDrive || 'C:'], {}, line);
+      return { ok: r.code === 0, msg: r.code === 0 ? 'No problems found.' : 'It found possible problems. On a drive in use these can be false alarms, so back up and check it with CrystalDiskInfo.', output: r.output.split(/\r?\n/).map(cleanLine).filter((l) => l && !/%/.test(l)).slice(-14).join('\n') };
+    }
+    if (id === 'battery') {
+      const f = path.join(await ensure('Reports'), `${safeName(os.hostname())}-battery.html`);
+      const r = await runProc('powercfg.exe', ['/batteryreport', '/output', f]);
+      if (r.code !== 0) throw new Error('No report was made. This PC may not have a battery.');
+      await shell.openPath(f); return { ok: true, msg: 'Battery report opened. Compare Full Charge Capacity with Design Capacity.' };
+    }
+    if (id === 'memtest') { const e = await shell.openPath(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'mdsched.exe')); if (e) throw new Error(e); return { ok: true, msg: 'Pick when to restart in the window that opened.' }; }
+    if (id === 'bios' || id === 'recovery') {
+      const r = await runProc('shutdown.exe', ['/r', id === 'bios' ? '/fw' : '/o', '/t', '5']);
+      if (r.code !== 0) throw new Error(cleanLine(r.output.trim().split(/\r?\n/)[0] || '') || "This PC can't do that.");
+      return { ok: true, msg: 'Restarting in 5 seconds.' };
+    }
+    throw new Error('Unknown repair');
+  }));
+
+  /* backup */
+  const usersDir = () => path.join((process.env.SystemDrive || 'C:') + '\\', 'Users');
+  const folders = async (user) => {
+    if (path.basename(user) !== user || !user || user === '..') throw new Error('Unknown user');
+    const base = path.join(usersDir(), user);
+    const ents = await fsp.readdir(base, { withFileTypes: true });
+    return ents.filter((e) => e.isDirectory() && !e.isSymbolicLink() && (PERSONAL.includes(e.name) || /^OneDrive/i.test(e.name))).map((e) => path.join(base, e.name));
+  };
+  handle('bench:users', async () => (await fsp.readdir(usersDir(), { withFileTypes: true })).filter((e) => e.isDirectory() && !e.isSymbolicLink() && !/^(Public|Default|Default User|All Users)$/i.test(e.name)).map((e) => e.name));
+  let target = null;
+  handle('bench:target', async () => {
+    const r = await dialog.showOpenDialog(getWin(), { title: 'Where should the copy go? Pick another drive.', properties: ['openDirectory', 'createDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    if (!goodTarget(usersDir(), r.filePaths[0])) throw new Error('Pick a different drive. A copy on the Windows drive is lost if the PC is wiped.');
+    target = r.filePaths[0];
+    let free = null; try { const s = await fsp.statfs(target); free = Number(s.bavail) * Number(s.bsize); } catch { /* unknown */ }
+    return { dir: target, free };
+  });
+  handle('bench:measure', async (user) => { let size = 0, files = 0; for (const f of await folders(user)) { const m = await measure(f); size += m.size; files += m.files; } return { size, files }; });
+  handle('bench:backup', once('Backup', async (user) => {
+    if (!target) throw new Error('Pick where the copy goes first.');
+    const list = await folders(user);
+    let need = 0; for (const f of list) need += (await measure(f)).size;
+    try { const s = await fsp.statfs(target); if (need >= Number(s.bavail) * Number(s.bsize)) throw new Error('NOROOM'); } catch (e) { if (e.message === 'NOROOM') throw new Error('Not enough room on that drive.'); }
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    const dest = path.join(target, `PC-Backup-${safeName(os.hostname())}-${safeName(user)}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`);
+    const bad = [];
+    for (let k = 0; k < list.length; k++) {
+      const name = path.basename(list[k]);
+      send('bench:copy', { index: k, total: list.length, name });
+      const r = await runProc('robocopy.exe', [list[k], path.join(dest, name), '/E', '/XJ', '/R:1', '/W:1', '/COPY:DAT', '/DCOPY:T', '/MT:8', '/NP', '/NFL', '/NDL']);
+      if (r.code < 0 || r.code >= 8) bad.push(name);
+    }
+    const got = await measure(dest).catch(() => ({ size: 0, files: 0 }));
+    return { dest, bad, files: got.files, size: got.size };
+  }));
+  handle('bench:reveal', (p) => { if (target && String(p).startsWith(target)) shell.openPath(p); return true; });
+  handle('bench:bitlocker', async () => arr(await runPs(BITLOCKER)).map((v) => ({ ...v, keys: arr(v.keys) })));
+
+  /* tools */
+  const toolDir = (t) => path.join(dir('Tools'), safeName(t.name));
+  const toolState = async (t) => pickExes(t, await walk(toolDir(t)));
+  handle('bench:tools', async () => Promise.all(TOOLS.map(async (t) => ({ name: t.name, group: t.group, use: t.use, paid: t.paid, kind: t.kind, files: (await toolState(t)).map((f) => path.basename(f)) }))));
+  handle('bench:toolOpen', async (name, file) => {
+    const t = TOOLS.find((x) => x.name === name); if (!t) throw new Error('Unknown tool');
+    const f = (await toolState(t)).find((x) => path.basename(x) === file); if (!f) throw new Error('Download it first.');
+    const e = await shell.openPath(f); if (e) throw new Error(e); return true;
+  });
+  async function getTool(t) {
+    await ensure('Tools');
+    const final = toolDir(t), tmp = final + '.new', old = final + '.old';
+    for (const x of [tmp, old]) await fsp.rm(x, { recursive: true, force: true });
+    await fsp.mkdir(tmp, { recursive: true });
+    try {
+      const line = (l) => send('bench:progress', `${t.name}: ${l}`);
+      let r = await runProc('winget.exe', wingetDownloadArgs(t, tmp, true), {}, line);
+      if (r.code !== 0 && t.type) r = await runProc('winget.exe', wingetDownloadArgs(t, tmp, false), {}, line);
+      if (r.error && r.error.code === 'ENOENT') throw new Error('winget is missing. Update "App Installer" in the Microsoft Store.');
+      if (r.code !== 0) throw new Error(r.output.split(/\r?\n/).map(cleanLine).filter(Boolean).pop() || 'The download failed.');
+      for (const f of await fsp.readdir(tmp)) {
+        const p = path.join(tmp, f);
+        if (/\.yaml$/i.test(f)) await fsp.rm(p, { force: true });
+        else if (/\.zip$/i.test(f)) { await runPs(`Expand-Archive -LiteralPath ${psStr(p)} -DestinationPath ${psStr(tmp)} -Force\n'@@R true'`); await fsp.rm(p, { force: true }); }
+      }
+      if (!pickExes(t, await walk(tmp)).length) throw new Error('The download had no program in it.');
+      let had = false; try { await fsp.rename(final, old); had = true; } catch (e) { if (e.code !== 'ENOENT') throw new Error('Close the tool first, then try again.'); }
+      try { await fsp.rename(tmp, final); } catch (e) { if (had) await fsp.rename(old, final); throw e; }
+      await fsp.rm(old, { recursive: true, force: true }).catch(() => {});
+      return { name: t.name, ok: true };
+    } catch (e) { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); return { name: t.name, ok: false, error: e.message }; }
+  }
+  handle('bench:toolsGet', once('Tool download', async (names) => { const out = []; for (const t of TOOLS.filter((x) => names.includes(x.name))) out.push(await getTool(t)); return out; }));
+  const mine = async () => (await walk(dir('My Apps'), 2)).filter((f) => /\.(exe|msi|bat|cmd|lnk)$/i.test(f)).map((f) => path.relative(dir('My Apps'), f));
+  handle('bench:mine', mine);
+  handle('bench:mineOpen', async (rel) => { if (!(await mine()).includes(rel)) throw new Error('That file is gone.'); const e = await shell.openPath(path.join(dir('My Apps'), rel)); if (e) throw new Error(e); return true; });
+  handle('bench:folder', async (n) => { if (!['My Apps', 'Reports', 'Tools', 'Windows ISO'].includes(n)) throw new Error('Unknown folder'); await shell.openPath(await ensure(n)); return true; });
+
+  /* new PC setup */
+  handle('bench:apps', () => APPS);
+  handle('bench:install', once('App install', async (ids) => {
+    const out = [], list = APPS.filter((a) => ids.includes(a.id));
+    for (let k = 0; k < list.length; k++) {
+      const a = list[k];
+      send('bench:install', { index: k, total: list.length, name: a.name, line: 'Starting…' });
+      const r = await runProc('winget.exe', ['install', '--id', a.id, '--exact', '--source', 'winget', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'], {}, (line) => send('bench:install', { index: k, total: list.length, name: a.name, line }));
+      if (r.error && r.error.code === 'ENOENT') throw new Error('winget is missing. Update "App Installer" in the Microsoft Store.');
+      const code = r.code | 0; // -1978335189 = already installed and up to date
+      out.push({ id: a.id, name: a.name, ok: code === 0 || code === -1978335189, already: code === -1978335189, error: r.output.split(/\r?\n/).map(cleanLine).filter(Boolean).pop() || '' });
+    }
+    return out;
+  }));
+  handle('bench:debloatCopy', async () => { try { return (await fsp.readFile(path.join(dir('Scripts'), 'Win11Debloat-offline', 'VERSION.txt'), 'utf8')).trim(); } catch { return ''; } });
+  const updateDebloat = async () => {
+    const r = await runProc('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(dir('Scripts'), 'Win11Debloat-Launcher.ps1'), '-UpdateCopy']);
+    return { ok: r.code === 0, msg: r.output.split(/\r?\n/).map(cleanLine).filter(Boolean).pop() || "The offline copy couldn't be updated." };
+  };
+  handle('bench:debloatUpdate', once('Offline copy update', updateDebloat));
+  handle('bench:debloat', async () => {
+    const f = (await walk(dir('Scripts'), 0)).filter((x) => /^Run-Win11Debloat.*\.bat$/i.test(path.basename(x))).sort().pop();
+    if (!f) throw new Error('Run-Win11Debloat is missing from the Scripts folder.');
+    const e = await shell.openPath(f); if (e) throw new Error(e); return true;
+  });
+  return { updateDebloat };
+}
+
+module.exports = { register, HEALTH, GPU_INFO, BITLOCKER, REPAIRS, REPAIR_PS, findings, healthTables, reportHtml, intelLine, parseIntel, parseAmdPage, parseAmdList, amdCheck, intelCheck, goodTarget, pickExes, wingetDownloadArgs, measure };

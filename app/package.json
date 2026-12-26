@@ -1,0 +1,9 @@
+{
+  "name": "pc-workbench",
+  "productName": "PC Workbench",
+  "version": "1.2.0",
+  "description": "Diagnose, repair, update and set up Windows PCs from one app.",
+  "main": "main.js",
+  "author": "OrphanSlushies",
+  "license": "MIT"
+}

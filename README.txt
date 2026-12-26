@@ -1,0 +1,53 @@
+PC WORKBENCH v1.2.0
+===================
+One app to diagnose, repair, update and set up Windows PCs.
+Based on PC Housekeeping 1.3.1, which stays a separate app.
+
+INSTALL (Windows 11)
+1. Right-click the zip and choose Extract All.
+2. Copy the PC Workbench folder to your PC or a USB drive (not your Rufus stick).
+3. Open "PC Workbench.exe" and choose Yes.
+   If Windows shows a blue warning, click More info, then Run anyway.
+4. On your own PC, open Tools and choose Download all.
+   Already have them? Copy the Tools folder from PC Toolkit instead.
+
+ON SOMEONE ELSE'S PC
+1. Health check. It changes no settings.
+2. Backup, then open the copy and check a few files.
+3. Fix one thing at a time, starting with a restore point.
+Ask the owner before using Cache viewer or showing the BitLocker key.
+
+GOOD TO KNOW
+- Settings are kept in the Data folder and reports in the Reports folder.
+  Reports hold details about people's PCs. Delete them when a job is done.
+- If you typed a different account's password for permission, Clean up works on
+  that account, not the owner's.
+- Win11Debloat is made by Raphire (MIT licence, included in Scripts). The offline
+  copy refreshes by itself when the app opens with internet.
+- Offline, app installs, updates, tool downloads and driver checks won't work.
+- AMD drivers open AMD's own page. AMD's site doesn't allow direct downloads.
+- On laptops, try the PC maker's graphics driver before AMD's or Intel's.
+- For normal Intel and AMD PCs. Not for ARM laptops.
+- Tool licences: the badges are a summary. The maker's own terms decide.
+
+UPDATES
+The app checks github.com/OrphanSlushies/pc-workbench each time it opens and
+updates itself. You can turn that off in Settings.
+No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+1.2.0
+- Updates itself: each time it opens with internet, it checks GitHub, downloads a newer version and restarts into it. It won't restart once you've started a repair, install, backup or clean-up.
+- Refreshes the offline Win11Debloat copy by itself, at most once a day.
+- Both can be turned off in Settings.
+
+1.1.0
+- Win11Debloat now works without internet. If its site can't be reached, the app offers to run a saved copy (2026.12.09), checked against its author's checksum first.
+- New "Update offline copy" button on the New PC setup page.
+
+1.0.0
+- First version, based on PC Housekeeping 1.3.1. Everything it does is here.
+- New Health check: drives, memory, crashes, devices, security, encryption and internet, with a report you can save.
+- Graphics drivers now checks AMD and Intel as well as NVIDIA. Downloaded drivers must be signed by their maker.
+- New Repairs, Backup, Tools and New PC setup pages.
+- Settings stay in the app's own folder, so it runs from a USB drive.
+- Clean up leaves crash files alone unless you tick them. Cache viewer asks before it scans.

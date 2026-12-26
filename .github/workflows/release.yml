@@ -1,0 +1,46 @@
+# Publishes a release whenever the version in app/package.json is new.
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Is this version new?
+        id: v
+        run: |
+          VER=$(node -p "require('./app/package.json').version")
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+          if gh release view "v$VER" >/dev/null 2>&1; then echo "new=no" >> "$GITHUB_OUTPUT"; else echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+      - name: Test
+        run: |
+          node --test test/bench.test.js test/lib.test.js test/online.test.js
+          node test/ps.test.js
+          pwsh -NoProfile -File test/parse.ps1
+      - name: Build
+        if: steps.v.outputs.new == 'yes'
+        run: |
+          curl -fsSL -o build/electron.zip https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-win32-x64.zip
+          echo "995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3  build/electron.zip" | sha256sum -c -
+          (cd build/Scripts/Win11Debloat-offline && sha256sum -c SHA256SUMS)
+          (cd build/tools && npm ci --no-audit --no-fund)
+          build/build.sh
+      - name: Publish
+        if: steps.v.outputs.new == 'yes'
+        run: |
+          VER=${{ steps.v.outputs.ver }}
+          awk 'NR>1 && /^[0-9]+\.[0-9]+\.[0-9]+$/ {exit} NR>1' app/CHANGES.txt > notes.md
+          printf '\n**New here?** Download **PC-Workbench-v%s.zip**. The other files are for the app'"'"'s own updater.\n' "$VER" >> notes.md
+          gh release create "v$VER" --target "$GITHUB_SHA" --title "PC Workbench $VER" --notes-file notes.md \
+            "build/out/PC-Workbench-v$VER.zip" "build/out/pc-workbench-update-v$VER.zip" build/out/update.json build/out/SHA256SUMS.txt

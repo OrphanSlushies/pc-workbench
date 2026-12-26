@@ -1,0 +1,62 @@
+const test = require('node:test'), A = require('node:assert/strict');
+const Module = require('module'), orig = Module._load;
+Module._load = function (r, ...a) { return r === 'electron' ? { app: {}, BrowserWindow: class {}, ipcMain: { handle() {} }, shell: {} } : orig.call(this, r, ...a); };
+process.env.HK_TEST = '1';
+const b = require('../app/bench'), m = require('../app/main'), fs = require('fs'), path = require('path'), os = require('os');
+const sick = { pc: 'T', Windows: { caption: 'Microsoft Windows 11 Home', build: 26300, boot: '2026-12-01T08:00:00' }, Computer: { maker: 'HP', model: 'HP Laptop 15-fd0xxx', mem: 3.8 * 2 ** 30 }, Memory: { slot: 'DIMM 0', size: 4 * 2 ** 30, speed: 3200, form: 12 }, 'Memory slots': 1, Drives: { name: 'Bad <Disk>', health: 'Warning', size: 128e9, media: 'SSD' }, 'Free space': { id: 'C:', size: 119e9, free: 5e9 }, 'Blue screens': 2, Devices: [{ name: 'Wi-Fi', code: 28 }], 'Microsoft Defender': false, Antivirus: 'Windows Defender', BitLocker: { drive: 'C:', on: true }, Activation: true, Reboot: true, DNS: true, Internet: true, unread: [] };
+test('findings', () => {
+  const f = b.findings(sick, new Date('2026-12-24T22:00:00'));
+  A.equal(f.length, 9); A.equal(f.filter((x) => x.level === 'fix').length, 4); A.equal(f[0].level, 'fix');
+  A.equal(b.findings({ Drives: [{ health: 'Healthy' }], DNS: true, 'Microsoft Defender': true, Activation: true }).length, 0);
+  A.equal(b.findings({}).length, 0);
+  A.match(b.findings({ 'Microsoft Defender': false, Antivirus: ['Norton'] })[0].text, /Norton/);
+  const h = b.reportHtml(sick, '1.0.0'); A.ok(h.includes('Bad &lt;Disk&gt;') && !h.includes('<Disk>') && h.includes('SODIMM') && !h.includes('HP HP'));
+});
+test('intel line', () => {
+  const t = (c, w, g = 'Intel(R) UHD Graphics') => A.equal(b.intelLine(g, c), w, c);
+  t('Intel(R) N100', 'gen11'); t('13th Gen Intel(R) Core(TM) i7-13700K', 'gen11'); t('11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz', 'gen11'); t('12th Gen Intel(R) Core(TM) i5-1235U', 'gen11'); t('Intel(R) Core(TM) i3-N305', 'gen11');
+  t('Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz', 'gen7'); t('Intel(R) Core(TM) i5-10400 CPU', 'gen7'); t('Intel(R) Core(TM) i7-8550U CPU', 'gen7'); t('Intel(R) Core(TM) i5-7200U CPU', 'gen7'); t('Intel(R) Core(TM) i7-9700K', 'gen7');
+  t('Intel(R) Core(TM) i5-6500 CPU', null); t('Intel(R) Core(TM) i7-4790K', null); t('Intel(R) Celeron(R) N4020 CPU', null); t('Intel(R) Core(TM) i7-920', null);
+  t('Intel(R) Core(TM) Ultra 7 155H', 'arc', 'Intel(R) Arc(TM) Graphics'); t('AMD Ryzen 7', 'arc', 'Intel(R) Arc(TM) B580 Graphics'); t('x', null, 'Intel(R) Arc(TM) Pro B50 Graphics');
+});
+const PAGE = '<span>Version 32.0.101.7095</span> This download installs Intel® Graphics Driver 32.0.101.7095 WHQL <a data-href="https://downloadmirror.intel.com/934571/gfx_win_101.7095.exe"> 32.0.101.7076 9/19/2025';
+const AMDP = 'https://drivers.amd.com/drivers/installer/26.20/whql/amd-software-adrenalin-edition-26.12.1-minimalsetup-261214_web.exe';
+const XML = '<driver version="26.10.2" operating-system="Windows"><driver version="26.10.2 for RDNA1 and RDNA2" operating-system="Windows"><driver version="27.1" operating-system="Linux">';
+const F = (map) => async (u) => { const k = Object.keys(map).find((x) => u.includes(x)); if (!k) throw new Error('offline'); return { ok: true, text: async () => map[k] }; };
+test('driver checks', async () => {
+  let r = await b.intelCheck({ name: 'Intel(R) UHD Graphics', driver: '32.0.101.6881' }, 'Intel(R) N100', F({ 864990: PAGE }));
+  A.equal(r.newer, true); A.equal(r.latest, '32.0.101.7095'); A.match(r.url, /934571/);
+  r = await b.intelCheck({ name: 'Intel(R) UHD Graphics', driver: '32.0.101.7095' }, 'Intel(R) N100', F({ 864990: PAGE })); A.equal(r.newer, false);
+  r = await b.intelCheck({ name: 'Intel(R) UHD Graphics', driver: '1' }, 'Intel(R) N100', F({})); A.ok(r.error && r.newer === undefined);
+  r = await b.amdCheck({ name: 'AMD Radeon RX 7600', radeon: '26.10.1' }, F({ 'amd.com': AMDP })); A.equal(r.newer, true); A.equal(r.latest, '26.12.1');
+  r = await b.amdCheck({ name: 'AMD Radeon RX 7600', radeon: '26.12.1' }, F({ amdversions: XML })); A.equal(r.latest, '26.10.2'); A.equal(r.newer, false); A.match(r.source, /behind/);
+  r = await b.amdCheck({ name: 'AMD Radeon(TM) Graphics', radeon: null, driver: '31.0.1' }, F({ 'amd.com': AMDP })); A.ok(r.note && r.newer === undefined);
+  A.ok((await b.amdCheck({ name: 'AMD Radeon R7 200 Series' }, F({}))).note); A.ok((await b.amdCheck({ name: 'AMD Radeon Pro W6600' }, F({}))).note);
+});
+test('backup target + tools', () => {
+  A.equal(b.goodTarget('C:\\Users', 'E:\\'), true); A.equal(b.goodTarget('C:\\Users', 'c:\\x'), false); A.equal(b.goodTarget('C:\\Users', '\\\\nas\\x'), true); A.equal(b.goodTarget('C:\\Users', ''), false);
+  A.deepEqual(b.pickExes({ kind: 'portable', exe: ['a64.exe', 'B*.exe'] }, ['/x/b2.exe', '/x/a64.exe', '/x/readme.txt']), ['/x/a64.exe', '/x/b2.exe']);
+  A.equal(m.junkTargets().find((x) => x.id === 'dumps').on, false);
+});
+// real handlers with a fake winget, robocopy and disk
+test('handlers', async () => {
+  const T = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-')), H = {}; let mode = 'v1', opened = [];
+  const users = path.join(T, 'C'), ctxP = async (file, args) => {
+    if (file === 'winget.exe' && args[0] === 'download') { if (mode === 'fail') return { code: 1, output: 'No network' }; const d = args[args.indexOf('--download-directory') + 1]; fs.writeFileSync(path.join(d, 'rufus.exe'), mode); fs.writeFileSync(path.join(d, 'x.yaml'), ''); return { code: 0, output: '' }; }
+    if (file === 'winget.exe') return { code: args.includes('7zip.7zip') ? 2316632107 : args.includes('VideoLAN.VLC') ? 5 : 0, output: 'last line' };
+    return { code: 0, output: '' };
+  };
+  b.register({ handle: (n, f) => (H[n] = f), send() {}, runPs: async () => ({ ok: true }), runProc: ctxP, shell: { openPath: async (p) => (opened.push(p), '') }, dialog: {}, fetcher: F({}), kit: T, version: '1', getWin: () => null, download: async () => 1 });
+  A.equal((await H['bench:toolsGet'](['Rufus']))[0].ok, true);
+  let t = (await H['bench:tools']()).find((x) => x.name === 'Rufus'); A.deepEqual(t.files, ['rufus.exe']);
+  mode = 'v2'; await H['bench:toolsGet'](['Rufus']); const f = path.join(T, 'Tools', 'Rufus', 'rufus.exe'); A.equal(fs.readFileSync(f, 'utf8'), 'v2');
+  mode = 'fail'; const r = (await H['bench:toolsGet'](['Rufus']))[0]; A.equal(r.ok, false); A.equal(fs.readFileSync(f, 'utf8'), 'v2'); A.deepEqual(fs.readdirSync(path.join(T, 'Tools')), ['Rufus']);
+  await H['bench:toolOpen']('Rufus', 'rufus.exe'); A.equal(opened[0], f); await A.rejects(H['bench:toolOpen']('Rufus', '../../evil.exe'));
+  const i = await H['bench:install'](['7zip.7zip', 'VideoLAN.VLC', 'evil.id']); A.equal(i.length, 2); A.equal(i.find((x) => x.id === '7zip.7zip').already, true); A.equal(i.find((x) => x.id === 'VideoLAN.VLC').ok, false);
+  await A.rejects(H['bench:intelGet']('https://evil.com/gfx_win_101.7095.exe', '1')); await A.rejects(H['bench:mineOpen']('..\\x.exe')); await A.rejects(H['bench:measure']('../x'));
+});
+test('scripts', () => {
+  fs.mkdirSync('/tmp/psb', { recursive: true });
+  const S = { HEALTH: b.HEALTH, GPU: b.GPU_INFO, BITLOCKER: b.BITLOCKER, ...b.REPAIR_PS };
+  for (const [k, v] of Object.entries(S)) { fs.writeFileSync(`/tmp/psb/${k}.ps1`, v); A.ok(Buffer.from(v, 'utf16le').toString('base64').length < 30000, k + ' too long for a command line'); }
+});

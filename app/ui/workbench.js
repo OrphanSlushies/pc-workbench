@@ -1,0 +1,195 @@
+/* PC Workbench — health, repairs, backup, tools, new PC setup and graphics drivers */
+(() => {
+  const { $, $$, esc, icon, fmtBytes, plural, toast, busy, loading, errBox, setTile, setBadge, show } = window.WB;
+  const hk = window.hk, B = hk.bench;
+  const bar = (p, on, txt) => { p.classList.toggle('hidden', !on); if (txt != null) $('.line', p).textContent = txt; };
+  const group = (list) => { const m = new Map(); list.forEach((x) => (m.get(x.group) || m.set(x.group, []).get(x.group)).push(x)); return [...m]; };
+
+  /* ── health ── */
+  let health = null, healthBusy = false;
+  async function checkHealth() {
+    if (healthBusy) return; healthBusy = true;
+    const btn = $('#hlRun'); busy(btn, true); $('#hlSave').disabled = true;
+    setTile('Hl', '…', 'Checking…');
+    $('#hlBox').innerHTML = loading('Checking this PC… about a minute.');
+    const off = B.onProgress((l) => { const e = $('#hlBox .loading'); if (e) e.lastChild.textContent = l; });
+    try {
+      health = await B.health();
+      const f = health.findings, fix = f.filter((x) => x.level === 'fix').length;
+      $('#hlBox').innerHTML = `<div class="glass card wb-find">${f.length ? f.map((x) => `<div class="wb-row"><span class="badge ${x.level === 'fix' ? 'bad' : 'warn'}">${x.level === 'fix' ? 'Fix' : 'Check'}</span><span class="grow">${esc(x.text)}</span>${x.go ? `<button class="btn sm" data-goto="${x.go}">Open page</button>` : ''}</div>`).join('')
+        : `<div class="empty">${icon('check')}<div class="big">No problems found</div><div>In the items checked.</div></div>`}${health.unread.length ? `<div class="wb-row muted small">Couldn't read: ${esc(health.unread.join(', '))}</div>` : ''}</div>${
+        health.tables.map((t) => `<div class="glass card"><h3 class="wb-h">${esc(t.title)}</h3><table class="tbl"><tbody>${t.rows.map((r) => `<tr><td class="pub wb-k">${esc(r[0])}</td><td>${esc(r[1] || '—')}</td></tr>`).join('')}</tbody></table></div>`).join('')}`;
+      $$('#hlBox [data-goto]').forEach((b) => b.addEventListener('click', () => show(b.dataset.goto)));
+      $('#hlSave').disabled = false;
+      setTile('Hl', f.length ? plural(f.length, 'item') : 'Looks good', fix ? `${fix} to fix now` : f.length ? 'Worth a look' : 'No problems found', fix ? 'bad' : f.length ? 'warn' : 'good');
+      setBadge('Hl', f.length, fix > 0);
+    } catch (e) { $('#hlBox').innerHTML = `<div class="glass card">${errBox(e.message)}</div>`; setTile('Hl', 'Error', e.message.slice(0, 80), 'bad'); }
+    off(); busy(btn, false); healthBusy = false;
+  }
+  $('#hlRun').addEventListener('click', checkHealth);
+  $('#hlSave').addEventListener('click', async () => { try { toast('Saved ' + (await B.report())); } catch (e) { toast(e.message); } });
+
+  /* ── graphics: NVIDIA + AMD + Intel ── */
+  async function checkGpu() {
+    const btn = $('#nvCheck'); busy(btn, true);
+    $('#nvBox').innerHTML = `<div class="glass">${loading('Checking graphics drivers…')}</div>`;
+    setTile('Nv', '…', 'Checking…');
+    const [nv, other] = await Promise.allSettled([hk.nv.check(), B.gpu()]);
+    const cards = [], errs = [];
+    if (nv.status === 'fulfilled') { if (nv.value.found) { const r = nv.value; cards.push({ vendor: 'NVIDIA', gpu: r.gpu, installed: r.installed, latest: r.latest, newer: r.newer, error: r.error, sub: r.latest ? `${r.date} · ${r.size}` : '', url: r.url, details: r.details, page: 'https://www.nvidia.com/en-us/drivers/' }); } }
+    else errs.push(nv.reason.message);
+    let laptop = false;
+    if (other.status === 'fulfilled') { cards.push(...other.value.cards); laptop = other.value.notebook; } else errs.push(other.reason.message);
+    renderGpu(cards, laptop, errs);
+    const newer = cards.filter((c) => c.newer), bad = cards.filter((c) => c.error || (!c.newer && c.newer !== false));
+    setBadge('Nv', newer.length);
+    if (errs.length && !cards.length) setTile('Nv', 'Error', errs[0].slice(0, 80), 'bad');
+    else if (!cards.length) setTile('Nv', 'None found', 'No NVIDIA, AMD or Intel graphics');
+    else if (newer.length) setTile('Nv', plural(newer.length, 'update'), newer.map((c) => `${c.vendor} ${c.latest}`).join(', '), 'warn');
+    else if (bad.length) setTile('Nv', 'Check page', bad.map((c) => c.vendor).join(', ') + " couldn't be compared", 'warn');
+    else setTile('Nv', 'Up to date', cards.map((c) => c.vendor).join(', '), 'good');
+    busy(btn, false);
+  }
+  function renderGpu(cards, laptop, errs) {
+    const oem = laptop && cards.some((c) => c.vendor !== 'NVIDIA');
+    $('#nvBox').innerHTML = (oem ? `<div class="glass banner"><span class="grow">On a laptop, try the PC maker's own driver first. The general AMD and Intel drivers replace the maker's version.</span></div>` : '')
+      + errs.map((e) => `<div class="glass banner warn"><span class="grow">${esc(e)}</span></div>`).join('')
+      + (cards.length ? cards.map((c, i) => `<div class="glass"><div class="gpu">
+        <div class="name"><div class="logo v-${c.vendor.toLowerCase()}">${icon('gpu')}</div><div><h2>${esc(c.gpu)}</h2><div class="muted small">${esc(c.vendor)}${c.line ? ' · ' + esc(c.line) : ''}${c.newer ? ' · a newer driver is out' : c.newer === false ? ' · up to date' : ''}</div></div></div>
+        <div class="ver-box"><div class="k">Installed</div><div class="v">${esc(c.installed || c.wddm || '?')}</div></div>
+        <div class="ver-box ${c.newer ? 'new' : ''}"><div class="k">Latest</div><div class="v">${esc(c.latest || '—')}</div><div class="muted small">${esc(c.sub || c.source || '')}</div></div>
+        <div class="acts">${c.error || c.note ? `<div class="wb-note ${c.error ? 'warn' : 'muted'}">${esc(c.error || c.note)}</div>` : ''}
+          ${c.url && c.latest ? `<button class="btn ${c.newer ? 'primary' : ''}" data-get="${i}">${icon('down')}${c.newer ? 'Download &amp; install' : 'Reinstall'} ${esc(c.latest)}</button>` : ''}
+          <button class="btn ${c.vendor === 'AMD' && c.newer ? 'primary' : 'ghost'}" data-page="${i}">${icon('ext')}${c.vendor}'s driver page</button>
+          ${c.details ? `<button class="btn ghost" data-notes="${i}">${icon('ext')}Release notes</button>` : ''}</div></div></div>`).join('')
+        : errs.length ? '' : '<div class="glass"><div class="empty"><div class="big">No NVIDIA, AMD or Intel graphics found</div></div></div>');
+    $$('#nvBox [data-page]').forEach((b) => b.addEventListener('click', () => hk.open(cards[+b.dataset.page].page)));
+    $$('#nvBox [data-notes]').forEach((b) => b.addEventListener('click', () => hk.open(cards[+b.dataset.notes].details)));
+    $$('#nvBox [data-get]').forEach((b) => b.addEventListener('click', async () => {
+      const c = cards[+b.dataset.get], prog = $('#nvProg'); busy(b, true); prog.classList.remove('hidden');
+      const off = hk.nv.onProgress(({ got, total }) => { $('.fill', prog).style.width = total ? `${(got / total) * 100}%` : '20%'; $('.nums', prog).textContent = `${fmtBytes(got)}${total ? ' of ' + fmtBytes(total) : ''}`; });
+      try { await (c.vendor === 'NVIDIA' ? hk.nv.download(c.url, c.latest) : B.intelGet(c.url, c.latest)); toast(`${c.vendor}'s installer is open. Follow its steps to finish.`); } catch (e) { toast('Download failed: ' + e.message); }
+      off(); busy(b, false); prog.classList.add('hidden');
+    }));
+  }
+  $('#nvCheck').addEventListener('click', checkGpu);
+
+  /* ── repairs ── */
+  let repairsShown = false;
+  async function loadRepairs() {
+    repairsShown = true;
+    const list = await B.repairs();
+    $('#rpList').innerHTML = list.map((r) => `<div class="glass wb-act" data-id="${r.id}"><div class="badgeico">${icon(r.icon)}</div><div class="grow"><b>${esc(r.name)}</b><div class="muted small">${esc(r.desc)}</div><div class="res small" hidden></div></div><button class="btn sm">Run</button></div>`).join('');
+    $$('#rpList .wb-act').forEach((el) => $('button', el).addEventListener('click', async () => {
+      const r = list.find((x) => x.id === el.dataset.id), res = $('.res', el);
+      if (r.ask && !confirm(r.ask)) return;
+      $$('#rpList button').forEach((b) => (b.disabled = true)); $('button', el).textContent = 'Running…';
+      res.hidden = false; res.className = 'res small muted'; res.textContent = 'Working…';
+      const off = B.onProgress((l) => (res.textContent = l));
+      try { const o = await B.repair(r.id); res.className = 'res small ' + (o.ok ? 'good' : 'warn'); res.innerHTML = esc(o.msg) + (o.output ? `<pre class="notes">${esc(o.output)}</pre>` : ''); }
+      catch (e) { res.className = 'res small bad'; res.textContent = e.message; }
+      off(); $$('#rpList button').forEach((b) => (b.disabled = false)); $('button', el).textContent = 'Run';
+    }));
+  }
+
+  /* ── backup ── */
+  let users = null, tgt = null;
+  const bkReady = () => { $('#bkGo').disabled = !(tgt && $('#bkUser').value); };
+  async function loadBackup() { if (users) return; try { users = await B.users(); $('#bkUser').innerHTML = users.map((u) => `<option value="${esc(u)}">${esc(u)}</option>`).join(''); bkReady(); } catch (e) { toast(e.message); } }
+  $('#bkPick').addEventListener('click', async () => { try { const r = await B.target(); if (r) { tgt = r; $('#bkDir').textContent = r.dir + (r.free != null ? ` · ${fmtBytes(r.free)} free` : ''); bkReady(); } } catch (e) { toast(e.message); } });
+  $('#bkGo').addEventListener('click', async () => {
+    const u = $('#bkUser').value, out = $('#bkRes'), p = $('#bkProg'); busy($('#bkGo'), true); $('#bkPick').disabled = true;
+    out.className = 'muted'; out.textContent = 'Measuring…';
+    try {
+      const m = await B.measure(u);
+      if (tgt.free != null && m.size >= tgt.free) throw new Error(`Needs ${fmtBytes(m.size)}, but only ${fmtBytes(tgt.free)} is free.`);
+      if (!confirm(`Copy ${plural(m.files, 'file')} (${fmtBytes(m.size)}) from ${u} to ${tgt.dir}?`)) { out.textContent = ''; return; }
+      out.textContent = '';
+      const off = B.onCopy((x) => { bar(p, true, `Copying ${x.name}…`); $('.fill', p).style.width = `${(x.index / x.total) * 100}%`; $('.nums', p).textContent = `${x.index + 1} of ${x.total} folders`; });
+      let r; try { r = await B.backup(u); } finally { off(); bar(p, false); }
+      out.className = r.bad.length ? 'bad' : 'good';
+      out.innerHTML = `${r.bad.length ? `Some files did NOT copy from: ${esc(r.bad.join(', '))}. Don't wipe this PC yet.` : `Copied ${plural(r.files, 'file')} (${fmtBytes(r.size)}). Open the copy and check a few files.`} <a id="bkOpen">Open the copy</a>`;
+      $('#bkOpen').addEventListener('click', () => B.reveal(r.dest));
+    } catch (e) { out.className = 'bad'; out.textContent = e.message; } finally { busy($('#bkGo'), false); $('#bkPick').disabled = false; bkReady(); }
+  });
+  $('#blShow').addEventListener('click', async () => {
+    const box = $('#blBox');
+    if (box.innerHTML) { box.innerHTML = ''; $('#blShow').textContent = 'Show'; return; }
+    if (!confirm("Only do this with the owner's permission. The key is shown on screen and isn't saved. Show it?")) return;
+    busy($('#blShow'), true);
+    try {
+      const v = await B.bitlocker();
+      box.innerHTML = v.length ? v.map((x) => `<div class="wb-key"><b>${esc(x.drive)}</b> · protection ${x.on ? 'on' : 'off'}${x.keys.length ? x.keys.map((k) => `<div class="muted small">Key ID ${esc(k.id)}</div><div class="mono">${esc(k.key)}</div>`).join('') : '<div class="muted small">No recovery key set up.</div>'}</div>`).join('') : '<div class="muted">No encrypted drives found.</div>';
+      $('#blShow').textContent = 'Hide';
+    } catch (e) { toast(e.message); }
+    busy($('#blShow'), false);
+  });
+
+  /* ── tools ── */
+  let tools = null;
+  const lic = { Yes: ['good', 'OK for paid jobs'], Check: ['warn', 'Check terms for paid jobs'], No: ['bad', 'Home use only'] };
+  async function loadTools() {
+    try {
+      tools = await B.tools(); const mine = await B.mine();
+      $('#tlList').innerHTML = group(tools).map(([g, L]) => `<div class="glass card"><h3 class="wb-h">${esc(g)}</h3>${L.map((t) => `<div class="wb-row"><div class="grow"><b>${esc(t.name)}</b> <span class="badge ${lic[t.paid][0]}">${lic[t.paid][1]}</span><div class="muted small">${esc(t.use)}</div></div>${
+        t.files.length ? t.files.map((f) => `<button class="btn sm" data-t="${esc(t.name)}" data-f="${esc(f)}">${t.kind === 'installer' ? 'Install on this PC' : t.files.length > 1 ? esc(f.replace(/64?\.exe$|\.exe$/i, '')) : 'Open'}</button>`).join('') : ''}<button class="btn sm ghost" data-g="${esc(t.name)}">${icon('down')}${t.files.length ? 'Update' : 'Download'}</button></div>`).join('')}</div>`).join('')
+        + `<div class="glass card"><h3 class="wb-h">Your own apps</h3>${mine.length ? mine.map((m) => `<div class="wb-row"><span class="grow">${esc(m)}</span><button class="btn sm" data-m="${esc(m)}">Open</button></div>`).join('') : '<div class="wb-row muted">Put programs in the My Apps folder and they appear here.</div>'}<div class="wb-row"><span class="grow"></span><button class="btn sm ghost" id="tlMine">${icon('folder')}Open My Apps folder</button></div></div>`;
+      const missing = tools.filter((t) => !t.files.length).length;
+      $('#tlSub').textContent = missing ? `${missing} of ${tools.length} not downloaded yet. Get them on your own PC first.` : 'All downloaded';
+      $$('#tlList [data-f]').forEach((b) => b.addEventListener('click', async () => {
+        const t = tools.find((x) => x.name === b.dataset.t);
+        if (t.kind === 'installer' && !confirm(`${t.name} installs on this PC. Remove it from Installed apps when you're done. Continue?`)) return;
+        try { await B.toolOpen(t.name, b.dataset.f); } catch (e) { toast(e.message); }
+      }));
+      $$('#tlList [data-g]').forEach((b) => b.addEventListener('click', () => getTools([b.dataset.g])));
+      $$('#tlList [data-m]').forEach((b) => b.addEventListener('click', () => B.mineOpen(b.dataset.m).catch((e) => toast(e.message))));
+      $('#tlMine').addEventListener('click', () => B.folder('My Apps'));
+    } catch (e) { $('#tlList').innerHTML = `<div class="glass card">${errBox(e.message)}</div>`; }
+  }
+  async function getTools(names) {
+    if (!confirm(`Download ${names.length === 1 ? names[0] : names.length + ' tools'} from their official sources? This accepts each tool's own licence terms.`)) return;
+    const p = $('#tlProg'); bar(p, true, 'Starting…'); busy($('#tlAll'), true); $$('#tlList button').forEach((b) => (b.disabled = true));
+    const off = B.onProgress((l) => bar(p, true, l));
+    try { const r = await B.toolsGet(names), bad = r.filter((x) => !x.ok); toast(bad.length ? `Didn't download: ${bad.map((x) => `${x.name} (${x.error})`).join('; ')}. Earlier copies were kept.` : `${plural(r.length, 'tool')} ready`); } catch (e) { toast(e.message); }
+    off(); bar(p, false); busy($('#tlAll'), false); loadTools();
+  }
+  $('#tlAll').addEventListener('click', () => tools && getTools(tools.map((t) => t.name)));
+  $$('[data-url]').forEach((b) => b.addEventListener('click', () => hk.open(b.dataset.url)));
+  $('#tlIso').addEventListener('click', () => B.folder('Windows ISO'));
+
+  /* ── new PC setup ── */
+  let apps = null; const pick = new Set();
+  const BASIC = ['Mozilla.Firefox', 'TheDocumentFoundation.LibreOffice', 'SumatraPDF.SumatraPDF', 'VideoLAN.VLC', '7zip.7zip'];
+  const paintPick = () => { $$('#suList input').forEach((c) => (c.checked = pick.has(c.value))); $('#suGo').disabled = !pick.size; $('#suCount').textContent = pick.size ? `${pick.size} picked` : ''; };
+  async function loadSetup() {
+    if (apps) return; apps = await B.apps();
+    $('#suList').innerHTML = group(apps).map(([g, L]) => `<div class="glass card"><h3 class="wb-h">${esc(g)}</h3>${L.map((a) => `<label class="wb-pick"><input type="checkbox" value="${esc(a.id)}">${esc(a.name)}<span class="res small" data-r="${esc(a.id)}"></span></label>`).join('')}</div>`).join('');
+    $$('#suList input').forEach((c) => c.addEventListener('change', () => { c.checked ? pick.add(c.value) : pick.delete(c.value); paintPick(); }));
+  }
+  $('#suBasic').addEventListener('click', () => { pick.clear(); BASIC.forEach((x) => pick.add(x)); paintPick(); });
+  $('#suNone').addEventListener('click', () => { pick.clear(); paintPick(); });
+  $('#suGo').addEventListener('click', async () => {
+    if (!confirm(`Install ${plural(pick.size, 'app')}? This accepts each app's own licence terms.`)) return;
+    const p = $('#suProg'); busy($('#suGo'), true); bar(p, true, 'Starting…');
+    const off = B.onInstall((x) => { bar(p, true, `${x.name}: ${x.line}`); $('.fill', p).style.width = `${(x.index / x.total) * 100}%`; $('.nums', p).textContent = `${x.index + 1} of ${x.total}`; });
+    try {
+      const r = await B.install([...pick]);
+      r.forEach((x) => { const el = $(`[data-r="${CSS.escape(x.id)}"]`); el.className = 'res small ' + (x.ok ? 'good' : 'bad'); el.textContent = x.already ? 'Already installed' : x.ok ? 'Installed' : 'Failed'; el.title = x.ok ? '' : x.error; if (x.ok) pick.delete(x.id); });
+      const bad = r.filter((x) => !x.ok).length; toast(bad ? `${bad} didn't install. Hover over "Failed" to see why.` : 'All installed');
+    } catch (e) { toast(e.message); }
+    off(); bar(p, false); busy($('#suGo'), false); paintPick();
+  });
+  const paintCopy = async () => { try { const v = await B.debloatCopy(); $('#suCopy').textContent = v ? `Offline copy: ${v}` : 'No offline copy. Choose Update offline copy while online.'; } catch { /* not shown */ } };
+  B.onDebloatCopy(() => paintCopy());
+  $('#suCopyUpd').addEventListener('click', async () => { const b = $('#suCopyUpd'); busy(b, true); try { toast((await B.debloatUpdate()).msg); } catch (e) { toast(e.message); } busy(b, false); paintCopy(); });
+  $('#suDebloat').addEventListener('click', async () => { if (!confirm("Open Win11Debloat? It creates a restore point, then runs the current version from its author's site, or the offline copy if there's no internet.")) return; try { await B.debloat(); } catch (e) { toast(e.message); } });
+
+  window.WB.checkGpu = checkGpu; window.WB.checkHealth = checkHealth;
+  window.WB.onShow = (v) => {
+    if (v === 'repair' && !repairsShown) loadRepairs();
+    if (v === 'backup') loadBackup();
+    if (v === 'tools' && !tools) loadTools();
+    if (v === 'setup') { loadSetup(); paintCopy(); }
+    if (v === 'nv' && !$('#nvBox').innerHTML) checkGpu();
+  };
+})();

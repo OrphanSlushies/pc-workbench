@@ -1,0 +1,1 @@
+{ "name": "pc-workbench-build", "private": true, "dependencies": { "@electron/asar": "4.3.4", "pe-library": "2.0.3", "resedit": "1.7.2" } }

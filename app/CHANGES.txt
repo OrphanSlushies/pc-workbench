@@ -1,0 +1,16 @@
+1.2.0
+- Updates itself: each time it opens with internet, it checks GitHub, downloads a newer version and restarts into it. It won't restart once you've started a repair, install, backup or clean-up.
+- Refreshes the offline Win11Debloat copy by itself, at most once a day.
+- Both can be turned off in Settings.
+
+1.1.0
+- Win11Debloat now works without internet. If its site can't be reached, the app offers to run a saved copy (2026.12.09), checked against its author's checksum first.
+- New "Update offline copy" button on the New PC setup page.
+
+1.0.0
+- First version, based on PC Housekeeping 1.3.1. Everything it does is here.
+- New Health check: drives, memory, crashes, devices, security, encryption and internet, with a report you can save.
+- Graphics drivers now checks AMD and Intel as well as NVIDIA. Downloaded drivers must be signed by their maker.
+- New Repairs, Backup, Tools and New PC setup pages.
+- Settings stay in the app's own folder, so it runs from a USB drive.
+- Clean up leaves crash files alone unless you tick them. Cache viewer asks before it scans.

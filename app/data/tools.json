@@ -1,0 +1,22 @@
+[
+ {"name":"CrystalDiskInfo","group":"Hardware","id":"CrystalDewWorld.CrystalDiskInfo","arch":"x64","kind":"installer","paid":"Yes","use":"Drive health. Yellow or red means back up now."},
+ {"name":"CrystalDiskMark","group":"Hardware","id":"CrystalDewWorld.CrystalDiskMark","arch":"x64","kind":"installer","paid":"Yes","use":"Drive speed test."},
+ {"name":"LibreHardwareMonitor","group":"Hardware","id":"LibreHardwareMonitor.LibreHardwareMonitor","arch":"x64","kind":"portable","exe":["LibreHardwareMonitor.exe"],"paid":"Yes","use":"Temperatures, fan speeds, voltages."},
+ {"name":"CPU-Z","group":"Hardware","id":"CPUID.CPU-Z","arch":"x64","kind":"installer","paid":"Check","use":"Exact processor, motherboard and memory details."},
+ {"name":"Sysinternals Suite","group":"Troubleshooting","id":"Microsoft.Sysinternals.Suite","arch":"x64","kind":"portable","exe":["autoruns64.exe","procexp64.exe","Procmon64.exe","tcpview64.exe"],"paid":"Yes","use":"Autoruns (startup), Process Explorer, Process Monitor, TCPView."},
+ {"name":"BlueScreenView","group":"Troubleshooting","id":"NirSoft.BlueScreenView","arch":"x64","type":"zip","kind":"portable","exe":["BlueScreenView.exe"],"paid":"Check","use":"Reads blue screen crash files."},
+ {"name":"WinDirStat","group":"Troubleshooting","id":"WinDirStat.WinDirStat","arch":"x64","kind":"installer","paid":"Yes","use":"Shows what is filling a drive."},
+ {"name":"Everything","group":"Troubleshooting","id":"voidtools.Everything","arch":"x64","type":"zip","kind":"portable","exe":["Everything.exe"],"paid":"Yes","use":"Finds any file by name instantly."},
+ {"name":"Snappy Driver Installer Origin","group":"Drivers","id":"GlennDelahoy.SnappyDriverInstallerOrigin","arch":"x64","kind":"portable","exe":["SDIO_x64_*.exe","SDIO*.exe"],"paid":"Yes","use":"Finds missing drivers. Use the PC maker's site first."},
+ {"name":"Display Driver Uninstaller","group":"Drivers","id":"Wagnardsoft.DisplayDriverUninstaller","arch":"x64","kind":"installer","paid":"Check","use":"Removes broken graphics drivers. Run in Safe Mode."},
+ {"name":"BleachBit","group":"Cleanup","id":"BleachBit.BleachBit","arch":"x86","kind":"installer","paid":"Yes","use":"Clears junk files. Preview first. Leave passwords unticked."},
+ {"name":"Bulk Crap Uninstaller","group":"Cleanup","id":"Klocman.BulkCrapUninstaller","arch":"x86","kind":"installer","paid":"Yes","use":"Removes many programs at once, with leftovers."},
+ {"name":"Microsoft Safety Scanner","group":"Malware","id":"Microsoft.SafetyScanner","arch":"x64","kind":"portable","exe":["*.exe"],"paid":"Yes","use":"Second opinion virus scan. Expires after 10 days, so update first."},
+ {"name":"AdwCleaner","group":"Malware","id":"Malwarebytes.AdwCleaner","arch":"x86","kind":"portable","exe":["*.exe"],"paid":"No","use":"Removes adware and browser hijackers."},
+ {"name":"TestDisk and PhotoRec","group":"Data recovery","id":"CGSecurity.TestDisk","arch":"x64","kind":"portable","exe":["qphotorec_win.exe","testdisk_win.exe"],"paid":"Yes","use":"Recovers deleted files and lost partitions. Save to another drive."},
+ {"name":"Angry IP Scanner","group":"Network","id":"angryziber.AngryIPScanner","arch":"x86","kind":"installer","paid":"Yes","use":"Lists devices on a network you have permission to scan."},
+ {"name":"WifiInfoView","group":"Network","id":"NirSoft.WifiInfoView","arch":"x64","kind":"portable","exe":["WifiInfoView.exe"],"paid":"Check","use":"Wi-Fi signal strength and crowded channels."},
+ {"name":"Rufus","group":"USB and Windows","id":"Rufus.Rufus","arch":"x64","kind":"portable","exe":["*.exe"],"paid":"Yes","use":"Makes a Windows install stick."},
+ {"name":"Ventoy","group":"USB and Windows","id":"Ventoy.Ventoy","arch":"x64","kind":"portable","exe":["Ventoy2Disk.exe"],"paid":"Yes","use":"One stick that starts many ISO files."},
+ {"name":"7-Zip","group":"USB and Windows","id":"7zip.7zip","arch":"x64","kind":"installer","paid":"Yes","use":"Opens zip, 7z, rar and driver packages."}
+]
