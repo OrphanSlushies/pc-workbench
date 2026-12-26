@@ -12,9 +12,11 @@ const mk = (n) => ({ n, s: 0, f: 0, d: [], files: [], small: 0, smallN: 0, err: 
 const dev = async (p) => { try { return (await fsp.lstat(p)).dev; } catch { return null; } };
 
 async function scan(from, progress = () => {}) {
+  const token = ++run; // the newest scan wins, whichever finds its folder first
   let at = await fsp.realpath(from).catch(() => { throw new Error("That folder isn't there any more."); });
   if (at.startsWith(DATA + '/')) at = at.slice(DATA.length); else if (at === DATA) at = '/';
-  const token = ++run, top = mk(at), t0 = Date.now(), R = (root = { path: at, node: top, ended: false }), all = [top];
+  if (token !== run) return { cancelled: true };
+  const top = mk(at), t0 = Date.now(), R = (root = { path: at, node: top, ended: false }), all = [top];
   types = new Map(); linked = new Set();
   // stay on the disk that was picked. macOS and the owner's files are two volumes of the startup disk.
   const here = new Set([await dev(at)]), mac = [await dev('/'), await dev(DATA)].filter((x) => x != null); if (mac.some((x) => here.has(x))) mac.forEach((x) => here.add(x));
