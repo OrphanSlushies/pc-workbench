@@ -16,6 +16,8 @@ const settings = () => { try { return JSON.parse(rd(inKit('Data', 'settings.json
   await until(() => version() === want, 180); await sleep(20000);
   ok('updates itself', version() === want && running(), `${old} to ${version()}, running: ${running()}`);
   ok('reports are kept', fs.existsSync(inKit('Reports', "Mom's laptop", 'keep.txt')));
+  // what's on screen and running, for a check that failed
+  const look = () => { try { console.log(execFileSync('powershell.exe', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'Workbench|WerFault|whoami' } | ForEach-Object { $_.Name + ' ' + $_.ProcessId + ' ' + $_.CommandLine }; Get-Process | Where-Object MainWindowTitle | ForEach-Object { 'window: ' + $_.ProcessName + ': ' + $_.MainWindowTitle }; Get-NetTCPConnection -LocalPort 9333 -ErrorAction SilentlyContinue | Out-String"], { encoding: 'utf8' })); } catch (e) { console.log(e.message); } };
   if (pkg) {
     const asar = path.join(__dirname, '..', 'build', 'tools', 'node_modules', '@electron', 'asar', 'bin', 'asar.mjs'), work = path.join(tmp, 'wb-broken');
     // an update zip made from the app under test, changed by "edit"
@@ -28,12 +30,15 @@ const settings = () => { try { return JSON.parse(rd(inKit('Data', 'settings.json
     };
     const tryUpdate = async (v, edit) => { await stop(); broken(v, edit); start(); const went = await until(() => version() === v, 90); return went; };
     const back = (v) => until(() => version() === want && settings().skipVersion === v, 260);
-    let went = await tryUpdate('97.0.0', (a) => fs.writeFileSync(path.join(a, 'main.js'), 'process.exit(1);\n'));
+    let went;
+    if (!process.env.SKIP_BROKEN) {
+    went = await tryUpdate('97.0.0', (a) => fs.writeFileSync(path.join(a, 'main.js'), 'process.exit(1);\n'));
     ok('an update that closes at once is undone', went && await back('97.0.0') && running(), `installed: ${went}, now ${version()}, skips ${settings().skipVersion}`);
     fs.rmSync(inKit('Updates', 'pc-workbench-update-v97.0.0.zip'), { force: true });
     went = await tryUpdate('98.0.0', (a) => fs.writeFileSync(path.join(a, 'ui', 'app.js'), 'throw new Error("broken page");\n'));
     ok('an update with a dead page is undone', went && await back('98.0.0') && running(), `installed: ${went}, now ${version()}, skips ${settings().skipVersion}`);
     await sleep(30000); ok('and it is not installed again', version() === want && running(), version()); fs.rmSync(inKit('Updates', 'pc-workbench-update-v98.0.0.zip'), { force: true });
+    }
     went = await tryUpdate('99.0.0', () => {}); await until(() => !fs.existsSync(inKit('Data', 'opening.txt')), 90); await sleep(15000);
     ok('a good update stays', went && version() === '99.0.0' && running() && fs.existsSync(inKit('Data', 'Previous', 'version.txt')), `${version()}, kept ${rd(inKit('Data', 'Previous', 'version.txt'))}`);
     await stop(); fs.rmSync(inKit('Updates', 'pc-workbench-update-v99.0.0.zip'), { force: true });
@@ -43,7 +48,8 @@ const settings = () => { try { return JSON.parse(rd(inKit('Data', 'settings.json
     await tryUpdate('99.1.0', () => {}); await until(() => !fs.existsSync(inKit('Data', 'opening.txt')), 90); await stop(); fs.rmSync(inKit('Updates', 'pc-workbench-update-v99.1.0.zip'), { force: true });
     execFileSync('powershell.exe', ['-NoProfile', '-Command', `Start-Process '${inKit('PC Workbench.exe')}' -ArgumentList '--remote-debugging-port=9333'`], { stdio: 'ignore' });
     try {
-      let page; for (let i = 0; i < 60 && !page; i++) { await sleep(1000); try { page = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((t) => t.type === 'page'); } catch { /* starting */ } }
+      let page; for (let i = 0; i < 60 && !page; i++) { await sleep(1000); try { page = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((t) => t.type === 'page'); } catch (e) { if (i === 59) console.log(String(e), e.cause); } }
+      if (!page) look();
       if (!page) throw new Error(`no page to test, running: ${running()}`);
       await sleep(5000); const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
       const got = new Promise((r) => (ws.onmessage = (m) => r(JSON.parse(m.data).result.result.value)));

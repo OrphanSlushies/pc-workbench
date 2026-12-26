@@ -836,7 +836,9 @@ async function afterGoingBack() {
     patchSettings({ skipVersion: b.version, downloaded: '' });
     send('update:back', { ...b, now: app.getVersion() });
   }
-  for (const f of [dataFile('Previous'), dataFile('went-back.txt'), path.join(KIT, 'Go back to the last version.cmd')]) await fsp.rm(f, { recursive: true, force: true }).catch(() => {});
+  // Electron's own fs sees app.asar as a folder and can't delete it, so this needs the plain one
+  const plain = require('original-fs').promises;
+  for (const f of [dataFile('Previous'), dataFile('went-back.txt'), path.join(KIT, 'Go back to the last version.cmd')]) await plain.rm(f, { recursive: true, force: true }).catch(() => {});
 }
 
 async function startUp() {
