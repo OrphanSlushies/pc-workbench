@@ -3,6 +3,7 @@ name: mac
 on:
   push:
     branches: [mac-app]
+    paths-ignore: ['mac/release/**', '.github/workflows/**', '**.md']
 permissions:
   contents: read
 concurrency: { group: mac, cancel-in-progress: true }

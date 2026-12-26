@@ -39,3 +39,5 @@ cd mac/build && npm install && node build.js   # on a Mac: builds the .dmg
 `mac/dev/live.js` tries every feature for real, so it only runs on a throwaway Mac. GitHub runs it on Apple silicon and Intel Macs for each push to `mac-app`.
 
 A Mac release is tagged `mac-vX.Y.Z`, holds the `.dmg` and `mac-update.json`, and must not be marked as the latest release, because the Windows app looks there for its own updates.
+
+To publish: once the test run passes, put its version and checksum in `mac/release/mac-update.json`, update `mac/release/notes.md`, and push. `mac-release.yml` does the rest.

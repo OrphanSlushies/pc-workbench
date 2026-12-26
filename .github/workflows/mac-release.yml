@@ -1,0 +1,25 @@
+# Publishes the Mac app when mac/release changes. It releases the tested download from the draft "mac-ci", and only if its checksum matches mac/release/mac-update.json.
+name: mac-release
+on:
+  push:
+    branches: [mac-app]
+    paths: ['mac/release/**']
+permissions:
+  contents: write
+concurrency: mac-release
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish
+        run: |
+          VER=$(jq -r .version mac/release/mac-update.json) SHA=$(jq -r .sha256 mac/release/mac-update.json)
+          if gh release view "mac-v$VER" >/dev/null 2>&1; then echo "mac-v$VER is already published"; exit 0; fi
+          DMG="Mac-Workbench-v$VER.dmg"
+          gh release download mac-ci --pattern "$DMG"
+          echo "$SHA  $DMG" | sha256sum -c -
+          # Not "latest": the Windows app looks there for its own updates
+          gh release create "mac-v$VER" --target "$GITHUB_SHA" --latest=false --title "Mac Workbench $VER" --notes-file mac/release/notes.md "$DMG" mac/release/mac-update.json
