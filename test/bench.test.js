@@ -40,19 +40,31 @@ test('backup target + tools', () => {
 });
 // real handlers with a fake winget, robocopy and disk
 test('handlers', async () => {
-  const T = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-')), H = {}; let mode = 'v1', opened = [];
+  const T = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-')), H = {}; let mode = 'v1', opened = [], net = true, ran = [];
   const users = path.join(T, 'C'), ctxP = async (file, args) => {
-    if (file === 'winget.exe' && args[0] === 'download') { if (mode === 'fail') return { code: 1, output: 'No network' }; const d = args[args.indexOf('--download-directory') + 1]; fs.writeFileSync(path.join(d, 'rufus.exe'), mode); fs.writeFileSync(path.join(d, 'x.yaml'), ''); return { code: 0, output: '' }; }
+    ran.push([file, ...args].join(' '));
+    if (file === 'winget.exe' && args[0] === 'download') { if (mode === 'fail') return { code: 1, output: 'No network' }; if (/^save/.test(mode)) { const d = args[args.indexOf('--download-directory') + 1]; const ext = args.includes('Google.Chrome') ? 'msi' : 'exe'; fs.writeFileSync(path.join(d, 'app.' + (mode === 'saveodd' ? 'zip' : ext)), mode); fs.writeFileSync(path.join(d, 'a.yaml'), 'PackageVersion: 9.9\n'); return { code: 0, output: '' }; } const d = args[args.indexOf('--download-directory') + 1]; fs.writeFileSync(path.join(d, 'rufus.exe'), mode); fs.writeFileSync(path.join(d, 'x.yaml'), ''); return { code: 0, output: '' }; }
     if (file === 'winget.exe') return { code: args.includes('7zip.7zip') ? 2316632107 : args.includes('VideoLAN.VLC') ? 5 : 0, output: 'last line' };
     return { code: 0, output: '' };
   };
-  b.register({ handle: (n, f) => (H[n] = f), send() {}, runPs: async () => ({ ok: true }), runProc: ctxP, shell: { openPath: async (p) => (opened.push(p), '') }, dialog: {}, fetcher: F({}), kit: T, version: '1', getWin: () => null, download: async () => 1 });
+  b.register({ handle: (n, f) => (H[n] = f), send() {}, runPs: async () => ({ ok: true }), runProc: ctxP, shell: { openPath: async (p) => (opened.push(p), '') }, dialog: {}, fetcher: async () => { if (!net) throw new Error('offline'); return { ok: true }; }, kit: T, version: '1', getWin: () => null, download: async () => 1 });
   A.equal((await H['bench:toolsGet'](['Rufus']))[0].ok, true);
   let t = (await H['bench:tools']()).find((x) => x.name === 'Rufus'); A.deepEqual(t.files, ['rufus.exe']);
   mode = 'v2'; await H['bench:toolsGet'](['Rufus']); const f = path.join(T, 'Tools', 'Rufus', 'rufus.exe'); A.equal(fs.readFileSync(f, 'utf8'), 'v2');
   mode = 'fail'; const r = (await H['bench:toolsGet'](['Rufus']))[0]; A.equal(r.ok, false); A.equal(fs.readFileSync(f, 'utf8'), 'v2'); A.deepEqual(fs.readdirSync(path.join(T, 'Tools')), ['Rufus']);
   await H['bench:toolOpen']('Rufus', 'rufus.exe'); A.equal(opened[0], f); await A.rejects(H['bench:toolOpen']('Rufus', '../../evil.exe'));
   const i = await H['bench:install'](['7zip.7zip', 'VideoLAN.VLC', 'evil.id']); A.equal(i.length, 2); A.equal(i.find((x) => x.id === '7zip.7zip').already, true); A.equal(i.find((x) => x.id === 'VideoLAN.VLC').ok, false);
+  // saved installers
+  mode = 'save1';
+  let s = await H['bench:appsSave'](['HandBrake.HandBrake', 'Google.Chrome']); A.deepEqual(s.map((x) => x.id), ['Microsoft.DotNet.DesktopRuntime.10', 'Google.Chrome', 'HandBrake.HandBrake']); A.ok(s.every((x) => x.ok));
+  let ap = await H['bench:apps'](); A.equal(ap.find((x) => x.id === 'Google.Chrome').saved.version, '9.9'); A.equal(ap.filter((x) => x.saved).length, 3); A.ok(ap.every((x) => x.desc));
+  net = false; ran = []; s = await H['bench:install'](['HandBrake.HandBrake', 'Google.Chrome', 'Zoom.Zoom']);
+  A.ok(!ran.some((x) => x.startsWith('winget'))); A.match(ran[0], /DesktopRuntime-10.app\.exe \/quiet \/norestart$/); A.ok(ran.some((x) => /^msiexec.exe \/i .*app\.msi \/qn/.test(x))); A.ok(ran.some((x) => /HandBrake.*app\.exe \/S$/.test(x)));
+  A.match(s.find((x) => x.id === 'Zoom.Zoom').error, /no saved copy/); A.equal(s.filter((x) => x.ok && x.offline).length, 3);
+  const gc = path.join(T, 'Installers', 'Google-Chrome', 'app.msi'); fs.appendFileSync(gc, 'x'); ran = [];
+  s = await H['bench:install'](['Google.Chrome']); A.equal(s[0].ok, false); A.match(s[0].error, /damaged/); A.equal(ran.length, 0);
+  mode = 'saveodd'; s = await H['bench:appsSave'](['Google.Chrome']); A.equal(s[0].ok, false); A.ok(fs.existsSync(gc), 'old copy kept');
+  net = true; mode = 'save2'; await H['bench:appsSave'](['VideoLAN.VLC']); ran = []; s = await H['bench:install'](['VideoLAN.VLC']); A.equal(s[0].ok, true); A.equal(s[0].offline, true, 'falls back when winget fails');
   await A.rejects(H['bench:intelGet']('https://evil.com/gfx_win_101.7095.exe', '1')); await A.rejects(H['bench:mineOpen']('..\\x.exe')); await A.rejects(H['bench:measure']('../x'));
 });
 test('scripts', () => {

@@ -794,7 +794,7 @@ function watchUpdates() {
 
 /* Online updates. On start: look on GitHub, download, and install by itself.
  * It never restarts the app once a repair, install, backup or clean-up has been started. */
-const CHANGES_PC = /^(wu:install|nv:download|wg:upgrade|apps:uninstall|temp:clear|junk:clean|startup:set|drv:intel|rb:empty|cache:(del|clear|save)|bench:(intelGet|repair|backup|target|toolsGet|install|debloat|debloatUpdate|toolOpen|mineOpen|bitlocker))$/;
+const CHANGES_PC = /^(wu:install|nv:download|wg:upgrade|apps:uninstall|temp:clear|junk:clean|startup:set|drv:intel|rb:empty|cache:(del|clear|save)|bench:(intelGet|repair|backup|target|toolsGet|install|appsSave|debloat|debloatUpdate|toolOpen|mineOpen|bitlocker))$/;
 let touched = false, onlineBusy = null, benchApi = null;
 const autoOn = () => loadSettings().autoUpdate !== false;
 const patchSettings = (o) => { try { saveSettings({ ...loadSettings(), ...o }); } catch { /* read-only drive */ } };

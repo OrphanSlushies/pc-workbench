@@ -1,3 +1,8 @@
+1.3.0
+- New PC setup can save installers on this drive. Without internet, it installs from those copies, after checking they aren't damaged.
+- Every app in New PC setup now has a short description. Added .NET 10, which HandBrake needs.
+- Removed the licence badges and notes.
+
 1.2.0
 - Updates itself: each time it opens with internet, it checks GitHub, downloads a newer version and restarts into it. It won't restart once you've started a repair, install, backup or clean-up.
 - Refreshes the offline Win11Debloat copy by itself, at most once a day.

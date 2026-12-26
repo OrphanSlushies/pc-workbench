@@ -127,11 +127,10 @@
 
   /* ── tools ── */
   let tools = null;
-  const lic = { Yes: ['good', 'OK for paid jobs'], Check: ['warn', 'Check terms for paid jobs'], No: ['bad', 'Home use only'] };
   async function loadTools() {
     try {
       tools = await B.tools(); const mine = await B.mine();
-      $('#tlList').innerHTML = group(tools).map(([g, L]) => `<div class="glass card"><h3 class="wb-h">${esc(g)}</h3>${L.map((t) => `<div class="wb-row"><div class="grow"><b>${esc(t.name)}</b> <span class="badge ${lic[t.paid][0]}">${lic[t.paid][1]}</span><div class="muted small">${esc(t.use)}</div></div>${
+      $('#tlList').innerHTML = group(tools).map(([g, L]) => `<div class="glass card"><h3 class="wb-h">${esc(g)}</h3>${L.map((t) => `<div class="wb-row"><div class="grow"><b>${esc(t.name)}</b><div class="muted small">${esc(t.use)}</div></div>${
         t.files.length ? t.files.map((f) => `<button class="btn sm" data-t="${esc(t.name)}" data-f="${esc(f)}">${t.kind === 'installer' ? 'Install on this PC' : t.files.length > 1 ? esc(f.replace(/64?\.exe$|\.exe$/i, '')) : 'Open'}</button>`).join('') : ''}<button class="btn sm ghost" data-g="${esc(t.name)}">${icon('down')}${t.files.length ? 'Update' : 'Download'}</button></div>`).join('')}</div>`).join('')
         + `<div class="glass card"><h3 class="wb-h">Your own apps</h3>${mine.length ? mine.map((m) => `<div class="wb-row"><span class="grow">${esc(m)}</span><button class="btn sm" data-m="${esc(m)}">Open</button></div>`).join('') : '<div class="wb-row muted">Put programs in the My Apps folder and they appear here.</div>'}<div class="wb-row"><span class="grow"></span><button class="btn sm ghost" id="tlMine">${icon('folder')}Open My Apps folder</button></div></div>`;
       const missing = tools.filter((t) => !t.files.length).length;
@@ -147,7 +146,7 @@
     } catch (e) { $('#tlList').innerHTML = `<div class="glass card">${errBox(e.message)}</div>`; }
   }
   async function getTools(names) {
-    if (!confirm(`Download ${names.length === 1 ? names[0] : names.length + ' tools'} from their official sources? This accepts each tool's own licence terms.`)) return;
+    if (!confirm(`Download ${names.length === 1 ? names[0] : names.length + ' tools'} from their official sources?`)) return;
     const p = $('#tlProg'); bar(p, true, 'Starting…'); busy($('#tlAll'), true); $$('#tlList button').forEach((b) => (b.disabled = true));
     const off = B.onProgress((l) => bar(p, true, l));
     try { const r = await B.toolsGet(names), bad = r.filter((x) => !x.ok); toast(bad.length ? `Didn't download: ${bad.map((x) => `${x.name} (${x.error})`).join('; ')}. Earlier copies were kept.` : `${plural(r.length, 'tool')} ready`); } catch (e) { toast(e.message); }
@@ -160,21 +159,35 @@
   /* ── new PC setup ── */
   let apps = null; const pick = new Set();
   const BASIC = ['Mozilla.Firefox', 'TheDocumentFoundation.LibreOffice', 'SumatraPDF.SumatraPDF', 'VideoLAN.VLC', '7zip.7zip'];
-  const paintPick = () => { $$('#suList input').forEach((c) => (c.checked = pick.has(c.value))); $('#suGo').disabled = !pick.size; $('#suCount').textContent = pick.size ? `${pick.size} picked` : ''; };
+  const paintPick = () => { $$('#suList input').forEach((c) => (c.checked = pick.has(c.value))); $('#suGo').disabled = $('#suSave').disabled = !pick.size; $('#suCount').textContent = pick.size ? `${pick.size} picked` : ''; };
+  const savedTag = (a) => `<span class="badge" title="${esc(a.saved.version)} · ${fmtBytes(a.saved.size)}">Saved</span>`;
+  const paintSaved = () => { const S = apps.filter((a) => a.saved); $('#suSub').textContent = S.length ? `${S.length} of ${apps.length} saved for offline · ${fmtBytes(S.reduce((n, a) => n + a.saved.size, 0))}` : 'Install the usual apps in one go'; };
   async function loadSetup() {
-    if (apps) return; apps = await B.apps();
-    $('#suList').innerHTML = group(apps).map(([g, L]) => `<div class="glass card"><h3 class="wb-h">${esc(g)}</h3>${L.map((a) => `<label class="wb-pick"><input type="checkbox" value="${esc(a.id)}">${esc(a.name)}<span class="res small" data-r="${esc(a.id)}"></span></label>`).join('')}</div>`).join('');
+    if (apps) return; apps = await B.apps(); paintSaved();
+    $('#suList').innerHTML = group(apps).map(([g, L]) => `<div class="glass card"><h3 class="wb-h">${esc(g)}</h3>${L.map((a) => `<label class="wb-pick"><input type="checkbox" value="${esc(a.id)}"><span class="grow">${esc(a.name)}<span class="muted small wb-desc">${esc(a.desc)}</span></span><span class="res small" data-r="${esc(a.id)}">${a.saved ? savedTag(a) : ""}</span></label>`).join('')}</div>`).join('');
     $$('#suList input').forEach((c) => c.addEventListener('change', () => { c.checked ? pick.add(c.value) : pick.delete(c.value); paintPick(); }));
   }
   $('#suBasic').addEventListener('click', () => { pick.clear(); BASIC.forEach((x) => pick.add(x)); paintPick(); });
   $('#suNone').addEventListener('click', () => { pick.clear(); paintPick(); });
+  $('#suAll').addEventListener('click', () => { (apps || []).forEach((a) => pick.add(a.id)); paintPick(); });
+  $('#suSave').addEventListener('click', async () => {
+    if (!confirm(`Save installers for ${plural(pick.size, 'app')} on this drive? All of them together can take a few GB.`)) return;
+    const p = $('#suProg'); $('#suLbl').textContent = 'Saving installers'; busy($('#suSave'), true); $('#suGo').disabled = true; bar(p, true, 'Starting…');
+    const off = B.onInstall((x) => { bar(p, true, `${x.name}: ${x.line}`); $('.fill', p).style.width = `${(x.index / x.total) * 100}%`; $('.nums', p).textContent = `${x.index + 1} of ${x.total}`; });
+    try {
+      const r = await B.appsSave([...pick]); apps = await B.apps(); paintSaved();
+      r.forEach((x) => { const el = $(`[data-r="${CSS.escape(x.id)}"]`), a = apps.find((y) => y.id === x.id); el.className = 'res small ' + (x.ok ? '' : 'bad'); el.title = x.ok ? '' : x.error; if (x.ok && a.saved) el.innerHTML = savedTag(a); else el.textContent = 'Not saved'; });
+      const bad = r.filter((x) => !x.ok).length; toast(bad ? `${bad} didn't save. Hover over "Not saved" to see why.` : `${plural(r.length, 'installer')} saved for offline`);
+    } catch (e) { toast(e.message); }
+    off(); bar(p, false); busy($('#suSave'), false); paintPick();
+  });
   $('#suGo').addEventListener('click', async () => {
-    if (!confirm(`Install ${plural(pick.size, 'app')}? This accepts each app's own licence terms.`)) return;
-    const p = $('#suProg'); busy($('#suGo'), true); bar(p, true, 'Starting…');
+    if (!confirm(`Install ${plural(pick.size, 'app')}?`)) return;
+    const p = $('#suProg'); $('#suLbl').textContent = 'Installing apps'; busy($('#suGo'), true); $('#suSave').disabled = true; bar(p, true, 'Starting…');
     const off = B.onInstall((x) => { bar(p, true, `${x.name}: ${x.line}`); $('.fill', p).style.width = `${(x.index / x.total) * 100}%`; $('.nums', p).textContent = `${x.index + 1} of ${x.total}`; });
     try {
       const r = await B.install([...pick]);
-      r.forEach((x) => { const el = $(`[data-r="${CSS.escape(x.id)}"]`); el.className = 'res small ' + (x.ok ? 'good' : 'bad'); el.textContent = x.already ? 'Already installed' : x.ok ? 'Installed' : 'Failed'; el.title = x.ok ? '' : x.error; if (x.ok) pick.delete(x.id); });
+      r.forEach((x) => { const el = $(`[data-r="${CSS.escape(x.id)}"]`); el.className = 'res small ' + (x.ok ? 'good' : 'bad'); el.textContent = x.already ? 'Already installed' : x.ok ? (x.offline ? 'Installed (saved copy)' : 'Installed') : 'Failed'; el.title = x.ok ? '' : x.error; if (x.ok) pick.delete(x.id); });
       const bad = r.filter((x) => !x.ok).length; toast(bad ? `${bad} didn't install. Hover over "Failed" to see why.` : 'All installed');
     } catch (e) { toast(e.message); }
     off(); bar(p, false); busy($('#suGo'), false); paintPick();

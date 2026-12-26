@@ -40,7 +40,7 @@ contextBridge.exposeInMainWorld('hk', {
     repairs: () => call('bench:repairs'), repair: (id) => call('bench:repair', id),
     users: () => call('bench:users'), target: () => call('bench:target'), measure: (u) => call('bench:measure', u), backup: (u) => call('bench:backup', u), reveal: (p) => call('bench:reveal', p), bitlocker: () => call('bench:bitlocker'),
     tools: () => call('bench:tools'), toolOpen: (n, f) => call('bench:toolOpen', n, f), toolsGet: (n) => call('bench:toolsGet', n), mine: () => call('bench:mine'), mineOpen: (r) => call('bench:mineOpen', r), folder: (n) => call('bench:folder', n),
-    apps: () => call('bench:apps'), install: (ids) => call('bench:install', ids), debloat: () => call('bench:debloat'), debloatCopy: () => call('bench:debloatCopy'), debloatUpdate: () => call('bench:debloatUpdate'),
+    apps: () => call('bench:apps'), install: (ids) => call('bench:install', ids), appsSave: (ids) => call('bench:appsSave', ids), debloat: () => call('bench:debloat'), debloatCopy: () => call('bench:debloatCopy'), debloatUpdate: () => call('bench:debloatUpdate'),
     onProgress: (fn) => on('bench:progress', fn), onCopy: (fn) => on('bench:copy', fn), onInstall: (fn) => on('bench:install', fn), onDebloatCopy: (fn) => on('bench:debloatCopy', fn),
   },
   open: (url) => call('open:external', url),

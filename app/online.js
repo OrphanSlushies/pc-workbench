@@ -54,4 +54,4 @@ async function download(rel, { fetcher, dir, onProgress = () => {} }) {
   } catch (e) { await fs.promises.rm(part, { force: true }).catch(() => {}); throw e; }
 }
 
-module.exports = { REPO, API, pickFile, latest, download, small, full };
+module.exports = { hashFile, REPO, API, pickFile, latest, download, small, full };

@@ -21,7 +21,7 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 - Graphics drivers compared with the latest from NVIDIA, AMD and Intel
 
 **Set up and tidy**
-- Install the usual apps on a new PC in one go
+- Install the usual apps on a new PC in one go, or save their installers on the USB drive for PCs without internet
 - Remove Windows clutter with [Win11Debloat](https://github.com/Raphire/Win11Debloat), with a saved copy for PCs without internet
 - Uninstall apps with their leftovers, manage startup apps, clean up junk files and view app caches
 
@@ -54,7 +54,6 @@ The app checks this page each time it opens and updates itself. Every download i
 - Make a backup and a restore point before repairs, and ask the owner first.
 - Settings, reports and tools stay in the app's own folder.
 - The app sends no information about the PC to its author. It contacts GitHub, Microsoft, NVIDIA, AMD, Intel and winget sources to check for updates and download things.
-- Each downloaded tool has its own licence. The app marks the ones to check before paid work.
 
 ## Build it yourself
 

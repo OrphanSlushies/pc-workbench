@@ -4,6 +4,7 @@ const fs = require('fs');
 const fsp = fs.promises;
 const os = require('os');
 const { cmpVer, cleanLine } = require('./lib');
+const { hashFile } = require('./online');
 
 const psStr = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
@@ -259,6 +260,20 @@ function wingetDownloadArgs(t, dest, useType) {
   return a;
 }
 
+function appDownloadArgs(a, dest) {
+  const x = ['download', '--id', a.id, '--exact', '--source', 'winget', '--architecture', a.id === 'Valve.Steam' ? 'x86' : 'x64', '--download-directory', dest, '--skip-dependencies', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'];
+  if (a.scope) x.push('--scope', a.scope);
+  if (a.type) x.push('--installer-type', a.type);
+  return x;
+}
+// Picked apps plus anything they need to run, with the runtimes first
+function withNeeds(apps, ids) {
+  const want = new Set(ids);
+  for (const a of apps) if (want.has(a.id)) (a.needs || []).forEach((n) => want.add(n));
+  const list = apps.filter((a) => want.has(a.id));
+  return [...list.filter((a) => a.group === 'Runtimes'), ...list.filter((a) => a.group !== 'Runtimes')];
+}
+
 function register(ctx) {
   const { handle, send, runPs, runProc, shell, dialog, fetcher, kit, version, getWin, download } = ctx;
   const TOOLS = require('./data/tools.json'), APPS = require('./data/apps.json');
@@ -369,7 +384,7 @@ function register(ctx) {
   /* tools */
   const toolDir = (t) => path.join(dir('Tools'), safeName(t.name));
   const toolState = async (t) => pickExes(t, await walk(toolDir(t)));
-  handle('bench:tools', async () => Promise.all(TOOLS.map(async (t) => ({ name: t.name, group: t.group, use: t.use, paid: t.paid, kind: t.kind, files: (await toolState(t)).map((f) => path.basename(f)) }))));
+  handle('bench:tools', async () => Promise.all(TOOLS.map(async (t) => ({ name: t.name, group: t.group, use: t.use, kind: t.kind, files: (await toolState(t)).map((f) => path.basename(f)) }))));
   handle('bench:toolOpen', async (name, file) => {
     const t = TOOLS.find((x) => x.name === name); if (!t) throw new Error('Unknown tool');
     const f = (await toolState(t)).find((x) => path.basename(x) === file); if (!f) throw new Error('Download it first.');
@@ -402,19 +417,74 @@ function register(ctx) {
   const mine = async () => (await walk(dir('My Apps'), 2)).filter((f) => /\.(exe|msi|bat|cmd|lnk)$/i.test(f)).map((f) => path.relative(dir('My Apps'), f));
   handle('bench:mine', mine);
   handle('bench:mineOpen', async (rel) => { if (!(await mine()).includes(rel)) throw new Error('That file is gone.'); const e = await shell.openPath(path.join(dir('My Apps'), rel)); if (e) throw new Error(e); return true; });
-  handle('bench:folder', async (n) => { if (!['My Apps', 'Reports', 'Tools', 'Windows ISO'].includes(n)) throw new Error('Unknown folder'); await shell.openPath(await ensure(n)); return true; });
+  handle('bench:folder', async (n) => { if (!['My Apps', 'Reports', 'Tools', 'Windows ISO', 'Installers'].includes(n)) throw new Error('Unknown folder'); await shell.openPath(await ensure(n)); return true; });
 
-  /* new PC setup */
-  handle('bench:apps', () => APPS);
+  /* new PC setup: installs with winget, or from copies saved in the Installers folder */
+  const appDir = (a) => path.join(dir('Installers'), safeName(a.id.replace(/\./g, '-')));
+  const saved = async (a) => {
+    try {
+      const j = JSON.parse(await fsp.readFile(path.join(appDir(a), 'saved.json'), 'utf8'));
+      if (path.basename(j.file) !== j.file || !j.file.toLowerCase().endsWith('.' + a.ext)) return null;
+      const file = path.join(appDir(a), j.file);
+      return { ...j, path: file, size: (await fsp.stat(file)).size };
+    } catch { return null; }
+  };
+  const lastLine = (r) => r.output.split(/\r?\n/).map(cleanLine).filter(Boolean).pop() || '';
+  const noWinget = (r) => r.error && r.error.code === 'ENOENT';
+  const isOnline = async () => { try { const r = await fetcher('https://cdn.winget.microsoft.com/cache/source2.msix', { method: 'HEAD', signal: AbortSignal.timeout(8000) }); return r.ok; } catch { return false; } };
+
+  handle('bench:apps', async () => Promise.all(APPS.map(async (a) => { const s = await saved(a); return { id: a.id, name: a.name, group: a.group, desc: a.desc, saved: s ? { version: s.version, size: s.size } : null }; })));
+
+  async function saveApp(a, line) {
+    const final = appDir(a), tmp = final + '.new', old = final + '.old';
+    try {
+      for (const x of [tmp, old]) await fsp.rm(x, { recursive: true, force: true });
+      await fsp.mkdir(tmp, { recursive: true });
+      const r = await runProc('winget.exe', appDownloadArgs(a, tmp), {}, line);
+      if (noWinget(r)) throw new Error('winget is missing. Update "App Installer" in the Microsoft Store.');
+      if (r.code !== 0) throw new Error(lastLine(r) || 'The download failed.');
+      let version = '', files = [];
+      for (const f of await fsp.readdir(tmp)) {
+        const p = path.join(tmp, f);
+        if (/\.yaml$/i.test(f)) { const m = (await fsp.readFile(p, 'utf8')).match(/^PackageVersion:\s*["']?([^"'\r\n]+)/m); if (m) version = m[1].trim(); await fsp.rm(p, { force: true }); }
+        else if (f.toLowerCase().endsWith('.' + a.ext)) files.push(f);
+      }
+      if (files.length !== 1) throw new Error("The download wasn't the kind of installer expected.");
+      await fsp.writeFile(path.join(tmp, 'saved.json'), JSON.stringify({ file: files[0], version, sha256: await hashFile(path.join(tmp, files[0])) }));
+      let had = false; try { await fsp.rename(final, old); had = true; } catch (e) { if (e.code !== 'ENOENT') throw e; }
+      try { await fsp.rename(tmp, final); } catch (e) { if (had) await fsp.rename(old, final); throw e; }
+      await fsp.rm(old, { recursive: true, force: true }).catch(() => {});
+      return { id: a.id, name: a.name, ok: true };
+    } catch (e) { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); return { id: a.id, name: a.name, ok: false, error: e.message }; }
+  }
+  async function installSaved(a, s) {
+    if ((await hashFile(s.path)) !== s.sha256) return { ok: false, error: 'The saved copy is damaged. Save it again while online.' };
+    const r = a.ext === 'msi' ? await runProc('msiexec.exe', ['/i', s.path, '/qn', '/norestart']) : await runProc(s.path, a.args ? a.args.split(' ') : []);
+    const code = r.code | 0;
+    return { ok: [0, 3010, 1641].includes(code), offline: true, error: `The installer stopped with code ${code}.` };
+  }
+  handle('bench:appsSave', once('Saving installers', async (ids) => {
+    const list = withNeeds(APPS, ids), out = [];
+    for (let k = 0; k < list.length; k++) { const a = list[k], msg = (line) => send('bench:install', { index: k, total: list.length, name: a.name, line }); msg('Downloading…'); out.push(await saveApp(a, msg)); }
+    return out;
+  }));
   handle('bench:install', once('App install', async (ids) => {
-    const out = [], list = APPS.filter((a) => ids.includes(a.id));
+    const online = await isOnline(), out = [];
+    const list = online ? APPS.filter((a) => ids.includes(a.id)) : withNeeds(APPS, ids);
     for (let k = 0; k < list.length; k++) {
-      const a = list[k];
-      send('bench:install', { index: k, total: list.length, name: a.name, line: 'Starting…' });
-      const r = await runProc('winget.exe', ['install', '--id', a.id, '--exact', '--source', 'winget', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'], {}, (line) => send('bench:install', { index: k, total: list.length, name: a.name, line }));
-      if (r.error && r.error.code === 'ENOENT') throw new Error('winget is missing. Update "App Installer" in the Microsoft Store.');
-      const code = r.code | 0; // -1978335189 = already installed and up to date
-      out.push({ id: a.id, name: a.name, ok: code === 0 || code === -1978335189, already: code === -1978335189, error: r.output.split(/\r?\n/).map(cleanLine).filter(Boolean).pop() || '' });
+      const a = list[k], msg = (line) => send('bench:install', { index: k, total: list.length, name: a.name, line });
+      msg('Starting…');
+      let res = null;
+      if (online) {
+        const r = await runProc('winget.exe', ['install', '--id', a.id, '--exact', '--source', 'winget', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'], {}, msg);
+        const code = r.code | 0; // -1978335189 = already installed and up to date
+        res = { ok: !r.error && (code === 0 || code === -1978335189), already: code === -1978335189, error: noWinget(r) ? 'winget is missing. Update "App Installer" in the Microsoft Store.' : lastLine(r) };
+      }
+      if (!res || !res.ok) {
+        const s = await saved(a);
+        if (s) { msg('Installing the saved copy…'); res = await installSaved(a, s); } else if (!res) res = { ok: false, error: 'No internet, and no saved copy on this drive.' };
+      }
+      out.push({ id: a.id, name: a.name, ...res });
     }
     return out;
   }));
@@ -432,4 +502,4 @@ function register(ctx) {
   return { updateDebloat };
 }
 
-module.exports = { register, HEALTH, GPU_INFO, BITLOCKER, REPAIRS, REPAIR_PS, findings, healthTables, reportHtml, intelLine, parseIntel, parseAmdPage, parseAmdList, amdCheck, intelCheck, goodTarget, pickExes, wingetDownloadArgs, measure };
+module.exports = { register, HEALTH, GPU_INFO, BITLOCKER, REPAIRS, REPAIR_PS, findings, healthTables, reportHtml, intelLine, parseIntel, parseAmdPage, parseAmdList, amdCheck, intelCheck, goodTarget, pickExes, wingetDownloadArgs, appDownloadArgs, withNeeds, measure };

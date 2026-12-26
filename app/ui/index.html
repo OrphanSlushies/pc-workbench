@@ -210,15 +210,16 @@
       <!-- Setup -->
       <section class="view" id="v-setup">
         <div class="glass head">
-          <div class="titles"><h1>New PC setup</h1><span class="sub">Install the usual apps in one go</span></div>
+          <div class="titles"><h1>New PC setup</h1><span class="sub" id="suSub">Install the usual apps in one go</span></div>
           <div class="grow"></div><span class="muted small" id="suCount"></span>
-          <button class="btn ghost" id="suNone">Clear</button><button class="btn" id="suBasic">Pick basics</button>
+          <button class="btn ghost" id="suNone">Clear</button><button class="btn ghost" id="suAll">Pick all</button><button class="btn" id="suBasic">Pick basics</button>
+          <button class="btn" id="suSave" disabled title="Keeps installers on this drive for PCs without internet"><svg class="i"><use href="#i-save"/></svg>Save for offline</button>
           <button class="btn primary" id="suGo" disabled><svg class="i"><use href="#i-down"/></svg>Install picked</button>
         </div>
-        <div class="glass prog hidden" id="suProg"><div class="top"><span class="lbl">Installing apps</span><span class="nums"></span></div><div class="bar"><div class="fill"></div></div><div class="line"></div></div>
+        <div class="glass prog hidden" id="suProg"><div class="top"><span class="lbl" id="suLbl">Installing apps</span><span class="nums"></span></div><div class="bar"><div class="fill"></div></div><div class="line"></div></div>
         <div id="suList" class="wb-grid"></div>
         <div class="glass card wb-pad"><div class="wb-form"><div class="grow"><b>Remove Windows clutter</b><div class="muted small">Opens Win11Debloat after making a restore point. You choose what goes. Without internet, it runs the offline copy.</div><div class="muted small" id="suCopy"></div></div><button class="btn ghost" id="suCopyUpd">Update offline copy</button><button class="btn" id="suDebloat">Open</button></div>
-        <div class="wb-form"><div class="grow"><b>Ninite</b><div class="muted small">The free version is for home use only, not paid jobs.</div></div><button class="btn" data-url="https://ninite.com/">Open website</button></div></div>
+        <div class="wb-form"><div class="grow"><b>Ninite</b><div class="muted small">Pick apps on their website and get one installer for all of them.</div></div><button class="btn" data-url="https://ninite.com/">Open website</button></div></div>
       </section>
 
       <!-- App updates -->

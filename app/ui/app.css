@@ -393,3 +393,5 @@ html[data-ui="clean"] .dd-menu { background: var(--solid); border-color: var(--c
 .wb-note { flex-basis: 100%; } .gpu .acts { flex-wrap: wrap; }
 .gpu .logo.v-amd { background: linear-gradient(135deg,#f97316,#b91c1c); } .gpu .logo.v-intel { background: linear-gradient(135deg,#38bdf8,#0068b5); }
 @media (max-width: 980px) { .nav-g { height: 1px; padding: 0; margin: 6px 8px; overflow: hidden; background: rgba(140,150,180,.35); color: transparent; flex: none; } }
+.wb-pick { align-items: flex-start; } .wb-pick input { margin-top: 2px; } .wb-pick .grow { flex: 1; min-width: 0; } .wb-desc { display: block; } .wb-pick .res { flex: none; }
+#suList .card { padding-bottom: 8px; }
