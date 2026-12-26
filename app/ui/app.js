@@ -26,7 +26,18 @@
   const loading = (msg) => `<div class="loading"><div class="spinner"></div>${esc(msg)}</div>`;
   const errBox = (msg) => `<div class="empty"><div class="big bad">Something went wrong</div><div>${esc(msg)}</div></div>`;
   const setTile = (id, v, s, cls) => { const el = $('#t' + id); el.textContent = v; el.className = 'v ' + (cls || ''); $('#t' + id + 'S').textContent = s; };
-  const setBadge = (id, n, warn) => { const el = $('#n' + id); el.textContent = n ? String(n) : ''; el.classList.toggle('warn', !!warn); };
+  /* ── sidebar and tabs, from pages.js ── */
+  const { PAGES, pageOf } = window.WBPages;
+  const lastTab = Object.fromEntries(PAGES.map((p) => [p.id, p.tabs[0].view])); // a page reopens on the tab you left
+  $('#nav').insertAdjacentHTML('afterbegin', PAGES.map((p) => `<button class="nav" data-page="${p.id}" title="${p.name}">${icon(p.icon)}${p.name}<span class="n"></span></button>`).join(''));
+  $('#updateBar').insertAdjacentHTML('afterend', PAGES.filter((p) => p.tabs.length > 1).map((p) => `<div class="glass tabs hidden" role="tablist" aria-label="${p.name}" data-tabs="${p.id}">${p.tabs.map((t) => `<button class="tab" role="tab" id="tab-${t.view}" aria-controls="v-${t.view}" data-view="${t.view}">${icon(t.icon)}<span>${t.name}</span>${t.badge ? `<span class="n" id="n${t.badge}"></span>` : ''}</button>`).join('')}</div>`).join(''));
+  const counts = {};
+  const setBadge = (id, n, warn) => {
+    const put = (el, c, w) => { el.textContent = c ? String(c) : ''; el.classList.toggle('warn', !!w); };
+    counts[id] = { n: n || 0, warn: !!warn }; put($('#n' + id), n, warn);
+    const p = PAGES.find((x) => x.tabs.some((t) => t.badge === id)), all = p.tabs.filter((t) => t.badge && !t.part).map((t) => counts[t.badge] || { n: 0 });
+    put($(`.nav[data-page="${p.id}"] .n`), all.reduce((a, c) => a + c.n, 0), all.some((c) => c.warn));
+  };
 
   /* ── name + icon from App Icon Kit (1.2.8) ── */
   const paintBrand = (b) => {
@@ -124,7 +135,10 @@
 
   /* ── navigation ── */
   function show(view) {
-    $$('.nav[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === view));
+    const page = pageOf(view); lastTab[page.id] = view;
+    $$('.nav[data-page]').forEach((b) => { const on = b.dataset.page === page.id; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    $$('.tabs').forEach((t) => t.classList.toggle('hidden', t.dataset.tabs !== page.id));
+    $$('.tab').forEach((b) => { const on = b.dataset.view === view; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
     $$('.view').forEach((v) => v.classList.toggle('on', v.id === 'v-' + view));
     scroller().scrollTop = 0;
     if ((view === 'apps' || view === 'wg') && !state.apps.loaded && !state.apps.loading) loadApps();
@@ -135,9 +149,15 @@
       $('#cvGrid').innerHTML = `<div class="glass empty" style="grid-column:1/-1">${icon('image')}<div class="big">This shows private pictures</div><div>Cached images from apps and browsers, including deleted ones. On someone else's PC, ask first.</div><button class="btn" id="cvOk" style="margin-top:14px">Scan caches</button></div>`;
       $('#cvOk').addEventListener('click', scanCache);
     }
-    if (window.WB && window.WB.onShow) window.WB.onShow(view);
+    if (window.WB && window.WB.onShow) { window.WB.onShow(view); window.WB.jobsSeen(view); }
   }
-  $$('.nav[data-view]').forEach((b) => { b.title = b.childNodes[1] ? b.childNodes[1].textContent.trim() : ''; b.addEventListener('click', () => show(b.dataset.view)); });
+  $$('.nav[data-page]').forEach((b) => b.addEventListener('click', () => show(lastTab[b.dataset.page])));
+  $$('.tab').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
+  $$('.tabs').forEach((t) => t.addEventListener('keydown', (e) => {
+    const L = $$('.tab', t), i = L.indexOf(document.activeElement), to = { ArrowRight: (i + 1) % L.length, ArrowLeft: (i - 1 + L.length) % L.length, Home: 0, End: L.length - 1 }[e.key];
+    if (i < 0 || to === undefined) return; e.preventDefault(); show(L[to].dataset.view); L[to].focus();
+  }));
+  $$('[data-start]').forEach((b) => b.addEventListener('click', () => window.WB.guide(b.dataset.start)));
   $$('.tile[data-go]').forEach((t) => t.addEventListener('click', (e) => { if (!e.target.closest('button')) show(t.dataset.go); }));
 
   /* ── drawer / modal ── */
@@ -213,14 +233,15 @@
     const ids = [...state.wu.sel]; if (!ids.length) return;
     const prog = $('#wuProg'); prog.classList.remove('hidden');
     $('.line', prog).textContent = 'Starting…'; $('.nums', prog).textContent = plural(ids.length, 'update');
+    window.WB.job('wu', { label: `Installing ${plural(ids.length, 'Windows update')}`, view: 'wu' }); let end = null;
     busy($('#wuInstall'), true); busy($('#wuCheck'), true);
     const off = hk.wu.onProgress((line) => { $('.line', prog).textContent = line; });
     try {
       const r = await hk.wu.install(ids);
       const ok = (r.results || []).filter((x) => x.ok).length, bad = (r.results || []).length - ok;
-      toast(`${plural(ok, 'update')} installed${bad ? `, ${bad} failed` : ''}${r.reboot ? '. Restart to finish.' : '.'}`);
-    } catch (e) { toast('Install failed: ' + e.message); }
-    off(); prog.classList.add('hidden'); busy($('#wuInstall'), false); busy($('#wuCheck'), false);
+      end = { ok: !bad, text: `${plural(ok, 'update')} installed${bad ? `, ${bad} failed` : ''}${r.reboot ? '. Restart to finish.' : '.'}` }; toast(end.text);
+    } catch (e) { end = { ok: false, text: 'Install failed: ' + e.message }; toast(end.text); }
+    window.WB.jobEnd('wu', end); off(); prog.classList.add('hidden'); busy($('#wuInstall'), false); busy($('#wuCheck'), false);
     checkWu();
   });
 
@@ -273,11 +294,11 @@
     if (!ids.length) return;
     state.wg.running = true;
     ids.forEach((id) => (state.wg.status[id] = 'wait')); renderWg();
-    const prog = $('#wgProg'); prog.classList.remove('hidden');
+    const prog = $('#wgProg'); prog.classList.remove('hidden'); window.WB.job('wg', { label: `Updating ${plural(ids.length, 'app')}`, view: 'wg' });
     const off = hk.wg.onProgress(({ id, index, total, line }) => {
       ids.slice(0, index).forEach((x) => { if (state.wg.status[x] === 'busy') state.wg.status[x] = { ok: true }; });
       if (state.wg.status[id] !== 'busy') { state.wg.status[id] = 'busy'; renderWg(); }
-      $('.nums', prog).textContent = `${index + 1} of ${total}`;
+      $('.nums', prog).textContent = `${index + 1} of ${total}`; window.WB.job('wg', { pct: (index / total) * 100, nums: `${index + 1} of ${total}` });
       $('.fill', prog).style.width = `${(index / total) * 100}%`;
       const a = state.wg.list.find((x) => x.id === id);
       $('.line', prog).textContent = `${a ? a.name : id}: ${line}`;
@@ -290,6 +311,7 @@
     state.wg.running = false;
     const ok = res.filter((r) => r.ok).length;
     toast(`${plural(ok, 'app')} updated${res.length - ok ? `, ${res.length - ok} failed (hover "Failed" for why)` : ''}.`);
+    window.WB.jobEnd('wg', { ok: ok === ids.length, text: `${plural(ok, 'app')} updated${ids.length - ok ? `, ${ids.length - ok} failed` : ''}` });
     state.wg.list = state.wg.list.filter((a) => !(state.wg.status[a.id] && state.wg.status[a.id].ok));
     ids.forEach((id) => { if (state.wg.status[id] && state.wg.status[id].ok) state.wg.sel.delete(id); });
     renderWg(); setBadge('Wg', state.wg.list.length);
@@ -539,15 +561,15 @@
     const ids = [...state.junk.sel]; if (!ids.length) return;
     state.junk.running = true; busy(btn, true); busy($('#junkClean'), true);
     const prog = $('#junkProg'); prog.classList.remove('hidden');
-    let k = 0;
-    const off = hk.junk.onProgress(({ name }) => { k++; $('.lbl', prog).textContent = `Cleaning ${name}`; $('.nums', prog).textContent = `${k} of ${ids.length}`; $('.fill', prog).style.width = `${(k / ids.length) * 100}%`; });
+    let k = 0; window.WB.job('junk', { label: 'Cleaning up junk files', view: 'clean' });
+    const off = hk.junk.onProgress(({ name }) => { k++; window.WB.job('junk', { pct: (k / ids.length) * 100 }); $('.lbl', prog).textContent = `Cleaning ${name}`; $('.nums', prog).textContent = `${k} of ${ids.length}`; $('.fill', prog).style.width = `${(k / ids.length) * 100}%`; });
     try {
       const res = await hk.junk.clean(ids);
       state.junk.res = {}; res.forEach((r) => (state.junk.res[r.id] = r));
       const freed = res.reduce((n, r) => n + r.freed, 0), skipped = res.reduce((n, r) => n + r.skipped, 0);
       toast(`Freed ${fmtBytes(freed)}${skipped ? ` · ${skipped.toLocaleString()} files in use were skipped` : ''}`);
     } catch (e) { toast('Clean up failed: ' + e.message); }
-    off(); state.junk.running = false; busy(btn, false); busy($('#junkClean'), false);
+    window.WB.jobEnd('junk'); off(); state.junk.running = false; busy(btn, false); busy($('#junkClean'), false);
     setTimeout(() => prog.classList.add('hidden'), 1500);
     const keep = state.junk.res; await scanTemp(); state.junk.res = keep; renderJunk();
   }
@@ -599,7 +621,9 @@
     $('.fill', prog).style.width = '0%';
     $('#cvGrid').innerHTML = '';
     $('#cvSources').innerHTML = loading('Looking for app caches…');
+    window.WB.job('cache', { label: 'Scanning app caches', view: 'cache' });
     const off = hk.cache.onProgress(({ index, total, name }) => {
+      window.WB.job('cache', { pct: (index / total) * 100 });
       $('.nums', prog).textContent = `${index + 1} of ${total}`;
       $('.fill', prog).style.width = `${(index / total) * 100}%`;
       $('.line', prog).textContent = name;
@@ -613,7 +637,7 @@
       if ([...$('#cvSrc').options].some((o) => o.value === cur)) $('#cvSrc').value = cur;
       renderCacheSources(); renderCache();
     } catch (e) { $('#cvSources').innerHTML = errBox(e.message); }
-    off(); prog.classList.add('hidden');
+    window.WB.jobEnd('cache'); off(); prog.classList.add('hidden');
     cv.scanning = false; busy(btn, false);
   }
 
@@ -806,9 +830,10 @@
       ${state.drv.dsa ? `<button class="btn" id="dsaOpen">${icon('ext')}Scan with Intel DSA</button>` : `<button class="btn" id="dsaGet">${icon('down')}Install Intel DSA</button>`}`;
     const o = $('#dsaOpen'); if (o) o.addEventListener('click', () => hk.open('https://www.intel.com/content/www/us/en/support/detect.html'));
     const g = $('#dsaGet'); if (g) g.addEventListener('click', async () => {
-      busy(g, true); g.innerHTML = `${icon('down')}Installing…`;
+      busy(g, true); g.innerHTML = `${icon('down')}Installing…`; window.WB.job('dsa', { label: 'Installing Intel DSA', view: 'drv' });
       try { await hk.drv.installIntel(); toast('Intel DSA installed'); state.drv.dsa = true; renderDrivers(); }
       catch (e) { toast('Install failed: ' + e.message); busy(g, false); g.innerHTML = `${icon('down')}Install Intel DSA`; }
+      window.WB.jobEnd('dsa');
     });
   }
   function renderDrvUpdates() {
@@ -820,17 +845,21 @@
         D.map((u) => `<tr><td><div class="nm">${esc(u.title)}</div><div class="pub">${esc(u.date || '')}</div></td><td class="num">${u.size ? fmtBytes(u.size) : ''}</td>
           <td class="num"><button class="btn sm primary" data-wid="${esc(u.id)}">Install</button></td></tr>`).join('')}</tbody></table>`;
     $$('#drvUpd [data-wid]').forEach((b) => b.addEventListener('click', async () => {
-      busy(b, true); b.textContent = 'Installing…';
+      busy(b, true); b.textContent = 'Installing…'; const id = 'drv-' + b.dataset.wid; window.WB.job(id, { label: 'Installing a driver update', view: 'drv' });
       try { const r = await hk.wu.install([b.dataset.wid]); toast((r.results || []).some((x) => x.ok) ? `Driver installed${r.reboot ? '. Restart to finish.' : '.'}` : 'The driver didn\'t install.'); }
       catch (e) { toast('Install failed: ' + e.message); }
-      checkWu();
+      window.WB.jobEnd(id); checkWu();
     }));
   }
   $('#drvRefresh').addEventListener('click', () => { loadDrivers(); checkWu(); });
   $('#drvQ').addEventListener('input', renderDrivers);
   $('#drvMain').addEventListener('change', renderDrivers);
 
-  /* ── overview ── */
+  /* ── home ── */
+  let host = '';
+  // the name given to it, such as "Mom's laptop", or the name Windows has for it
+  const paintPc = () => { $('#ovTitle').textContent = window.WB.pcLabel || host || 'This PC'; };
+  hk.bench.pc().then((n) => { host = n || ''; paintPc(); }).catch(() => {});
   async function checkAll() {
     const btn = $('#checkAll'); busy(btn, true);
     $('#ovSub').textContent = 'Checking… Windows Update can take a minute.';
@@ -877,7 +906,7 @@
   });
   paintUpdFolder();
 
-  window.WB = { $, $$, esc, icon, fmtBytes, plural, toast, busy, loading, errBox, setTile, setBadge, show, state, openPanel };
+  window.WB = { $, $$, esc, icon, fmtBytes, plural, toast, busy, loading, errBox, setTile, setBadge, show, state, openPanel, paintPc };
   // a check that's already running is shared, not started twice
   const inflight = {}, share = (k, f) => () => inflight[k] || (inflight[k] = Promise.resolve(f()).finally(() => { inflight[k] = null; }));
   window.WB.checkWu = share('wu', checkWu); window.WB.loadApps = share('apps', loadApps);
@@ -895,9 +924,8 @@
       b.className = 'badge ' + (info.admin ? 'good' : 'warn');
       b.innerHTML = info.admin ? `${icon('shield')}Administrator` : `${icon('shield')}Not admin: some actions may fail`;
       $('.badge svg.i', document) && ($('#adminBadge svg').style.cssText = 'width:12px;height:12px');
-      const h = new Date().getHours();
-      $('#ovTitle').textContent = `${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}${info.user ? ', ' + info.user : ''}`;
     } catch {}
+    show('overview');
     if (optAuto.checked) checkAll();
   })();
 })();

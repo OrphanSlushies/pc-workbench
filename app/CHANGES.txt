@@ -1,3 +1,12 @@
+2.0.0
+- A shorter sidebar: 9 entries instead of 18. Related pages are now tabs across the top, such as Repairs, Tools and Windows USB under Fix. A page opens on the tab you last used.
+- Home shows the PC's name and three buttons: Fix a problem, Set up a new PC and Before you erase. The status tiles are underneath.
+- Search box at the top of the window, or press Ctrl+K. Type printer, BitLocker or ISO and go straight there. It finds pages, repairs, tools, apps and settings.
+- Backup is split in two: Files, and Keys and encryption.
+- New Windows USB tab: get the Windows 11 ISO, put it on a stick with Rufus or Ventoy, and add the local account shortcut, in that order.
+- A bar along the bottom shows what's running, such as downloads, backups and decrypting, whichever page is open. If a job finishes while you're elsewhere, its result stays there until you've seen it.
+- Fixes the mouse test showing an empty box when it was the first hardware test opened.
+
 1.10.0
 - New Disk space page, from PC Housekeeping. Scan a drive or folder and see what fills it as a ring chart, a list and a file types chart. Click a folder to go inside it.
 - Show any item in File Explorer or move it to the Recycle Bin. Windows, everyone's main folders and the PC Workbench folder are protected, and it warns before touching synced folders like OneDrive.

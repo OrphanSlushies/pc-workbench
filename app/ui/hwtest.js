@@ -22,7 +22,7 @@
     $$('#hwEnd [data-ok]').forEach((b) => b.addEventListener('click', () => { const ok = !!b.dataset.ok; mark(ok, $('#hwNote').value.trim() || (ok ? '' : auto())); }));
   }
   async function mark(ok, note, id = cur, quiet) { try { done = await B.hwSet(id, ok, note); if (!quiet) toast(ok ? 'Saved as working' : 'Saved as a problem'); } catch (e) { toast(e.message); } paintTabs(); if (id === cur) paintResult(); }
-  function open(id) { stop(); cur = id; paintTabs(); $('#hwBox').innerHTML = ''; RUN[id]($('#hwBox')); paintResult(); if (document.activeElement) document.activeElement.blur(); }
+  function open(id) { stop(); cur = id; paintTabs(); $('#hwStage').classList.remove('hidden'); $('#hwBox').innerHTML = ''; RUN[id]($('#hwBox')); paintResult(); if (document.activeElement) document.activeElement.blur(); }
 
   /* ── keyboard ── */
   const K = (s) => s.split(' ').map((x) => { const [code, label, w] = x.split('|'); return { code, label: label || code.replace(/^(Key|Digit)/, ''), w: Number(w) || 1 }; });
@@ -51,7 +51,7 @@
     };
     const names = (L) => L.map((c) => (known.get(c) || { label: c }).label).join(', ');
     const on = (e) => {
-      if (!active() || (e.target && e.target.id === 'hwNote')) return;
+      if (!active() || (e.target && ['hwNote', 'gsQ'].includes(e.target.id))) return;
       e.preventDefault(); e.stopImmediatePropagation(); const c = e.code || e.key; if (e.repeat || !c || c === 'Unidentified') return;
       const t = performance.now(); if (up.has(c) && t - up.get(c) < CHATTER) twice.add(c);
       held.set(c, t); seen.add(c); if (!known.has(c)) extra.set(c, e.key && e.key.length > 1 ? e.key : c);
@@ -59,7 +59,7 @@
       $('#kbLast', box).textContent = known.has(c) ? names([c]) : extra.get(c); paint();
     };
     const off = (e) => {
-      if (!active() || (e.target && e.target.id === 'hwNote')) return;
+      if (!active() || (e.target && ['hwNote', 'gsQ'].includes(e.target.id))) return;
       e.preventDefault(); e.stopImmediatePropagation(); const c = e.code || e.key; if (!c) return;
       if (!held.has(c)) seen.add(c); // Print Screen only reports letting go
       held.delete(c); up.set(c, performance.now()); paint();
@@ -215,5 +215,4 @@
     prev(v); if (v !== 'hw') { if (cur) { stop(); cur = ''; $('#hwBox').innerHTML = $('#hwEnd').innerHTML = ''; } return; }
     try { done = await B.hwGet(); } catch { done = {}; } paintTabs(); $('#hwStage').classList.toggle('hidden', !cur);
   };
-  $('#hwTabs').addEventListener('click', () => $('#hwStage').classList.remove('hidden'));
 })();
