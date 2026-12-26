@@ -128,7 +128,7 @@
     });
     sync();
   }
-  $$('select').forEach(enhanceSelect);
+  $$('select').forEach(enhanceSelect); window.HK_select = enhanceSelect;
   document.addEventListener('mousedown', (e) => { if (ddOpen && !ddOpen.menu.contains(e.target) && !ddOpen.btn.contains(e.target)) ddClose(); });
   window.addEventListener('resize', ddClose);
   document.addEventListener('scroll', (e) => { if (ddOpen && !ddOpen.menu.contains(e.target)) ddClose(); }, true);

@@ -29,8 +29,7 @@
       const on = ds.scanned && ds.scanned.toLowerCase().startsWith(d.id.toLowerCase());
       return `<div class="glass ds-drive${on ? ' on' : ''}" data-d="${esc(d.id)}">${donut(used, d.size)}
         <div class="grow"><div class="nm">${esc(d.label || (d.removable ? 'USB drive' : 'Local Disk'))} (${esc(d.id)})</div>
-        <div class="muted small">${fmtBytes(d.free)} free of ${fmtBytes(d.size)}</div>
-        <div class="ds-meter"><span style="width:${pct(used, d.size).toFixed(1)}%"></span></div></div>
+        <div class="muted small">${fmtBytes(d.free)} free of ${fmtBytes(d.size)}</div></div>
         <button class="btn sm${on ? '' : ' primary'}" data-scan="${esc(d.id)}\\">${on ? 'Rescan' : 'Scan'}</button></div>`;
     }).join('');
     $$('#dsDrives [data-scan]').forEach((b) => b.addEventListener('click', () => scanDisk(b.dataset.scan)));
