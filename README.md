@@ -36,17 +36,45 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 
 ## Screenshots
 
-These use sample data.
+Taken from version 1.7.0 with sample data.
+
+### Guided setup and repair
 
 | | |
 |---|---|
-| ![Guided repair](screenshots/guide.jpg) | ![Guided setup start](screenshots/guide-start.jpg) |
-| ![Saved drivers](screenshots/drivers.jpg) | ![Before you erase](screenshots/before-you-erase.jpg) |
-| ![Keyboard test](screenshots/keyboard-test.jpg) | ![Mouse and trackpad test](screenshots/mouse-test.jpg) |
-| ![Health check](screenshots/health-check.jpg) | ![Repairs](screenshots/repairs.jpg) |
-| ![Backup](screenshots/backup.jpg) | ![Tools](screenshots/tools.jpg) |
-| ![Graphics drivers](screenshots/graphics-drivers.jpg) | ![New PC setup](screenshots/new-pc-setup.jpg) |
-| ![Clean up](screenshots/clean-up.jpg) | ![Light style](screenshots/light-style.jpg) |
+| ![Pick a walkthrough, or say what's wrong](screenshots/guide-start.jpg)<br>Pick a walkthrough, or say what's wrong | ![One step at a time, with what it found](screenshots/guide.jpg)<br>One step at a time, with what it found |
+| ![The checklist before a wipe](screenshots/before-you-erase.jpg)<br>The checklist before a wipe | ![Short how-to steps for every tool](screenshots/tool-how-to.jpg)<br>Short how-to steps for every tool |
+
+### Hardware tests
+
+| | |
+|---|---|
+| ![Keyboard: dead, stuck and double-typing keys](screenshots/keyboard-test.jpg)<br>Keyboard: dead, stuck and double-typing keys | ![Mouse and trackpad: buttons, scrolling and dead spots](screenshots/mouse-test.jpg)<br>Mouse and trackpad: buttons, scrolling and dead spots |
+| ![Screen: dead pixels, light leaks and touch](screenshots/screen-test.jpg)<br>Screen: dead pixels, light leaks and touch | ![Speakers: left, right and buzzing](screenshots/speaker-test.jpg)<br>Speakers: left, right and buzzing |
+| ![Battery: how much charge it still holds](screenshots/battery-health.jpg)<br>Battery: how much charge it still holds |  |
+
+### Diagnose and fix
+
+| | |
+|---|---|
+| ![Health check, with before and after](screenshots/health-check.jpg)<br>Health check, with before and after | ![Repairs](screenshots/repairs.jpg)<br>Repairs |
+| ![Backup and BitLocker key](screenshots/backup.jpg)<br>Backup and BitLocker key | ![Tools and the Windows 11 ISO check](screenshots/tools.jpg)<br>Tools and the Windows 11 ISO check |
+
+### Drivers and updates
+
+| | |
+|---|---|
+| ![NVIDIA, AMD and Intel graphics drivers](screenshots/graphics-drivers.jpg)<br>NVIDIA, AMD and Intel graphics drivers | ![Steps for a clean driver install](screenshots/clean-driver-install.jpg)<br>Steps for a clean driver install |
+| ![Save drivers and put them back offline](screenshots/drivers.jpg)<br>Save drivers and put them back offline | ![Windows Update](screenshots/windows-update.jpg)<br>Windows Update |
+| ![App updates](screenshots/app-updates.jpg)<br>App updates |  |
+
+### Set up and tidy
+
+| | |
+|---|---|
+| ![Install the usual apps in one go](screenshots/new-pc-setup.jpg)<br>Install the usual apps in one go | ![Uninstall apps and their leftovers](screenshots/installed-apps.jpg)<br>Uninstall apps and their leftovers |
+| ![Startup apps](screenshots/startup-apps.jpg)<br>Startup apps | ![Clean up](screenshots/clean-up.jpg)<br>Clean up |
+| ![Light style](screenshots/light-style.jpg)<br>Light style |  |
 
 ## Install
 
