@@ -149,6 +149,7 @@
       <div class="wb-form"><span>Give to</span><select id="pbUser">${(users || []).map((u) => `<option value="${esc(u)}">${esc(u)}</option>`).join('')}</select><span class="muted small">Someone missing? Have them sign in to Windows once first.</span></div><div id="pbPlan"></div>`;
     const guess = () => { const u = (users || []).find((x) => x.toLowerCase() === packs[$('#pbSel').value].user.toLowerCase()); if (u) $('#pbUser').value = u; };
     $('#pbSel').addEventListener('change', () => { guess(); lookPack(); }); $('#pbUser').addEventListener('change', lookPack); guess(); lookPack();
+    for (const s of [$('#pbSel'), $('#pbUser')]) window.HK_select(s);
   }
   async function lookPack() {
     const dir = packs[$('#pbSel').value].dir, u = $('#pbUser').value, box = $('#pbPlan'); if (!u) return; plan = null; box.innerHTML = loading('Comparing with this PC…');

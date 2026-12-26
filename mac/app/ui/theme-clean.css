@@ -96,6 +96,8 @@ html[data-ui="clean"] .bar .fill::after { display: none; }
 html[data-ui="clean"] .gpu .name .logo, html[data-ui="clean"] .clean-card .badgeico { box-shadow: none; border-radius: 10px; }
 html[data-ui="clean"] .banner.warn { border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
 html[data-ui="clean"] .banner.good { border-color: color-mix(in srgb, var(--good) 55%, transparent); }
+html[data-ui="clean"] .gd-card { background: var(--card); }
+html[data-ui="clean"] #hwNote { background: var(--field); border-color: var(--field-edge); }
 html[data-ui="clean"] .scrim { background: rgb(0 0 0 / .25); }
 html[data-ui="clean"] .toast { background: var(--solid); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 6px 24px rgb(0 0 0 / .2); }
 html[data-ui="clean"] .main::-webkit-scrollbar-thumb { background: var(--track); background-clip: padding-box; }
