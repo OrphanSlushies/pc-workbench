@@ -47,7 +47,6 @@ jobs:
     timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
-      SKIP_BROKEN: 1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
