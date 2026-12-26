@@ -44,10 +44,11 @@ test('handlers', async () => {
   const users = path.join(T, 'C'), ctxP = async (file, args) => {
     ran.push([file, ...args].join(' '));
     if (file === 'winget.exe' && args[0] === 'download') { if (mode === 'fail') return { code: 1, output: 'No network' }; if (/^save/.test(mode)) { const d = args[args.indexOf('--download-directory') + 1]; const ext = args.includes('Google.Chrome') ? 'msi' : 'exe'; fs.writeFileSync(path.join(d, 'app.' + (mode === 'saveodd' ? 'zip' : ext)), mode); fs.writeFileSync(path.join(d, 'a.yaml'), 'PackageVersion: 9.9\n'); return { code: 0, output: '' }; } const d = args[args.indexOf('--download-directory') + 1]; fs.writeFileSync(path.join(d, 'rufus.exe'), mode); fs.writeFileSync(path.join(d, 'x.yaml'), ''); return { code: 0, output: '' }; }
+    if (file === 'winget.exe' && args[0] === 'show') { const v = vers[args[2]]; return v ? { code: 0, output: `Found X\r\nVersion\r\n-------\r\n${v}\r\n0.1\r\n` } : { code: 1, output: '' }; }
     if (file === 'winget.exe') return { code: args.includes('7zip.7zip') ? 2316632107 : args.includes('VideoLAN.VLC') ? 5 : 0, output: 'last line' };
     return { code: 0, output: '' };
   };
-  b.register({ handle: (n, f) => (H[n] = f), send() {}, runPs: async () => ({ ok: true }), runProc: ctxP, shell: { openPath: async (p) => (opened.push(p), '') }, dialog: {}, fetcher: async () => { if (!net) throw new Error('offline'); return { ok: true }; }, kit: T, version: '1', getWin: () => null, download: async () => 1 });
+  let pr = {}, vers = {}; const api = b.register({ handle: (n, f) => (H[n] = f), send() {}, runPs: async () => ({ ok: true }), runProc: ctxP, shell: { openPath: async (p) => (opened.push(p), '') }, dialog: {}, fetcher: async () => { if (!net) throw new Error('offline'); return { ok: true }; }, kit: T, version: '1', getWin: () => null, download: async () => 1, prefs: { get: () => pr, set: (o) => (pr = { ...pr, ...o }) } });
   A.equal((await H['bench:toolsGet'](['Rufus']))[0].ok, true);
   let t = (await H['bench:tools']()).find((x) => x.name === 'Rufus'); A.deepEqual(t.files, ['rufus.exe']);
   mode = 'v2'; await H['bench:toolsGet'](['Rufus']); const f = path.join(T, 'Tools', 'Rufus', 'rufus.exe'); A.equal(fs.readFileSync(f, 'utf8'), 'v2');
@@ -65,6 +66,17 @@ test('handlers', async () => {
   s = await H['bench:install'](['Google.Chrome']); A.equal(s[0].ok, false); A.match(s[0].error, /damaged/); A.equal(ran.length, 0);
   mode = 'saveodd'; s = await H['bench:appsSave'](['Google.Chrome']); A.equal(s[0].ok, false); A.ok(fs.existsSync(gc), 'old copy kept');
   net = true; mode = 'save2'; await H['bench:appsSave'](['VideoLAN.VLC']); ran = []; s = await H['bench:install'](['VideoLAN.VLC']); A.equal(s[0].ok, true); A.equal(s[0].offline, true, 'falls back when winget fails');
+  // updating everything on the drive
+  const dl = () => ran.filter((x) => x.startsWith('winget.exe download')).map((x) => x.split(' ')[3]);
+  let n = (await H['bench:driveState']()).count; A.equal(n, 5);
+  for (const x of ['Rufus.Rufus', 'Google.Chrome', 'HandBrake.HandBrake', 'Microsoft.DotNet.DesktopRuntime.10', 'VideoLAN.VLC']) vers[x] = '9.9';
+  mode = 'save3'; ran = []; let u = await H['bench:driveUpdate'](); A.deepEqual(dl(), ['Rufus.Rufus'], 'only the one with an unknown version'); A.equal(u.failed.length, 0);
+  ran = []; u = await H['bench:driveUpdate'](); A.deepEqual(dl(), []); vers['VideoLAN.VLC'] = '10.0'; delete vers['Google.Chrome'];
+  ran = []; mode = 'fail'; u = await H['bench:driveUpdate'](); A.deepEqual(dl(), ['VideoLAN.VLC']); A.equal(u.failed.length, 1); A.equal(u.unknown, 1); A.ok(fs.existsSync(path.join(T, 'Installers', 'VideoLAN-VLC', 'app.exe')), 'earlier copy kept');
+  pr.driveAt = 0; ran = []; await api.autoDrive(); A.equal(ran.length, 0, "never by itself on someone else's PC");
+  await H['bench:driveMine'](true); mode = 'save3'; await api.autoDrive(); A.ok(ran.length > 0); ran = []; await api.autoDrive(); A.equal(ran.length, 0, 'once a day');
+  net = false; await A.rejects(H['bench:driveUpdate'](), /No internet/); net = true;
+  A.equal(b.firstVersion('nothing here'), '');
   await A.rejects(H['bench:intelGet']('https://evil.com/gfx_win_101.7095.exe', '1')); await A.rejects(H['bench:mineOpen']('..\\x.exe')); await A.rejects(H['bench:measure']('../x'));
 });
 test('scripts', () => {

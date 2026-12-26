@@ -1,4 +1,4 @@
-PC WORKBENCH v1.3.0
+PC WORKBENCH v1.4.0
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -25,7 +25,8 @@ GOOD TO KNOW
 - Win11Debloat is made by Raphire (MIT licence, included in Scripts). The offline
   copy refreshes by itself when the app opens with internet.
 - For PCs without internet: New PC setup > pick apps > Save for offline, on your own
-  PC. Do it again now and then to get newer versions.
+  PC. Then turn on Settings > This is my PC, and saved tools and installers
+  update by themselves when you open the app there.
 - Offline, updates, new tool downloads and driver checks won't work.
 - AMD drivers open AMD's own page. AMD's site doesn't allow direct downloads.
 - On laptops, try the PC maker's graphics driver before AMD's or Intel's.
@@ -35,6 +36,10 @@ UPDATES
 The app checks github.com/OrphanSlushies/pc-workbench each time it opens and
 updates itself. You can turn that off in Settings.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+1.4.0
+- New "Saved on this drive" tile on Overview: one button updates every saved tool and installer, and downloads only the ones with a newer version.
+- Mark a PC as yours in Settings and that happens by itself when you open the app there online, at most once a day. It never runs by itself on other PCs.
 
 1.3.0
 - New PC setup can save installers on this drive. Without internet, it installs from those copies, after checking they aren't damaged.

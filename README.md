@@ -49,6 +49,8 @@ It needs a normal Intel or AMD PC (not ARM) and administrator permission.
 
 The app checks this page each time it opens and updates itself. Every download is checked against the release's SHA-256 checksum first. It won't restart once you've started a repair, install, backup or clean-up. You can turn this off in **Settings**.
 
+To keep the saved tools and installers current too, turn on **Settings > This is my PC** on your own computer. They then update by themselves when you open the app there. On other PCs, that only happens if you press **Update all**.
+
 ## Good to know
 
 - Make a backup and a restore point before repairs, and ask the owner first.

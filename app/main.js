@@ -794,7 +794,7 @@ function watchUpdates() {
 
 /* Online updates. On start: look on GitHub, download, and install by itself.
  * It never restarts the app once a repair, install, backup or clean-up has been started. */
-const CHANGES_PC = /^(wu:install|nv:download|wg:upgrade|apps:uninstall|temp:clear|junk:clean|startup:set|drv:intel|rb:empty|cache:(del|clear|save)|bench:(intelGet|repair|backup|target|toolsGet|install|appsSave|debloat|debloatUpdate|toolOpen|mineOpen|bitlocker))$/;
+const CHANGES_PC = /^(wu:install|nv:download|wg:upgrade|apps:uninstall|temp:clear|junk:clean|startup:set|drv:intel|rb:empty|cache:(del|clear|save)|bench:(intelGet|repair|backup|target|toolsGet|install|appsSave|driveUpdate|debloat|debloatUpdate|toolOpen|mineOpen|bitlocker))$/;
 let touched = false, onlineBusy = null, benchApi = null;
 const autoOn = () => loadSettings().autoUpdate !== false;
 const patchSettings = (o) => { try { saveSettings({ ...loadSettings(), ...o }); } catch { /* read-only drive */ } };
@@ -830,6 +830,7 @@ async function startUp() {
     const u = await benchApi.updateDebloat().catch(() => null);
     if (u && u.ok) { patchSettings({ debloatCheck: Date.now() }); send('bench:debloatCopy', true); }
   }
+  if (benchApi) await benchApi.autoDrive().catch(() => {});
 }
 
 async function installUpdate(file) {
@@ -944,7 +945,7 @@ function watchBrand() {
 }
 handle('brand:get', () => brand);
 handle('win:overlay', () => true);
-if (!process.env.HK_TEST) benchApi = bench.register({ handle, send, runPs, runProc, shell, dialog, fetcher: (u, o) => net.fetch(u, o), kit: KIT, version: app.getVersion(), getWin: () => win, download: downloadSigned });
+if (!process.env.HK_TEST) benchApi = bench.register({ handle, send, runPs, runProc, shell, dialog, fetcher: (u, o) => net.fetch(u, o), kit: KIT, version: app.getVersion(), getWin: () => win, download: downloadSigned, prefs: { get: loadSettings, set: patchSettings } });
 handle('win:ctl', (what) => {
   if (!win) return false;
   if (what === 'min') win.minimize();

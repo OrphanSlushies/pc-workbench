@@ -197,8 +197,35 @@
   $('#suCopyUpd').addEventListener('click', async () => { const b = $('#suCopyUpd'); busy(b, true); try { toast((await B.debloatUpdate()).msg); } catch (e) { toast(e.message); } busy(b, false); paintCopy(); });
   $('#suDebloat').addEventListener('click', async () => { if (!confirm("Open Win11Debloat? It creates a restore point, then runs the current version from its author's site, or the offline copy if there's no internet.")) return; try { await B.debloat(); } catch (e) { toast(e.message); } });
 
+  /* ── everything saved on the drive ── */
+  let drBusy = false;
+  async function paintDrive() {
+    try {
+      const s = await B.driveState(); $('#drMine').checked = s.mine; if (drBusy) return s;
+      $('#drGo').disabled = !s.count;
+      setTile('Dr', s.count ? `${s.count} saved` : 'None yet', !s.count ? 'Download them in Tools and New PC setup' : s.at ? `Checked ${new Date(s.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}${s.mine ? ' · updates by itself here' : ''}` : 'Not checked for updates yet');
+      return s;
+    } catch { return null; }
+  }
+  B.onDrive((x) => {
+    if (x.phase === 'done') { drBusy = false; $('#drGo').textContent = 'Update all'; tools = null; apps = null; paintDrive(); toast(x.stopped ? 'Stopped. Anything not finished kept its earlier copy.' : x.failed.length ? `${x.updated.length} updated. Kept the earlier copy of: ${x.failed.join('; ')}` : x.updated.length ? `Updated ${x.updated.join(', ')}` : `Everything saved is up to date${x.unknown ? `, except ${x.unknown} that couldn't be checked` : ''}`); if ($('#v-tools').classList.contains('on')) loadTools(); if ($('#v-setup').classList.contains('on')) loadSetup(); return; }
+    drBusy = true; $('#drGo').textContent = 'Stop'; $('#drGo').disabled = false;
+    setTile('Dr', `${x.index + 1} of ${x.total}`, x.phase === 'check' ? `Checking ${x.name}` : `Updating ${x.name}`);
+  });
+  $('#drGo').addEventListener('click', async () => {
+    if (drBusy) { $('#drGo').disabled = true; setTile('Dr', 'Stopping…', 'Finishing the current file'); return B.driveStop(); }
+    const s = await paintDrive(); if (!s) return;
+    if (!s.mine && !confirm(`Check ${plural(s.count, 'saved tool')} and installer copies for updates? This can download a few GB on this PC's internet.`)) return;
+    drBusy = true; $('#drGo').textContent = 'Stop'; setTile('Dr', '…', 'Starting…');
+    try { await B.driveUpdate(); if (!s.mine && !s.asked) { await B.driveMine(confirm('Is this your own PC? If so, the app can do this by itself when you open it here, at most once a day.')); } } catch (e) { drBusy = false; $('#drGo').textContent = 'Update all'; toast(e.message); }
+    paintDrive();
+  });
+  $('#drMine').addEventListener('change', async (e) => { await B.driveMine(e.target.checked); paintDrive(); });
+  paintDrive();
+
   window.WB.checkGpu = checkGpu; window.WB.checkHealth = checkHealth;
   window.WB.onShow = (v) => {
+    if (v === 'overview') paintDrive();
     if (v === 'repair' && !repairsShown) loadRepairs();
     if (v === 'backup') loadBackup();
     if (v === 'tools' && !tools) loadTools();

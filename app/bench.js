@@ -266,6 +266,12 @@ function appDownloadArgs(a, dest) {
   if (a.type) x.push('--installer-type', a.type);
   return x;
 }
+const yamlVersion = (t) => { const m = t.match(/^PackageVersion:\s*["']?([^"'\r\n]+)/m); return m ? m[1].trim() : ''; };
+// "winget show --versions" lists the newest version first, under a line of dashes
+function firstVersion(text) {
+  const L = String(text).split(/\r?\n/).map(cleanLine), i = L.findIndex((l) => /^-{3,}$/.test(l.trim()));
+  return i < 0 ? '' : (L.slice(i + 1).find((l) => l.trim()) || '').trim();
+}
 // Picked apps plus anything they need to run, with the runtimes first
 function withNeeds(apps, ids) {
   const want = new Set(ids);
@@ -275,13 +281,18 @@ function withNeeds(apps, ids) {
 }
 
 function register(ctx) {
-  const { handle, send, runPs, runProc, shell, dialog, fetcher, kit, version, getWin, download } = ctx;
+  const { handle, send, runPs, runProc, shell, dialog, fetcher, kit, version, getWin, download, prefs = { get: () => ({}), set: () => {} } } = ctx;
   const TOOLS = require('./data/tools.json'), APPS = require('./data/apps.json');
   const dir = (n) => path.join(kit, n);
   const ensure = async (n) => { await fsp.mkdir(dir(n), { recursive: true }); return dir(n); };
-  let lastHealth = null, job = null;
+  let lastHealth = null;
+  const jobs = {}; // one job at a time per lane: 'pc' changes this PC, 'drive' downloads to the USB drive
   // only one long job at a time, so two repairs can't fight each other
-  const once = (name, fn) => async (...a) => { if (job) throw new Error(`Wait for "${job}" to finish first.`); job = name; try { return await fn(...a); } finally { job = null; } };
+  const once = (name, fn, lane = 'pc', also) => async (...a) => {
+    const busy = jobs[lane] || (also && jobs[also]);
+    if (busy) throw new Error(`Wait for "${busy}" to finish first.`);
+    jobs[lane] = name; try { return await fn(...a); } finally { jobs[lane] = null; }
+  };
   const stream = (ch) => (line) => { const l = cleanLine(String(line).replace(/\0/g, '')); if (l) send(ch, l); };
 
   handle('bench:health', async () => {
@@ -401,19 +412,21 @@ function register(ctx) {
       if (r.code !== 0 && t.type) r = await runProc('winget.exe', wingetDownloadArgs(t, tmp, false), {}, line);
       if (r.error && r.error.code === 'ENOENT') throw new Error('winget is missing. Update "App Installer" in the Microsoft Store.');
       if (r.code !== 0) throw new Error(r.output.split(/\r?\n/).map(cleanLine).filter(Boolean).pop() || 'The download failed.');
+      let version = '';
       for (const f of await fsp.readdir(tmp)) {
         const p = path.join(tmp, f);
-        if (/\.yaml$/i.test(f)) await fsp.rm(p, { force: true });
+        if (/\.yaml$/i.test(f)) { version = yamlVersion(await fsp.readFile(p, 'utf8')) || version; await fsp.rm(p, { force: true }); }
         else if (/\.zip$/i.test(f)) { await runPs(`Expand-Archive -LiteralPath ${psStr(p)} -DestinationPath ${psStr(tmp)} -Force\n'@@R true'`); await fsp.rm(p, { force: true }); }
       }
       if (!pickExes(t, await walk(tmp)).length) throw new Error('The download had no program in it.');
+      await fsp.writeFile(path.join(tmp, '.workbench.json'), JSON.stringify({ version, at: Date.now() }));
       let had = false; try { await fsp.rename(final, old); had = true; } catch (e) { if (e.code !== 'ENOENT') throw new Error('Close the tool first, then try again.'); }
       try { await fsp.rename(tmp, final); } catch (e) { if (had) await fsp.rename(old, final); throw e; }
       await fsp.rm(old, { recursive: true, force: true }).catch(() => {});
       return { name: t.name, ok: true };
     } catch (e) { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); return { name: t.name, ok: false, error: e.message }; }
   }
-  handle('bench:toolsGet', once('Tool download', async (names) => { const out = []; for (const t of TOOLS.filter((x) => names.includes(x.name))) out.push(await getTool(t)); return out; }));
+  handle('bench:toolsGet', once('Tool download', async (names) => { const out = []; for (const t of TOOLS.filter((x) => names.includes(x.name))) out.push(await getTool(t)); return out; }, 'drive'));
   const mine = async () => (await walk(dir('My Apps'), 2)).filter((f) => /\.(exe|msi|bat|cmd|lnk)$/i.test(f)).map((f) => path.relative(dir('My Apps'), f));
   handle('bench:mine', mine);
   handle('bench:mineOpen', async (rel) => { if (!(await mine()).includes(rel)) throw new Error('That file is gone.'); const e = await shell.openPath(path.join(dir('My Apps'), rel)); if (e) throw new Error(e); return true; });
@@ -446,11 +459,11 @@ function register(ctx) {
       let version = '', files = [];
       for (const f of await fsp.readdir(tmp)) {
         const p = path.join(tmp, f);
-        if (/\.yaml$/i.test(f)) { const m = (await fsp.readFile(p, 'utf8')).match(/^PackageVersion:\s*["']?([^"'\r\n]+)/m); if (m) version = m[1].trim(); await fsp.rm(p, { force: true }); }
+        if (/\.yaml$/i.test(f)) { version = yamlVersion(await fsp.readFile(p, 'utf8')) || version; await fsp.rm(p, { force: true }); }
         else if (f.toLowerCase().endsWith('.' + a.ext)) files.push(f);
       }
       if (files.length !== 1) throw new Error("The download wasn't the kind of installer expected.");
-      await fsp.writeFile(path.join(tmp, 'saved.json'), JSON.stringify({ file: files[0], version, sha256: await hashFile(path.join(tmp, files[0])) }));
+      await fsp.writeFile(path.join(tmp, 'saved.json'), JSON.stringify({ file: files[0], version, at: Date.now(), sha256: await hashFile(path.join(tmp, files[0])) }));
       let had = false; try { await fsp.rename(final, old); had = true; } catch (e) { if (e.code !== 'ENOENT') throw e; }
       try { await fsp.rename(tmp, final); } catch (e) { if (had) await fsp.rename(old, final); throw e; }
       await fsp.rm(old, { recursive: true, force: true }).catch(() => {});
@@ -467,7 +480,7 @@ function register(ctx) {
     const list = withNeeds(APPS, ids), out = [];
     for (let k = 0; k < list.length; k++) { const a = list[k], msg = (line) => send('bench:install', { index: k, total: list.length, name: a.name, line }); msg('Downloading…'); out.push(await saveApp(a, msg)); }
     return out;
-  }));
+  }, 'drive'));
   handle('bench:install', once('App install', async (ids) => {
     const online = await isOnline(), out = [];
     const list = online ? APPS.filter((a) => ids.includes(a.id)) : withNeeds(APPS, ids);
@@ -487,19 +500,59 @@ function register(ctx) {
       out.push({ id: a.id, name: a.name, ...res });
     }
     return out;
-  }));
+  }, 'pc', 'drive'));
+
+  /* keep everything already on the drive up to date */
+  let stop = false;
+  const onDrive = async () => {
+    const list = [];
+    for (const t of TOOLS) if ((await toolState(t)).length) { let j = {}; try { j = JSON.parse(await fsp.readFile(path.join(toolDir(t), '.workbench.json'), 'utf8')); } catch { /* from an older version */ } list.push({ id: t.id, name: t.name, days: t.days, have: j.version || '', at: j.at || 0, get: () => getTool(t) }); }
+    for (const a of APPS) { const s = await saved(a); if (s) list.push({ id: a.id, name: a.name, have: s.version || '', at: s.at || 0, get: (line) => saveApp(a, line) }); }
+    return list;
+  };
+  const latestVersion = async (id) => { const r = await runProc('winget.exe', ['show', '--id', id, '--exact', '--source', 'winget', '--versions', '--accept-source-agreements', '--disable-interactivity']); if (noWinget(r)) throw new Error('winget is missing. Update "App Installer" in the Microsoft Store.'); return r.code === 0 ? firstVersion(r.output) : ''; };
+  const updateDrive = once('Updating saved tools and installers', async () => {
+    stop = false;
+    if (!(await isOnline())) throw new Error('No internet, so nothing was updated.');
+    const list = await onDrive(), old = [], out = { checked: list.length, updated: [], failed: [], unknown: 0, stopped: false };
+    const say = (x) => send('bench:drive', x);
+    for (let k = 0; k < list.length && !stop; k++) {
+      const x = list[k]; say({ phase: 'check', index: k, total: list.length, name: x.name });
+      let v; try { v = await latestVersion(x.id); } catch (e) { say({ phase: 'done', ...out, stopped: true }); throw e; }
+      if (!v) out.unknown++;
+      else if (v !== x.have || (x.days && Date.now() - x.at > x.days * 864e5)) old.push(x);
+    }
+    for (let k = 0; k < old.length && !stop; k++) {
+      const x = old[k], line = (l) => say({ phase: 'get', index: k, total: old.length, name: x.name, line: l }); line('Downloading…');
+      const r = await x.get(line); (r.ok ? out.updated : out.failed).push(r.ok ? x.name : `${x.name} (${r.error})`);
+    }
+    out.stopped = stop;
+    if (!stop) prefs.set({ driveAt: Date.now() });
+    say({ phase: 'done', ...out });
+    return out;
+  }, 'drive');
+  const driveState = async () => { const p = prefs.get(); return { count: (await onDrive()).length, at: p.driveAt || 0, mine: arr(p.myPCs).includes(os.hostname()), asked: arr(p.askedPCs).includes(os.hostname()), busy: jobs.drive || '' }; };
+  handle('bench:driveState', driveState);
+  handle('bench:driveUpdate', updateDrive);
+  handle('bench:driveStop', () => { stop = true; return true; });
+  handle('bench:driveMine', (on) => {
+    const h = os.hostname(), p = prefs.get(), rest = arr(p.myPCs).filter((x) => x !== h), asked = arr(p.askedPCs).filter((x) => x !== h);
+    prefs.set({ myPCs: on ? [...rest, h] : rest, askedPCs: [...asked, h] }); return !!on;
+  });
   handle('bench:debloatCopy', async () => { try { return (await fsp.readFile(path.join(dir('Scripts'), 'Win11Debloat-offline', 'VERSION.txt'), 'utf8')).trim(); } catch { return ''; } });
   const updateDebloat = async () => {
     const r = await runProc('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(dir('Scripts'), 'Win11Debloat-Launcher.ps1'), '-UpdateCopy']);
     return { ok: r.code === 0, msg: r.output.split(/\r?\n/).map(cleanLine).filter(Boolean).pop() || "The offline copy couldn't be updated." };
   };
-  handle('bench:debloatUpdate', once('Offline copy update', updateDebloat));
+  handle('bench:debloatUpdate', once('Offline copy update', updateDebloat, 'drive'));
   handle('bench:debloat', async () => {
     const f = (await walk(dir('Scripts'), 0)).filter((x) => /^Run-Win11Debloat.*\.bat$/i.test(path.basename(x))).sort().pop();
     if (!f) throw new Error('Run-Win11Debloat is missing from the Scripts folder.');
     const e = await shell.openPath(f); if (e) throw new Error(e); return true;
   });
-  return { updateDebloat };
+  // when the app opens: only on the owner's own PCs, at most once a day
+  const autoDrive = async () => { const s = await driveState(); if (s.mine && !s.busy && s.count && Date.now() - s.at > 20 * 3600e3) await updateDrive(); };
+  return { updateDebloat, autoDrive };
 }
 
-module.exports = { register, HEALTH, GPU_INFO, BITLOCKER, REPAIRS, REPAIR_PS, findings, healthTables, reportHtml, intelLine, parseIntel, parseAmdPage, parseAmdList, amdCheck, intelCheck, goodTarget, pickExes, wingetDownloadArgs, appDownloadArgs, withNeeds, measure };
+module.exports = { register, HEALTH, GPU_INFO, BITLOCKER, REPAIRS, REPAIR_PS, findings, healthTables, reportHtml, intelLine, parseIntel, parseAmdPage, parseAmdList, amdCheck, intelCheck, goodTarget, pickExes, wingetDownloadArgs, appDownloadArgs, withNeeds, firstVersion, measure };

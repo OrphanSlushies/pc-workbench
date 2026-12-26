@@ -11,7 +11,7 @@
  {"name": "Display Driver Uninstaller", "group": "Drivers", "id": "Wagnardsoft.DisplayDriverUninstaller", "arch": "x64", "kind": "installer", "use": "DDU. Removes broken graphics drivers. Run it in Safe Mode."},
  {"name": "BleachBit", "group": "Cleanup", "id": "BleachBit.BleachBit", "arch": "x86", "kind": "installer", "use": "Clears junk files. Preview first. Leave passwords unticked."},
  {"name": "Bulk Crap Uninstaller", "group": "Cleanup", "id": "Klocman.BulkCrapUninstaller", "arch": "x86", "kind": "installer", "use": "Removes many programs at once, with leftovers."},
- {"name": "Microsoft Safety Scanner", "group": "Malware", "id": "Microsoft.SafetyScanner", "arch": "x64", "kind": "portable", "exe": ["*.exe"], "use": "Second opinion virus scan. Expires after 10 days, so update first."},
+ {"name": "Microsoft Safety Scanner", "days": 7, "group": "Malware", "id": "Microsoft.SafetyScanner", "arch": "x64", "kind": "portable", "exe": ["*.exe"], "use": "Second opinion virus scan. Expires after 10 days, so update first."},
  {"name": "AdwCleaner", "group": "Malware", "id": "Malwarebytes.AdwCleaner", "arch": "x86", "kind": "portable", "exe": ["*.exe"], "use": "Removes adware and browser hijackers."},
  {"name": "TestDisk and PhotoRec", "group": "Data recovery", "id": "CGSecurity.TestDisk", "arch": "x64", "kind": "portable", "exe": ["qphotorec_win.exe", "testdisk_win.exe"], "use": "Recovers deleted files and lost partitions. Save to another drive."},
  {"name": "Angry IP Scanner", "group": "Network", "id": "angryziber.AngryIPScanner", "arch": "x86", "kind": "installer", "use": "Lists devices on a network you have permission to scan."},

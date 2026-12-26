@@ -1,3 +1,7 @@
+1.4.0
+- New "Saved on this drive" tile on Overview: one button updates every saved tool and installer, and downloads only the ones with a newer version.
+- Mark a PC as yours in Settings and that happens by itself when you open the app there online, at most once a day. It never runs by itself on other PCs.
+
 1.3.0
 - New PC setup can save installers on this drive. Without internet, it installs from those copies, after checking they aren't damaged.
 - Every app in New PC setup now has a short description. Added .NET 10, which HandBrake needs.

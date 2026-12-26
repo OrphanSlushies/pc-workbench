@@ -128,6 +128,11 @@
             <div class="v" id="tRb">—</div><div class="s" id="tRbS">Not checked yet</div>
             <div class="acts"><button class="btn sm" data-quick="rb">Empty now</button></div>
           </div>
+          <div class="glass tile" data-go="tools">
+            <div class="k"><svg class="i"><use href="#i-save"/></svg>Saved on this drive</div>
+            <div class="v" id="tDr">—</div><div class="s" id="tDrS">Tools and installers for offline use</div>
+            <div class="acts"><button class="btn sm" id="drGo">Update all</button></div>
+          </div>
         </div>
       </section>
 
@@ -351,6 +356,7 @@
     <label class="row"><span>Check everything when the app opens</span><label class="tog"><input type="checkbox" id="optAuto"><span></span></label></label>
     <h3>Updates</h3>
     <label class="row" style="cursor:pointer"><span>Update by itself when online<br><span class="muted small">Checks GitHub each time the app opens. Also refreshes the offline Win11Debloat copy.</span></span><span class="tog"><input type="checkbox" id="updAuto" checked><span></span></span></label>
+    <label class="row" style="cursor:pointer"><span>This is my PC<br><span class="muted small">When the app opens here online, it updates every saved tool and installer, at most once a day. Leave this off on other people's PCs.</span></span><span class="tog"><input type="checkbox" id="drMine"><span></span></span></label>
     <p class="muted small">No internet? Save an update zip in this folder and the app installs it.</p>
     <div class="row"><span class="mono small" id="updDir" style="word-break:break-all"></span><button class="btn sm" id="updPick">Change</button></div>
     <div class="row"><span id="updState" class="muted small">Up to date</span><span style="display:flex;gap:6px"><button class="btn sm ghost" id="updOpen">Open folder</button><button class="btn sm" id="updCheck">Check now</button></span></div>
