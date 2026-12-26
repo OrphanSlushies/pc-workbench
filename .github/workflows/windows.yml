@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [windows-test]
-    paths: ['app/**', 'test/windows-smoke.js', '.github/workflows/windows.yml']
+    paths: ['app/**', 'test/windows-smoke.js', 'test/windows-backup.*', '.github/workflows/windows.yml']
 permissions:
   contents: read
 jobs:
@@ -21,3 +21,16 @@ jobs:
           curl.exe -fsSLo "$env:RUNNER_TEMP/el.zip" https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-win32-x64.zip
           Expand-Archive "$env:RUNNER_TEMP/el.zip" "$env:RUNNER_TEMP/el"
       - run: node test/windows-smoke.js "$env:RUNNER_TEMP/el/electron.exe"
+  backup:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          curl.exe -fsSLo "$env:RUNNER_TEMP/el.zip" https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-win32-x64.zip
+          Expand-Archive "$env:RUNNER_TEMP/el.zip" "$env:RUNNER_TEMP/el"
+      - run: ./test/windows-backup.ps1
+      - run: node test/windows-backup.js "$env:RUNNER_TEMP/el/electron.exe"

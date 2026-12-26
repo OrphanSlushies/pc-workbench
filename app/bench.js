@@ -7,6 +7,7 @@ const { cmpVer, cleanLine } = require('./lib');
 const { hashFile } = require('./online');
 const iso = require('./iso');
 const job = require('./job');
+const bk = require('./backup');
 const drivers = require('./drivers');
 const hw = require('./hwtest');
 const enc = require('./encrypt');
@@ -243,7 +244,6 @@ ${DONE('Clock synced. Check that the time zone is right too.')}`,
 };
 
 /* ───────────────────────── backup + BitLocker ───────────────────────── */
-const PERSONAL = ['Desktop', 'Documents', 'Pictures', 'Videos', 'Music', 'Downloads', 'Favorites'];
 const driveOf = (p) => { const m = String(p).match(/^([A-Za-z]):/); return m ? m[1].toUpperCase() : String(p).startsWith('\\\\') ? '\\\\' : ''; };
 const goodTarget = (src, dst) => !!driveOf(dst) && driveOf(src) !== driveOf(dst);
 const BITLOCKER = `
@@ -422,12 +422,12 @@ function register(ctx) {
 
   /* backup */
   const usersDir = () => path.join((process.env.SystemDrive || 'C:') + '\\', 'Users');
-  const folders = async (user) => {
-    if (path.basename(user) !== user || !user || user === '..') throw new Error('Unknown user');
-    const base = path.join(usersDir(), user);
-    const ents = await fsp.readdir(base, { withFileTypes: true });
-    return ents.filter((e) => e.isDirectory() && !e.isSymbolicLink() && (PERSONAL.includes(e.name) || /^OneDrive/i.test(e.name))).map((e) => path.join(base, e.name));
-  };
+  const profileOf = (user) => { if (typeof user !== 'string' || path.basename(user) !== user || /[\\/:]/.test(user) || !user || user === '..' || user === '.') throw new Error('Unknown user'); return path.join(usersDir(), user); };
+  // where this person's folders really are, and what else is on the PC
+  const lookAt = async (user) => { const profile = profileOf(user), raw = await runPs(bk.placesScript(profile)).catch(() => null); return { user, ...(await bk.look({ profile, raw, kit })) }; };
+  let seen = null;
+  const seenFor = async (user) => (seen && seen.user === user ? seen : (seen = await lookAt(user)));
+  handle('bench:look', async (user) => (seen = await lookAt(user)));
   handle('bench:users', async () => (await fsp.readdir(usersDir(), { withFileTypes: true })).filter((e) => e.isDirectory() && !e.isSymbolicLink() && !/^(Public|Default|Default User|All Users)$/i.test(e.name)).map((e) => e.name));
   let target = null;
   handle('bench:target', async () => {
@@ -438,23 +438,63 @@ function register(ctx) {
     let free = null; try { const s = await fsp.statfs(target); free = Number(s.bavail) * Number(s.bsize); } catch { /* unknown */ }
     return { dir: target, free };
   });
-  handle('bench:measure', async (user) => { let size = 0, files = 0; for (const f of await folders(user)) { const m = await measure(f); size += m.size; files += m.files; } return { size, files }; });
-  handle('bench:backup', once('Backup', async (user) => {
+  handle('bench:measure', async (user, extras) => { let size = 0, files = 0; for (const f of bk.items(await seenFor(user), extras, target).copy) { const m = await measure(f.path); size += m.size; files += m.files; } return { size, files }; });
+  handle('bench:backup', once('Backup', async (user, extras) => {
     if (!target) throw new Error('Pick where the copy goes first.');
-    const list = await folders(user);
-    let need = 0; for (const f of list) need += (await measure(f)).size;
-    try { const s = await fsp.statfs(target); if (need >= Number(s.bavail) * Number(s.bsize)) throw new Error('NOROOM'); } catch (e) { if (e.message === 'NOROOM') throw new Error('Not enough room on that drive.'); }
+    const s = await seenFor(user), { copy, same } = bk.items(s, extras, target);
+    if (!copy.length) throw new Error('There is nothing to copy to that drive.');
+    let need = 0; for (const f of copy) { f.had = await measure(f.path); need += f.had.size; }
+    try { const v = await fsp.statfs(target); if (need >= Number(v.bavail) * Number(v.bsize)) throw new Error('NOROOM'); } catch (e) { if (e.message === 'NOROOM') throw new Error('Not enough room on that drive.'); }
     const d = new Date(), p = (n) => String(n).padStart(2, '0');
     const dest = path.join(target, `PC-Backup-${safeName(os.hostname())}-${safeName(user)}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`);
-    const bad = [];
-    for (let k = 0; k < list.length; k++) {
-      const name = path.basename(list[k]);
-      send('bench:copy', { index: k, total: list.length, name });
-      const r = await runProc('robocopy.exe', [list[k], path.join(dest, name), '/E', '/XJ', '/R:1', '/W:1', '/COPY:DAT', '/DCOPY:T', '/MT:8', '/NP', '/NFL', '/NDL']);
-      if (r.code < 0 || r.code >= 8) bad.push(name);
+    const bad = []; let files = 0, size = 0;
+    await fsp.mkdir(dest, { recursive: true });
+    // written first, so even a copy that gets cut short can be put back
+    await fsp.writeFile(path.join(dest, bk.INFO), JSON.stringify({ v: 1, user, pc: os.hostname(), at: +d, items: copy.map((f) => ({ name: f.name, to: f.to, from: f.path })) }, null, 2));
+    for (let k = 0; k < copy.length; k++) {
+      const f = copy[k], to = path.join(dest, f.name);
+      send('bench:copy', { index: k, total: copy.length, name: f.name });
+      const r = await runProc('robocopy.exe', bk.copyArgs(f.path, to)), got = await measure(to).catch(() => ({ size: 0, files: 0 }));
+      files += got.files; size += got.size;
+      if (r.code < 0 || r.code >= 8 || got.files < f.had.files) bad.push(f.name);
     }
-    const got = await measure(dest).catch(() => ({ size: 0, files: 0 }));
-    return { dest, bad, files: got.files, size: got.size };
+    return { dest, bad, files, size, left: [...same.map((f) => ({ name: f.name, path: f.path, why: 'same' })), ...s.away.map((f) => ({ ...f, why: 'away' }))] };
+  }));
+
+  /* putting a backup back */
+  let found = [];
+  handle('bench:backups', async (pick) => {
+    if (pick) {
+      const r = await dialog.showOpenDialog(getWin(), { title: 'Pick the backup folder. Its name starts with PC-Backup.', properties: ['openDirectory'] });
+      if (r.canceled || !r.filePaths[0]) return found;
+      const L = await bk.findIn(r.filePaths[0], true); if (!L.length) throw new Error("That isn't a backup made with PC Workbench.");
+      found = [...L, ...found.filter((x) => !L.some((y) => y.dir === x.dir))]; return found;
+    }
+    const sys = bk.drive(usersDir()), lists = await Promise.all([...'CDEFGHIJKLMNOPQRSTUVWXYZ'].map((c) => bk.findIn(`${c}:\\`, c !== sys).catch(() => [])));
+    found = lists.flat().sort((a, b) => b.at - a.at); return found;
+  });
+  const putPlan = async (dir, user, names) => {
+    const b = found.find((x) => x.dir === dir); if (!b) throw new Error('Pick the backup again.');
+    const profile = profileOf(user), raw = await runPs(bk.placesScript(profile)).catch(() => null), at = bk.places(raw && raw.found ? raw.places : {}, profile, process.env), out = [];
+    for (const x of b.items.filter((y) => !names || names.includes(y.name))) { const from = path.join(dir, x.name), to = bk.goesTo(x, at, profile); out.push({ ...x, from, to, cloud: x.to === 'OneDrive', ...(await bk.compare(from, to)) }); }
+    return out;
+  };
+  handle('bench:putLook', (dir, user) => putPlan(dir, user));
+  handle('bench:putBack', once('Putting files back', async (dir, user, names) => {
+    const plan = await putPlan(dir, user, arr(names)), need = {}, bad = [], other = []; let files = 0, size = 0, same = 0, differ = 0;
+    if (!plan.length) throw new Error('Tick at least one folder.');
+    for (const x of plan) need[bk.drive(x.to)] = { dir: x.to, size: ((need[bk.drive(x.to)] || {}).size || 0) + x.size };
+    for (const n of Object.values(need)) { let free = Infinity; try { const v = await fsp.statfs(path.parse(n.dir).root); free = Number(v.bavail) * Number(v.bsize); } catch { /* unknown */ } if (n.size + 1e9 > free) throw new Error(`Not enough room on ${n.dir.slice(0, 2)}. It needs ${gb(n.size, 1)} GB, plus 1 GB to spare.`); }
+    for (let k = 0; k < plan.length; k++) {
+      const x = plan[k]; send('bench:copy', { index: k, total: plan.length, name: x.name });
+      // compared again here, because two folders can go back to the same place
+      const was = await bk.compare(x.from, x.to);
+      // only files that aren't there yet: nothing on this PC is replaced
+      const r = await runProc('robocopy.exe', bk.copyArgs(x.from, x.to, ['/XC', '/XN', '/XO'])), now = await bk.compare(x.from, x.to);
+      files += was.fresh - now.fresh; size += was.size - now.size; same += was.same; differ += now.other; other.push(...now.names);
+      if (r.code < 0 || r.code >= 8 || now.fresh || now.unread) bad.push(x.name);
+    }
+    return { user, files, size, bad, same, other: differ, names: other.slice(0, 5), places: plan.map((x) => x.to) };
   }));
   handle('bench:reveal', (p) => { if (target && String(p).startsWith(target)) shell.openPath(p); return true; });
   let keyMemo = null;

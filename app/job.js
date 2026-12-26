@@ -32,6 +32,7 @@ function compare(a, b) {
   if (both('mem')) add('Memory', `${a.mem} GB`, `${b.mem} GB`, b.mem > a.mem);
   return rows;
 }
+const missed = (r) => [...arr(r.bad), ...arr(r.left).map((x) => x.name)];
 // One plain line for each thing the app did. Returns '' when nothing changed.
 function actionText(ch, args, r) {
   const L = arr(r && r.results ? r.results : r), good = L.filter((x) => x && x.ok);
@@ -46,7 +47,8 @@ function actionText(ch, args, r) {
     case 'rb:empty': return 'Emptied the Recycle Bin';
     case 'startup:set': return `Turned ${args[1] ? 'on' : 'off'} ${(args[0] && args[0].name) || 'an app'} at startup`;
     case 'bench:install': { const x = good.filter((y) => !y.already); return x.length ? `Installed ${names(x.map((y) => y.name))}` : ''; }
-    case 'bench:backup': return r && r.files ? `Copied ${args[0]}'s files to another drive: ${r.files} files, ${gb(r.size)}${arr(r.bad).length ? `. Some didn't copy from ${r.bad.join(', ')}` : ''}` : '';
+    case 'bench:backup': return r && r.files ? `Copied ${args[0]}'s files to another drive: ${r.files} files, ${gb(r.size)}${missed(r).length ? `. Some didn't copy from ${missed(r).join(', ')}` : ''}` : '';
+    case 'bench:putBack': return r && r.files ? `Put back ${args[1]}'s files: ${r.files} files, ${gb(r.size)}${arr(r.bad).length ? `. Some didn't copy from ${r.bad.join(', ')}` : ''}` : '';
     case 'bench:encOff': return r && r.ok ? `Turned off encryption on ${r.drive}` : '';
     case 'bench:debloat': return 'Opened Win11Debloat';
     case 'bench:drvSave': return r ? `Saved ${n(r.count, 'driver')} to the PC Workbench drive` : '';

@@ -37,6 +37,7 @@
     { t: 'Set up Windows without a Microsoft account', v: 'usb', f: '#lcCard', k: 'local account bypass offline oobe shortcut' },
     { t: 'MemTest86+ and Rescuezilla', v: 'usb', f: '#rsCard', k: 'memory ram test rescue clone disk image boot stick' },
     { t: 'Back up files', v: 'backup', k: 'backup copy documents pictures photos desktop onedrive external drive save' },
+    { t: 'Put files back', v: 'backup', f: '#pbCard', k: 'restore backup return copy after wipe reset new pc documents pictures' },
     { t: 'BitLocker recovery key', v: 'keys', f: '#blCard', k: 'locked unlock 48-digit encrypted' },
     { t: 'Windows activation key', v: 'keys', f: '#wkCard', k: 'product license licence serial activate activated' },
     { t: 'Drive encryption', v: 'keys', f: '#enCard', k: 'bitlocker encrypt decrypt decrypting turn off device' },
