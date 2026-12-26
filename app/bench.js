@@ -10,6 +10,7 @@ const job = require('./job');
 const bk = require('./backup');
 const drivers = require('./drivers');
 const hw = require('./hwtest');
+const crashes = require('./crashes');
 const enc = require('./encrypt');
 const winkey = require('./winkey');
 const names = require('./names');
@@ -38,10 +39,12 @@ Read-Part 'Memory' { @(Get-CimInstance Win32_PhysicalMemory | ForEach-Object { @
 Read-Part 'Memory slots' { [int](Get-CimInstance Win32_PhysicalMemoryArray | Measure-Object MemoryDevices -Sum).Sum }
 '@@P Checking drives…'
 Read-Part 'Drives' { @(Get-PhysicalDisk | ForEach-Object { @{ name = $_.FriendlyName; health = "$($_.HealthStatus)"; size = [double]$_.Size; media = "$($_.MediaType)" } }) }
+Read-Part 'Drive wear' { @(Get-PhysicalDisk | ForEach-Object { $d = $_; $r = $d | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue; if ($r) { @{ name = [string]$d.FriendlyName; media = "$($d.MediaType)"; wear = $r.Wear; temp = $r.Temperature; hours = $r.PowerOnHours; bad = $r.ReadErrorsUncorrected } } }) }
 Read-Part 'Free space' { @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object { @{ id = $_.DeviceID; size = [double]$_.Size; free = [double]$_.FreeSpace } }) }
 Read-Part 'Drive errors' { Measure-Event @{ LogName = 'System'; ProviderName = 'disk'; Level = 1, 2, 3; StartTime = $since } }
 '@@P Looking for crashes…'
 Read-Part 'Blue screens' { Measure-Event @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WER-SystemErrorReporting'; Id = 1001; StartTime = $since } }
+Read-Part 'Crash codes' { @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WER-SystemErrorReporting'; Id = 1001; StartTime = $since } -MaxEvents 10 -ErrorAction SilentlyContinue | ForEach-Object { @{ at = (Format-Day $_.TimeCreated); text = [string]$_.Properties[0].Value } }) }
 Read-Part 'Sudden shutdowns' { Measure-Event @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 41; StartTime = $since } }
 Read-Part 'Devices' { @(Get-CimInstance Win32_PnPEntity -Filter 'ConfigManagerErrorCode <> 0' | ForEach-Object { @{ name = [string]$_.Name; code = [int]$_.ConfigManagerErrorCode } }) }
 '@@P Checking security…'
@@ -63,6 +66,11 @@ function findings(h, now = Date.now()) {
   const f = [];
   const add = (level, text, go) => f.push({ level, text, go: go || '' });
   for (const d of arr(h.Drives)) if (d.health && d.health !== 'Healthy') add('fix', `Drive "${d.name}" reports ${d.health}. Back up now, before any repair.`, 'backup');
+  for (const d of arr(h['Drive wear'])) {
+    if (d.wear >= 80 && d.wear <= 255) add(d.wear >= 100 ? 'fix' : 'check', `Drive "${d.name}" has used ${d.wear}% of its rated life.${d.wear >= 100 ? ' Back up now and plan to replace it.' : ' Keep a backup and plan ahead.'}`, 'backup');
+    if (d.bad > 0) add('fix', `Drive "${d.name}" couldn't read some data (${Number(d.bad).toLocaleString('en-US')} errors). Back up now, before any repair.`, 'backup');
+    if (d.temp >= (d.media === 'HDD' ? 55 : 70) && d.temp < 120) add('check', `Drive "${d.name}" is hot: ${d.temp} °C. Check the fans and vents.`);
+  }
   if (h['Drive errors'] > 0) add('check', `${h['Drive errors']} drive warnings in the last 30 days. Check it with CrystalDiskInfo and back up.`, 'tools');
   for (const v of arr(h['Free space'])) {
     if (!(v.size > 0)) continue;
@@ -71,7 +79,7 @@ function findings(h, now = Date.now()) {
   }
   const mem = h.Computer && h.Computer.mem;
   if (mem && mem / 1073741824 < 6) add('check', `Only ${gb(mem)} GB of memory. This is a likely cause of slowness. See Memory below for whether it can be upgraded.`);
-  if (h['Blue screens'] > 0) add('fix', `${h['Blue screens']} blue screens in the last 30 days. Open BlueScreenView before cleaning up.`, 'tools');
+  if (h['Blue screens'] > 0) { const s = crashes.summary(crashes.list(h['Crash codes'])); add('fix', `${h['Blue screens']} blue screen${h['Blue screens'] === 1 ? '' : 's'} in the last 30 days. ${s ? s.text : 'Open BlueScreenView before cleaning up.'}`, s ? s.go : 'tools'); }
   if (h['Sudden shutdowns'] > 0) add('check', `${h['Sudden shutdowns']} sudden shutdowns in the last 30 days. Check power, heat and battery.`);
   for (const d of arr(h.Devices)) add('check', d.code === 22 ? `Device turned off: ${d.name || 'Unknown device'}` : `Device problem: ${d.name || 'Unknown device'} (code ${d.code}). Usually a driver.`, d.code === 22 ? '' : 'drv');
   if (h['Microsoft Defender'] === false) {
@@ -88,13 +96,19 @@ function findings(h, now = Date.now()) {
   return f.sort((a, b) => (a.level === 'fix' ? 0 : 1) - (b.level === 'fix' ? 0 : 1));
 }
 
+// what the drive itself reports, when it does. Two drives with the same name can't be told apart, so they're left out.
+function wearText(h, d) {
+  const L = arr(h['Drive wear']).filter((x) => x.name === d.name), x = L[0]; if (L.length !== 1) return '';
+  return `${x.wear > 0 && x.wear <= 255 && d.media !== 'HDD' ? `, ${x.wear}% of its life used` : ''}${x.temp > 0 && x.temp < 120 ? `, ${x.temp} °C` : ''}${x.hours > 0 ? `, ${Number(x.hours).toLocaleString('en-US')} hours on` : ''}`;
+}
 function healthTables(h) {
   const form = { 8: 'DIMM (desktop, replaceable)', 12: 'SODIMM (laptop, usually replaceable)' };
-  const w = h.Windows || {}, c = h.Computer || {}, b = h.BIOS || {};
+  const w = h.Windows || {}, c = h.Computer || {}, b = h.BIOS || {}, blue = crashes.list(h['Crash codes']);
   return [
     { title: 'Computer', rows: [['Name', h.pc], ['Model', c.model && c.maker && !String(c.model).toLowerCase().startsWith(String(c.maker).toLowerCase()) ? `${c.maker} ${c.model}` : c.model], ['Processor', h.Processor], ['Graphics', arr(h.Graphics).join(', ')], ['Windows', w.caption ? `${w.caption} (build ${w.build})` : ''], ['BIOS', b.version ? `${b.version}${b.date ? `, ${b.date.slice(0, 10)}` : ''}` : ''], ['Last start', (w.boot || '').replace('T', ' ')]] },
     { title: 'Memory', rows: [['Slots', `${arr(h.Memory).length} used of ${h['Memory slots'] ?? '?'} reported`], ...arr(h.Memory).map((m) => [m.slot, `${gb(m.size)} GB, ${m.speed} MT/s, ${form[m.form] || 'may be built in, so check the model before buying'}`])] },
-    { title: 'Drives', rows: [...arr(h.Drives).map((d) => [d.name, `${gb(d.size)} GB ${d.media}, health: ${d.health}`]), ...arr(h['Free space']).filter((v) => v.size > 0).map((v) => [v.id, `${gb(v.free)} GB free of ${gb(v.size)} GB`])] },
+    { title: 'Drives', rows: [...arr(h.Drives).map((d) => [d.name, `${gb(d.size)} GB ${d.media}, health: ${d.health}${wearText(h, d)}`]), ...arr(h['Free space']).filter((v) => v.size > 0).map((v) => [v.id, `${gb(v.free)} GB free of ${gb(v.size)} GB`])] },
+    ...(blue.length ? [{ title: 'Blue screens', rows: blue.map((x) => [x.at.replace('T', ' ').slice(0, 16), `${x.name} (${x.code}): ${x.why}.`]) }] : []),
     { title: 'Startup programs', rows: [['Count', String(arr(h['Startup programs']).length)], ['Names', arr(h['Startup programs']).join(', ')]] },
   ];
 }

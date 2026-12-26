@@ -84,3 +84,13 @@ test('scripts', () => {
   const S = { HEALTH: b.HEALTH, LOCALD: require('../app/localacct').DRIVES, PCID: require('../app/names').PC_ID, WINKEY: require('../app/winkey').READ, ENC: require('../app/encrypt').READ, ENCOFF: require('../app/encrypt').offScript('C:', true, true), ENCALLOW: require('../app/encrypt').allowScript, BATTERY: require('../app/hwtest').BATTERY_PS, PART: b.healthPart(['Restore', 'Free space']), DRIVERS: require('../app/drivers').DRIVER_INFO, GPU: b.GPU_INFO, BITLOCKER: b.BITLOCKER, ...b.REPAIR_PS };
   for (const [k, v] of Object.entries(S)) { fs.writeFileSync(`/tmp/psb/${k}.ps1`, v); A.ok(Buffer.from(v, 'utf16le').toString('base64').length < 30000, k + ' too long for a command line'); }
 });
+test('blue screens and drive wear', () => {
+  const c = require('../app/crashes'), raw = (...L) => L.map((x) => ({ at: '2026-12-20T10:00:00', text: `0x${x} (0x0000000000041792, 0x0, 0x0, 0x0)` }));
+  A.equal(c.explain('0x0000001a (0x41792)').name, 'MEMORY_MANAGEMENT'); A.equal(c.explain('0x00000124').kind, 'hardware'); A.equal(c.explain('0x000001ff').name, 'Stop code'); A.equal(c.explain(''), null); A.equal(c.explain(null), null);
+  for (const [n, k] of Object.values(c.CODES)) A.ok(/^[A-Z_]+$/.test(n) && c.WHY[k], n);
+  let f = b.findings({ 'Blue screens': 2, 'Crash codes': raw('0000001a', '0000001a') })[0]; A.match(f.text, /^2 blue screens .* Each time was MEMORY_MANAGEMENT \(0x1A\)/); A.equal(f.go, 'repair');
+  f = b.findings({ 'Blue screens': 1, 'Crash codes': raw('00000116')[0] })[0]; A.match(f.text, /^1 blue screen in .* It was VIDEO_TDR_FAILURE/); A.equal(f.go, 'nv'); A.match(b.findings({ 'Blue screens': 3 })[0].text, /BlueScreenView/);
+  A.match(b.findings({ 'Blue screens': 3, 'Crash codes': raw('0000001a', '0000003b', '00000050') })[0].text, /codes differ/);
+  const wear = (o) => b.findings({ 'Drive wear': { name: 'X', media: 'SSD', ...o } }); A.equal(wear({ wear: 5, temp: 40 }).length, 0); A.equal(wear({ wear: 85 })[0].level, 'check'); A.equal(wear({ wear: 100 })[0].level, 'fix'); A.equal(wear({ bad: 3 })[0].level, 'fix'); A.match(wear({ temp: 75 })[0].text, /75/); A.equal(wear({ temp: 0, wear: null }).length, 0);
+  const t = b.healthTables({ Drives: { name: 'X', size: 1e12, media: 'SSD', health: 'Healthy' }, 'Drive wear': { name: 'X', wear: 5, temp: 41, hours: 8123 }, 'Crash codes': raw('0000001a') }); A.match(t.find((x) => x.title === 'Drives').rows[0][1], /5% of its life used, 41 °C, 8,123 hours on/); A.equal(t.find((x) => x.title === 'Blue screens').rows.length, 1);
+});
