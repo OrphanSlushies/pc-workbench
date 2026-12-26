@@ -1,3 +1,7 @@
+1.9.1
+- Fixes the app not opening at all on some PCs, such as ones using the built-in Administrator account.
+- This update downloads the full app once, about 150 MB. Later ones are small again.
+
 1.9.0
 - Name each PC, such as "Mom's laptop". Its reports, app lists, battery reports and Windows key go in a folder with that name, in date order.
 - Pick names you've used before from a list. The app points out likely typos, so you don't end up with two folders for the same PC.

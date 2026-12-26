@@ -11,6 +11,9 @@ const ASSETS = `https://github.com/${REPO}/releases/download/`;
 const small = (v) => `pc-workbench-update-v${v}.zip`;
 const full = (v) => `PC-Workbench-v${v}.zip`;
 
+// The exe has a build number of its own (resources/shell.txt), so a release can replace the exe even on the same Electron.
+function shellId(electron, resources) { let n = ''; try { n = fs.readFileSync(path.join(resources, 'shell.txt'), 'utf8').trim(); } catch { /* 1.9.0 and older */ } return /^\d+$/.test(n) ? `${electron}+${n}` : electron; }
+
 // Which file this copy needs: the small one, unless the release was built on a different Electron.
 function pickFile(info, version, electron) {
   if (!info || info.version !== version || !info.sha256) return null;
@@ -54,4 +57,4 @@ async function download(rel, { fetcher, dir, onProgress = () => {} }) {
   } catch (e) { await fs.promises.rm(part, { force: true }).catch(() => {}); throw e; }
 }
 
-module.exports = { hashFile, REPO, API, pickFile, latest, download, small, full };
+module.exports = { shellId, hashFile, REPO, API, pickFile, latest, download, small, full };

@@ -19,3 +19,8 @@ test('downloading', async () => {
   fs.writeFileSync(file, 'damaged'); await o.download(rel, { fetcher: f, dir }); A.equal(fs.readFileSync(file, 'utf8'), 'new app');
   fs.unlinkSync(file); await A.rejects(o.download(rel, { fetcher: web('v1.3.0', null, {}, Buffer.from('evil')), dir }), /checksum/); A.deepEqual(fs.readdirSync(dir), []);
 });
+test('exe build number', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sh-')); A.equal(o.shellId('45.8.2', d), '45.8.2'); fs.writeFileSync(path.join(d, 'shell.txt'), '2'); A.equal(o.shellId('45.8.2', d), '45.8.2+2');
+  A.equal(o.pickFile(info('1.9.1', '45.8.2+2'), '1.9.1', '45.8.2').name, 'PC-Workbench-v1.9.1.zip', 'older copies get the new exe'); A.equal(o.pickFile(info('1.9.1', '45.8.2+2'), '1.9.1', '45.8.2+2').name, 'pc-workbench-update-v1.9.1.zip');
+  const e = require('../app/elevate'); A.ok(e.highLevel('"Mandatory Label\\High Mandatory Level","Label","S-1-16-12288",""')); A.ok(!e.highLevel('"x","Label","S-1-16-8192",""')); A.ok(e.script("E:\\Mom's\\PC Workbench.exe").includes("'E:\\Mom''s\\PC Workbench.exe'"));
+});

@@ -1,4 +1,4 @@
-// Sets icon, version info and "run as administrator" manifest on the Windows exe.
+// Sets icon, version info and manifest on the Windows exe.
 const fs = require('fs');
 const ResEdit = require('resedit');
 const PELibrary = require('pe-library');
@@ -20,11 +20,11 @@ vi.setStringValues({ lang: 1033, codepage: 1200 }, {
   FileVersion: version, ProductVersion: version,
 });
 vi.outputToResourceEntries(res.entries);
-// manifest: require administrator
+// manifest: the app asks for administrator itself (app/elevate.js), because its sandboxed helpers use this exe too
 const man = res.entries.find((e) => e.type === 24);
 let xml = Buffer.from(man.bin).toString('utf8');
-if (/requestedExecutionLevel/.test(xml)) xml = xml.replace(/level="[^"]+"/, 'level="requireAdministrator"');
-else xml = xml.replace('</assembly>', '<trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="requireAdministrator" uiAccess="false"/></requestedPrivileges></security></trustInfo></assembly>');
+if (/requestedExecutionLevel/.test(xml)) xml = xml.replace(/level="[^"]+"/, 'level="asInvoker"');
+else xml = xml.replace('</assembly>', '<trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo></assembly>');
 man.bin = new TextEncoder().encode(xml).buffer;
 res.outputResource(exe);
 fs.writeFileSync(exePath, Buffer.from(exe.generate()));

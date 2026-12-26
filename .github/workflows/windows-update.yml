@@ -1,5 +1,5 @@
-# Opens an older release on real Windows and checks that it updates itself to the newest one.
-name: Windows self-update test
+# Builds the real package, opens it on real Windows, and checks that an older release updates itself to the newest one.
+name: Windows package test
 on:
   workflow_dispatch:
   push:
@@ -7,13 +7,45 @@ on:
 permissions:
   contents: read
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          curl -fsSL -o build/electron.zip https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-win32-x64.zip
+          (cd build/tools && npm ci --no-audit --no-fund)
+          build/build.sh; cat build/out/update.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: build/out/PC-Workbench-v*.zip
+          retention-days: 1
+  open:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: pkg
+      - run: |
+          Expand-Archive (Get-Item pkg/*.zip).FullName C:\wb
+          ./test/windows-open.ps1 'C:\wb\PC Workbench'
   update:
+    needs: open
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: |
+          $v = (Invoke-RestMethod https://api.github.com/repos/OrphanSlushies/pc-workbench/releases/latest).tag_name.TrimStart('v')
+          if ($v -ne (Get-Content app/package.json | ConvertFrom-Json).version) { Write-Host "start skipped: v$v is still the newest release"; exit 0 }
           curl.exe -fsSLo "$env:RUNNER_TEMP/old.zip" https://github.com/OrphanSlushies/pc-workbench/releases/download/v1.8.0/PC-Workbench-v1.8.0.zip
-          Expand-Archive "$env:RUNNER_TEMP/old.zip" "$env:RUNNER_TEMP/old"
-          $v = (Get-Content app/package.json | ConvertFrom-Json).version
-          node test/windows-update.js "$env:RUNNER_TEMP/old/PC Workbench" $v
+          Expand-Archive "$env:RUNNER_TEMP/old.zip" C:\wb
+          $env:__COMPAT_LAYER = 'RunAsInvoker' # 1.9.0 and older can't open under this machine's account without it
+          node test/windows-update.js 'C:\wb\PC Workbench' $v

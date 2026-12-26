@@ -1,7 +1,7 @@
 {
   "name": "pc-workbench",
   "productName": "PC Workbench",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Diagnose, repair, update and set up Windows PCs from one app.",
   "main": "main.js",
   "author": "OrphanSlushies",

@@ -1,4 +1,4 @@
-PC WORKBENCH v1.9.0
+PC WORKBENCH v1.9.1
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -37,6 +37,10 @@ UPDATES
 The app checks github.com/OrphanSlushies/pc-workbench each time it opens and
 updates itself. You can turn that off in Settings.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+1.9.1
+- Fixes the app not opening at all on some PCs, such as ones using the built-in Administrator account.
+- This update downloads the full app once, about 150 MB. Later ones are small again.
 
 1.9.0
 - Name each PC, such as "Mom's laptop". Its reports, app lists, battery reports and Windows key go in a folder with that name, in date order.

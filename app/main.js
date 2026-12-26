@@ -4,6 +4,7 @@ const cache = require('./cache');
 const bench = require('./bench');
 const online = require('./online');
 const iso = require('./iso');
+const elevate = require('./elevate');
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
@@ -723,8 +724,7 @@ $q2 = New-Object HK.RB+Q; $q2.cbSize = $q.cbSize; [void][HK.RB]::SHQueryRecycleB
 /* ───────────────────────── admin ───────────────────────── */
 
 async function isAdmin() {
-  const r = await runProc('net.exe', ['session']);
-  return r.code === 0;
+  return elevate.isElevated();
 }
 
 /* ───────────────────────── self-update ─────────────────────────
@@ -806,7 +806,7 @@ function onlineUpdate() {
   if (onlineBusy) return onlineBusy;
   onlineBusy = (async () => {
     const fetcher = (u, o) => net.fetch(u, o);
-    const rel = await online.latest({ fetcher, current: app.getVersion(), electron: process.versions.electron });
+    const rel = await online.latest({ fetcher, current: app.getVersion(), electron: online.shellId(process.versions.electron, process.resourcesPath) });
     if (!rel.newer) return { newer: false };
     send('update:online', { version: rel.version });
     let last = 0;
@@ -1098,7 +1098,8 @@ handle('cache:addDir', async () => {
 });
 handle('cache:removeDir', (dir) => { const st = loadSettings(); st.cacheDirs = (st.cacheDirs || []).filter((d) => d !== dir); saveSettings(st); return true; });
 
-if (process.env.HK_TEST) { /* test harness */ } else if (!app.requestSingleInstanceLock()) app.quit();
+if (process.env.HK_TEST) { /* test harness */ } else if (process.platform === 'win32' && app.isPackaged && !process.argv.includes('--elevated') && !elevate.isElevated()) elevate.ask({ app, BrowserWindow, dialog });
+else if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(() => { registerCacheProtocol(); createWindow(); });
