@@ -6,6 +6,7 @@ New-Item -ItemType Directory -Force C:\wbt, 'C:\ann docs', C:\Books | Out-Null; 
 Set-Content C:\Books\book.txt 'numbers'
 $sec | ConvertFrom-SecureString | Set-Content C:\wbt\pw.txt
 Set-Content C:\wbt\setup.cmd @'
+set USERPROFILE=C:\Users\ann
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders" /v Personal /t REG_EXPAND_SZ /d "C:\ann docs" /f
 mkdir "%USERPROFILE%\Desktop" "%USERPROFILE%\Pictures\Trip" "%USERPROFILE%\Projects" "C:\ann docs\Taxes"
 echo desk> "%USERPROFILE%\Desktop\a.txt"
