@@ -1,3 +1,7 @@
+1.10.0
+- New Disk space page, from PC Housekeeping. Scan a drive or folder and see what fills it as a ring chart, a list and a file types chart. Click a folder to go inside it.
+- Show any item in File Explorer or move it to the Recycle Bin. Windows, everyone's main folders and the PC Workbench folder are protected, and it warns before touching synced folders like OneDrive.
+
 1.9.1
 - Fixes the app not opening at all on some PCs, such as ones using the built-in Administrator account.
 - This update downloads the full app once, about 150 MB. Later ones are small again.

@@ -42,6 +42,7 @@ function actionText(ch, args, r) {
     case 'bench:intelGet': return `Opened the Intel ${args[1] || ''} graphics driver installer`.replace('  ', ' ');
     case 'drv:intel': return 'Installed Intel Driver & Support Assistant';
     case 'junk:clean': case 'temp:clear': { const f = L.reduce((s, x) => s + ((x && x.freed) || 0), 0); return f > 1e6 ? `Cleaned up ${gb(f)} of junk files`.replace('0.0 GB', `${Math.round(f / 1048576)} MB`) : ''; }
+    case 'disk:trash': return r && r.name ? `Moved ${r.name} to the Recycle Bin (${r.size > 1e8 ? gb(r.size) : `${Math.max(1, Math.round(r.size / 1048576))} MB`})` : '';
     case 'rb:empty': return 'Emptied the Recycle Bin';
     case 'startup:set': return `Turned ${args[1] ? 'on' : 'off'} ${(args[0] && args[0].name) || 'an app'} at startup`;
     case 'bench:install': { const x = good.filter((y) => !y.already); return x.length ? `Installed ${names(x.map((y) => y.name))}` : ''; }

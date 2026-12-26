@@ -15,6 +15,7 @@
     <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="6.5" y="3" width="11" height="18" rx="5.5"/><path d="M12 7v3"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
     <symbol id="i-drop" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-pie" viewBox="0 0 24 24"><path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></symbol>
     <symbol id="i-guide" viewBox="0 0 24 24"><path d="m4 6 1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17"/><path d="M12 6h8M12 12h8M12 18h8"/></symbol>
     <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.5-7 5 14 2.5-7h4"/></symbol>
     <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 5.6L3 17.6 6.4 21l5.7-5.7a4.5 4.5 0 0 0 5.6-6l-2.9 2.9-2.8-.7-.7-2.8z"/></symbol>
@@ -80,6 +81,7 @@
       <button class="nav" data-view="apps"><svg class="i"><use href="#i-apps"/></svg>Installed apps</button>
       <button class="nav" data-view="startup"><svg class="i"><use href="#i-power"/></svg>Startup apps</button>
       <button class="nav" data-view="clean"><svg class="i"><use href="#i-broom"/></svg>Clean up</button>
+      <button class="nav" data-view="disk"><svg class="i"><use href="#i-pie"/></svg>Disk space</button>
       <button class="nav" data-view="cache"><svg class="i"><use href="#i-image"/></svg>Cache viewer</button>
       <div class="sp"></div>
       <button class="nav" id="settingsBtn"><svg class="i"><use href="#i-gear"/></svg>Settings</button>
@@ -325,6 +327,27 @@
         </div>
       </section>
 
+      <!-- Disk space (WinDirStat-style) -->
+      <section class="view" id="v-disk">
+        <div class="glass head">
+          <div class="titles"><h1>Disk space</h1><span class="sub" id="dsSub">Pick a drive to see what's using the space</span></div>
+          <div class="grow"></div>
+          <button class="btn hidden" id="dsStop"><svg class="i"><use href="#i-x"/></svg>Stop</button>
+          <button class="btn" id="dsPick"><svg class="i"><use href="#i-folder"/></svg>Scan a folder</button>
+        </div>
+        <div class="glass toolbar ds-tools">
+          <button class="btn sm ghost" id="dsUp" disabled title="Up a folder">▲ Up</button>
+          <div class="ds-crumbs" id="dsCrumbs"><span class="muted small">Nothing scanned yet</span></div>
+          <div class="grow"></div>
+          <select id="dsSort"><option value="size">Biggest first</option><option value="name">By name</option><option value="files">Most files</option></select>
+        </div>
+        <div class="ds-drives" id="dsDrives"></div>
+        <div class="glass prog hidden" id="dsProg"><div class="top"><span class="lbl">Scanning</span><span class="nums"></span></div><div class="bar indet"><div class="fill"></div></div><div class="line"></div></div>
+        <div class="glass card ds-main hidden" id="dsMain"><div class="ds-chart" id="dsChart"></div><div class="ds-list" id="dsList"></div></div>
+        <div class="glass ds-types hidden" id="dsTypes"></div>
+        <p class="muted small ds-note">Files that are only online, such as in OneDrive, don't count. The Windows folder can look a few GB bigger than it is, because Windows lists some files twice.</p>
+      </section>
+
       <!-- Cache viewer (CacheMonkey-style) -->
       <section class="view" id="v-cache">
         <div class="glass head">
@@ -444,5 +467,6 @@
   <script src="guide-steps.js"></script>
   <script src="guide.js"></script>
   <script src="hwtest.js"></script>
+  <script src="disk.js"></script>
 </body>
 </html>
