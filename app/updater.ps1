@@ -88,10 +88,10 @@ Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 Start-Process -FilePath $exe
 if ($watch) {
     # up to 3 minutes for a slow PC, or 20 seconds with the app not running at all
-    $gone = 0
-    for ($i = 0; $i -lt 180 -and $gone -lt 20 -and (Test-Path -LiteralPath $opening); $i++) {
+    $all = [Diagnostics.Stopwatch]::StartNew(); $gone = [Diagnostics.Stopwatch]::StartNew()
+    while ($all.Elapsed.TotalSeconds -lt 180 -and $gone.Elapsed.TotalSeconds -lt 20 -and (Test-Path -LiteralPath $opening)) {
         Start-Sleep -Seconds 1
-        if (Get-App) { $gone = 0 } else { $gone++ }
+        if (Get-App) { $gone.Restart() }
     }
     if (Test-Path -LiteralPath $opening) {
         Log "$Version did not open"

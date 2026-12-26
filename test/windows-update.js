@@ -38,12 +38,14 @@ const settings = () => { try { return JSON.parse(rd(inKit('Data', 'settings.json
     ok('a good update stays', went && version() === '99.0.0' && running() && fs.existsSync(inKit('Data', 'Previous', 'version.txt')), `${version()}, kept ${rd(inKit('Data', 'Previous', 'version.txt'))}`);
     await stop(); fs.rmSync(inKit('Updates', 'pc-workbench-update-v99.0.0.zip'), { force: true });
     const cmd = inKit('Go back to the last version.cmd'); execFileSync('cmd.exe', ['/d', '/c', cmd], { input: '\r\n\r\n\r\n', stdio: ['pipe', 'inherit', 'inherit'] });
-    ok('the Go back file works', version() === want, version()); start(); ok('the app opens after it and skips that version', await until(() => settings().skipVersion === '99.0.0', 60) && !fs.existsSync(cmd) && !fs.existsSync(inKit('Data', 'Previous')));
+    ok('the Go back file works', version() === want, version()); start(); ok('the app opens after it and skips that version', await until(() => settings().skipVersion === '99.0.0' && !fs.existsSync(cmd) && !fs.existsSync(inKit('Data', 'Previous')), 60));
     // the button in Settings
     await tryUpdate('99.1.0', () => {}); await until(() => !fs.existsSync(inKit('Data', 'opening.txt')), 90); await stop(); fs.rmSync(inKit('Updates', 'pc-workbench-update-v99.1.0.zip'), { force: true });
-    execFileSync('cmd.exe', ['/c', 'start', '', inKit('PC Workbench.exe'), '--remote-debugging-port=9333'], { stdio: 'ignore' }); await sleep(15000);
+    execFileSync('powershell.exe', ['-NoProfile', '-Command', `Start-Process '${inKit('PC Workbench.exe')}' -ArgumentList '--remote-debugging-port=9333'`], { stdio: 'ignore' });
     try {
-      const page = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((t) => t.type === 'page'), ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
+      let page; for (let i = 0; i < 60 && !page; i++) { await sleep(1000); try { page = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((t) => t.type === 'page'); } catch { /* starting */ } }
+      if (!page) throw new Error(`no page to test, running: ${running()}`);
+      await sleep(5000); const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
       const got = new Promise((r) => (ws.onmessage = (m) => r(JSON.parse(m.data).result.result.value)));
       ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { returnByValue: true, expression: "window.confirm=()=>true;const r=document.querySelector('#updBackRow');const s=!r.classList.contains('hidden')+' '+document.querySelector('#updBackVer').textContent;document.querySelector('#updBack').click();s" } }));
       const seen = await got; ok('the Go back button works', seen === `true ${want}` && await until(() => version() === want, 60) && await until(() => settings().skipVersion === '99.1.0', 60) && running(), `button: ${seen}, now ${version()}`);
