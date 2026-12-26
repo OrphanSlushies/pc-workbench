@@ -14,18 +14,25 @@
     $('#hlBox').innerHTML = loading('Checking this PC… about a minute.');
     const off = B.onProgress((l) => { const e = $('#hlBox .loading'); if (e) e.lastChild.textContent = l; });
     try {
-      health = await B.health(); if (window.WB.onHealth) window.WB.onHealth(health.raw);
+      paintHealth(await B.health());
+    } catch (e) { $('#hlBox').innerHTML = `<div class="glass card">${errBox(e.message)}</div>`; setTile('Hl', 'Error', e.message.slice(0, 80), 'bad'); }
+    off(); busy(btn, false); healthBusy = false;
+  }
+  const changes = (j) => { const R = j && j.rows ? j.rows : [], moved = R.filter((r) => r.before !== r.after); if (!moved.length && !(j && j.log.length)) return '';
+    return `<div class="glass card"><h3 class="wb-h">Before and after <span class="muted small">since ${esc(new Date(j.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</span></h3>${moved.length ? `<table class="tbl"><tbody>${moved.map((r) => `<tr><td class="pub wb-k">${esc(r.what)}</td><td>${esc(r.before)} → <b class="${r.good === true ? 'good' : r.good === false ? 'bad' : ''}">${esc(r.after)}</b></td></tr>`).join('')}</tbody></table>` : ''}${j.log.length ? `<div class="wb-row"><ul class="wb-log">${j.log.map((x) => `<li>${esc(x.text)}</li>`).join('')}</ul></div>` : ''}<div class="wb-row"><span class="grow muted small">Included in the saved report.</span><button class="btn sm ghost" id="hlNew">Start a new comparison</button></div></div>`; };
+  function paintHealth(r) {
+      health = r; if (window.WB.onHealth) window.WB.onHealth(health.raw);
       const f = health.findings, fix = f.filter((x) => x.level === 'fix').length;
       $('#hlBox').innerHTML = `<div class="glass card wb-find">${f.length ? f.map((x) => `<div class="wb-row"><span class="badge ${x.level === 'fix' ? 'bad' : 'warn'}">${x.level === 'fix' ? 'Fix' : 'Check'}</span><span class="grow">${esc(x.text)}</span>${x.go ? `<button class="btn sm" data-goto="${x.go}">Open page</button>` : ''}</div>`).join('')
-        : `<div class="empty">${icon('check')}<div class="big">No problems found</div><div>In the items checked.</div></div>`}${health.unread.length ? `<div class="wb-row muted small">Couldn't read: ${esc(health.unread.join(', '))}</div>` : ''}</div>${
+        : `<div class="empty">${icon('check')}<div class="big">No problems found</div><div>In the items checked.</div></div>`}${health.unread.length ? `<div class="wb-row muted small">Couldn't read: ${esc(health.unread.join(', '))}</div>` : ''}</div>${changes(health.job)}${
         health.tables.map((t) => `<div class="glass card"><h3 class="wb-h">${esc(t.title)}</h3><table class="tbl"><tbody>${t.rows.map((r) => `<tr><td class="pub wb-k">${esc(r[0])}</td><td>${esc(r[1] || '—')}</td></tr>`).join('')}</tbody></table></div>`).join('')}`;
       $$('#hlBox [data-goto]').forEach((b) => b.addEventListener('click', () => show(b.dataset.goto)));
       $('#hlSave').disabled = false;
       setTile('Hl', f.length ? plural(f.length, 'item') : 'Looks good', fix ? `${fix} to fix now` : f.length ? 'Worth a look' : 'No problems found', fix ? 'bad' : f.length ? 'warn' : 'good');
       setBadge('Hl', f.length, fix > 0);
-    } catch (e) { $('#hlBox').innerHTML = `<div class="glass card">${errBox(e.message)}</div>`; setTile('Hl', 'Error', e.message.slice(0, 80), 'bad'); }
-    off(); busy(btn, false); healthBusy = false;
+      const nw = $('#hlNew'); if (nw) nw.addEventListener('click', async () => { if (!confirm('Start a new comparison from how this PC is now? The list of what was done is cleared.')) return; health.job = await B.jobNew(); paintHealth(health); });
   }
+  const recheck = async (parts) => { if (!health) return checkHealth(); paintHealth(await B.recheck(parts)); };
   $('#hlRun').addEventListener('click', checkHealth);
   $('#hlSave').addEventListener('click', async () => { try { toast('Saved ' + (await B.report())); } catch (e) { toast(e.message); } });
 
@@ -126,6 +133,44 @@
     busy($('#blShow'), false);
   });
 
+  /* ── drivers kept on this drive ── */
+  let drv = null, drvBusy = false;
+  const when = (t) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  async function drvState() { try { drv = await B.drvState(); } catch { drv = null; } window.WB.drv = drv; paintDrv(); return drv; }
+  function paintDrv() {
+    const d = drv, el = $('#dkBox'); if (!d) { el.innerHTML = '<div class="wb-row muted">Checking the drivers saved on this drive…</div>'; return; }
+    const row = (t, sub, btn) => `<div class="wb-row"><div class="grow"><b>${t}</b><div class="muted small">${sub}</div></div>${btn}</div>`;
+    el.innerHTML = (d.missing ? row(`${plural(d.missing, 'device')} without a working driver`, d.fits.length ? `A saved driver may fit: ${esc(d.fits.join(', '))}` : `Nothing saved here fits ${esc(d.none.slice(0, 4).join(', '))}. Unpack a driver into the Drivers folder and check again.`, d.fits.length ? '<button class="btn sm primary" data-d="fix">Install saved drivers</button>' : '<button class="btn sm ghost" data-d="again">Check again</button>') : '')
+      + (d.intel && d.wifi ? row("Intel's Wi-Fi installer is on this drive", 'This PC has an Intel network device with no driver. It works without internet.', '<button class="btn sm primary" data-d="run">Open it</button>') : '')
+      + row("Save this PC's drivers", d.saved ? `Saved ${when(d.saved.at)}: ${plural(d.saved.count, 'driver')}, ${fmtBytes(d.saved.size)}` : 'Do this before erasing Windows. Wi-Fi and everything else can then be put back without internet.', `<button class="btn sm" data-d="save">${d.saved ? 'Save again' : 'Save'}</button>`)
+      + (d.mine ? row('Put saved drivers back', `From ${esc(d.mine.pc)}, the same model, saved ${when(d.mine.at)}. For a fresh Windows install.`, '<button class="btn sm" data-d="back">Put back</button>') : '')
+      + row('Wi-Fi driver for Intel cards', d.wifi ? `Saved: ${esc(d.wifi)}` : 'Covers most Intel Wi-Fi cards. About 65 MB.', `<button class="btn sm ghost" data-d="wifi">${d.wifi ? 'Check for a newer one' : 'Download'}</button>`)
+      + `<div class="wb-row"><span class="grow small muted" id="dkMsg">${d.sets.length ? `${plural(d.sets.length, 'PC')} saved on this drive` : ''}</span><button class="btn sm ghost" data-d="folder">Open Drivers folder</button></div>`;
+    $$('#dkBox [data-d]').forEach((b) => { b.disabled = drvBusy; b.addEventListener('click', () => drvDo(b.dataset.d)); });
+  }
+  const after = (r) => (r.left ? `${r.fixed} fixed, ${r.left} still without a driver.` : 'Every device has a driver now.') + (r.restart ? ' Restart to finish.' : '');
+  async function drvDo(what) {
+    const DO = {
+      folder: () => B.folder('Drivers'), again: async () => {}, run: () => B.wifiRun(),
+      fix: async () => after(await B.drvFix()),
+      save: async () => { const r = await B.drvSave(); return `Saved ${plural(r.count, 'driver')} (${fmtBytes(r.size)})`; },
+      back: async () => after(await B.drvBack()),
+      wifi: async () => { const r = await B.wifiGet(); return r.already ? `Already the newest (${r.version})` : `Saved Intel Wi-Fi ${r.version}`; },
+    };
+    if (what === 'back' && !confirm(`Install the drivers saved from ${drv.mine.pc} on this PC? Windows skips any that don't fit.`)) return;
+    if (what === 'folder') return DO.folder();
+    drvBusy = true; $$('#dkBox button').forEach((b) => (b.disabled = true)); $('#dkMsg').textContent = 'Working…';
+    const off = B.onProgress((l) => { const m = $('#dkMsg'); if (m) m.textContent = l; });
+    let msg = ''; try { msg = await DO[what](); } catch (e) { msg = e.message; }
+    off(); drvBusy = false; await drvState(); if (typeof msg === 'string' && msg) { toast(msg); const m = $('#dkMsg'); if (m) m.textContent = msg; }
+  }
+
+  /* ── graphics driver won't install ── */
+  $('#ddHow').addEventListener('click', () => window.WB.howTo('Display Driver Uninstaller'));
+  $('#ddKey').addEventListener('click', () => show('backup'));
+  $('#ddFind').addEventListener('click', () => { show('tools'); window.WB.findOn('Display Driver Uninstaller'); });
+  $('#ddSafe').addEventListener('click', async () => { if (!confirm('Restart into the recovery menu now? Save your work, and have the BitLocker key ready if the drive is encrypted.\n\nThen choose Troubleshoot > Advanced options > Startup Settings > Restart, and press 4 for Safe Mode.')) return; try { await B.repair('recovery'); } catch (e) { toast(e.message); } });
+
   /* ── tools ── */
   let tools = null;
   async function loadTools() {
@@ -225,13 +270,14 @@
   $('#drMine').addEventListener('change', async (e) => { await B.driveMine(e.target.checked); paintDrive(); });
   paintDrive();
 
-  window.WB.checkGpu = checkGpu; window.WB.checkHealth = checkHealth;
+  window.WB.checkGpu = checkGpu; window.WB.checkHealth = checkHealth; window.WB.recheck = recheck; window.WB.drvState = drvState;
   window.WB.onShow = (v) => {
     if (v === 'overview') paintDrive();
     if (v === 'repair' && !repairsShown) loadRepairs();
     if (v === 'backup') loadBackup();
     if (v === 'tools' && !tools) loadTools();
     if (v === 'setup') { loadSetup(); paintCopy(); }
+    if (v === 'drv' && !drvBusy) { paintDrv(); if (!drv) drvState(); }
     if (v === 'nv' && !$('#nvBox').innerHTML) checkGpu();
   };
 })();

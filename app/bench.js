@@ -6,6 +6,8 @@ const os = require('os');
 const { cmpVer, cleanLine } = require('./lib');
 const { hashFile } = require('./online');
 const iso = require('./iso');
+const job = require('./job');
+const drivers = require('./drivers');
 
 const psStr = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
@@ -15,7 +17,7 @@ const gb = (n, d = 0) => (Number(n) / 1073741824).toFixed(d);
 /* ───────────────────────── health check (read only) ───────────────────────── */
 const HEALTH = `
 $h = @{}; $un = New-Object System.Collections.ArrayList
-function Read-Part($n, [scriptblock]$b) { try { $h[$n] = & $b } catch { [void]$un.Add($n) } }
+function Read-Part($n, [scriptblock]$b) { if ($only -and $only -notcontains $n) { return }; try { $h[$n] = & $b } catch { [void]$un.Add($n) } }
 function Format-Day($x) { if ($x) { ([datetime]$x).ToString('yyyy-MM-ddTHH:mm:ss') } else { '' } }
 function Measure-Event($f) { try { @(Get-WinEvent -FilterHashtable $f -ErrorAction Stop).Count } catch { if ($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*') { 0 } else { throw } } }
 $since = (Get-Date).AddDays(-30)
@@ -91,10 +93,20 @@ function healthTables(h) {
   ];
 }
 
-function reportHtml(h, version, when = new Date()) {
-  const css = 'body{font:15px/1.5 "Segoe UI",Arial,sans-serif;max-width:900px;margin:32px auto;padding:0 16px;color:#1b2430}h1{margin-bottom:0}h2{margin:28px 0 8px;font-size:18px}table{border-collapse:collapse;width:100%}td{border-top:1px solid #dde3ea;padding:6px 8px 6px 0;vertical-align:top;word-break:break-word}td:first-child{width:34%;color:#55616f}.f{padding:8px 12px;margin:6px 0;border-radius:6px}.fix{background:#fde4e1}.check{background:#fff1cf}.good{background:#def3e4}@media print{body{margin:0}}';
+// $only limits the check to the parts a guide step needs, so a recheck takes seconds
+const healthPart = (parts) => `$only = @(${parts.map(psStr).join(',')})\n` + HEALTH;
+const PARTS = [...HEALTH.matchAll(/^Read-Part '([^']+)'/gm)].map((m) => m[1]);
+
+function changesHtml(j) {
+  if (!j || !(j.rows || []).length) return '';
+  const day = (t) => esc(new Date(t).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }));
+  return `<h2>Before and after</h2><table><tr><td></td><td><b>${day(j.at)}</b></td><td><b>Now</b></td></tr>${j.rows.map((r) => `<tr><td>${esc(r.what)}</td><td>${esc(r.before)}</td><td${r.good === true ? ' class="up"' : r.good === false ? ' class="down"' : ''}>${esc(r.after)}</td></tr>`).join('')}</table>${
+    j.log.length ? `<h2>What was done</h2><ul>${j.log.map((x) => `<li>${day(x.at)}: ${esc(x.text)}</li>`).join('')}</ul>` : ''}`;
+}
+function reportHtml(h, version, when = new Date(), j = null) {
+  const css = 'body{font:15px/1.5 "Segoe UI",Arial,sans-serif;max-width:900px;margin:32px auto;padding:0 16px;color:#1b2430}h1{margin-bottom:0}h2{margin:28px 0 8px;font-size:18px}table{border-collapse:collapse;width:100%}td{border-top:1px solid #dde3ea;padding:6px 8px 6px 0;vertical-align:top;word-break:break-word}td:first-child{width:34%;color:#55616f}.f{padding:8px 12px;margin:6px 0;border-radius:6px}.fix{background:#fde4e1}.check{background:#fff1cf}.good{background:#def3e4}.up{color:#157347;font-weight:600}.down{color:#b3261e;font-weight:600}@media print{body{margin:0}}';
   const f = findings(h), un = arr(h.unread);
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PC health report</title><style>${css}</style></head><body><h1>PC health report</h1><p>${esc(h.pc)}, ${esc(when.toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' }))}</p><h2>What needs attention</h2>${
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PC health report</title><style>${css}</style></head><body><h1>PC health report</h1><p>${esc(h.pc)}, ${esc(when.toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' }))}</p>${changesHtml(j)}<h2>${j && j.log.length ? 'What still needs attention' : 'What needs attention'}</h2>${
     f.length ? f.map((x) => `<div class="f ${x.level}"><b>${x.level === 'fix' ? 'Fix' : 'Check'}</b>: ${esc(x.text)}</div>`).join('') : '<div class="f good">No problems found in the items checked.</div>'}${
     un.length ? `<p>Could not read: ${esc(un.join(', '))}.</p>` : ''}${
     healthTables(h).map((t) => `<h2>${esc(t.title)}</h2><table>${t.rows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`).join('')}<p>PC Workbench ${esc(version)}. This check changed no settings on the PC.</p></body></html>`;
@@ -298,16 +310,39 @@ function register(ctx) {
   };
   const stream = (ch) => (line) => { const l = cleanLine(String(line).replace(/\0/g, '')); if (l) send(ch, l); };
 
+  /* before and after, kept per PC in the Data folder */
+  const pcName = () => safeName(os.hostname()) || 'PC';
+  const jobFile = () => path.join(kit, 'Data', 'PCs', `${pcName()}.json`);
+  const JOB_DAYS = 30;
+  let jobMemo = null;
+  const loadJob = async () => { if (!jobMemo) { try { jobMemo = JSON.parse(await fsp.readFile(jobFile(), 'utf8')); } catch { jobMemo = null; } } if (!jobMemo || !Array.isArray(jobMemo.log) || Date.now() - jobMemo.at > JOB_DAYS * 864e5) jobMemo = { at: Date.now(), before: null, log: [] }; return jobMemo; };
+  const saveJob = async () => { try { await fsp.mkdir(path.dirname(jobFile()), { recursive: true }); await fsp.writeFile(jobFile(), JSON.stringify(jobMemo)); } catch { /* read-only drive */ } };
+  const jobView = async () => { const j = await loadJob(); return { at: j.at, log: j.log, rows: j.before && lastHealth ? job.compare(j.before, job.snapshot(lastHealth)) : [] }; };
+  const note = async (ch, args, res) => { let t = ''; try { t = job.actionText(ch, args, res); } catch { /* not worth failing over */ } if (ch === 'bench:repair' && res && res.ok !== false) t = `Ran "${(REPAIRS.find((r) => r.id === args[0]) || { name: args[0] }).name}"`; if (!t) return; const j = await loadJob(); j.log.push({ at: Date.now(), text: t }); if (j.log.length > 300) j.log.shift(); await saveJob(); };
+  const healthView = async (h) => ({ findings: findings(h), tables: healthTables(h), unread: arr(h.unread), pc: h.pc, raw: h, job: await jobView() });
+  handle('bench:pc', () => os.hostname());
+  handle('bench:job', jobView);
+  handle('bench:jobNew', async () => { jobMemo = { at: Date.now(), before: lastHealth ? job.snapshot(lastHealth) : null, log: [] }; await saveJob(); return jobView(); });
   handle('bench:health', async () => {
     const h = await runPs(HEALTH, (l) => send('bench:progress', l));
     lastHealth = h;
-    return { findings: findings(h), tables: healthTables(h), unread: arr(h.unread), pc: h.pc, raw: h };
+    const j = await loadJob(); if (!j.before) { j.before = job.snapshot(h); await saveJob(); }
+    return healthView(h);
+  });
+  handle('bench:recheck', async (parts) => {
+    const want = arr(parts).filter((p) => PARTS.includes(p));
+    if (!lastHealth) throw new Error('Run the health check first.');
+    const h = await runPs(healthPart(want.length ? want : ['Internet']));
+    const bad = arr(h.unread); delete h.unread;
+    const old = { ...lastHealth }; for (const p of want) delete old[p];
+    lastHealth = { ...old, ...h, unread: [...arr(old.unread).filter((x) => !want.includes(x)), ...bad] };
+    return healthView(lastHealth);
   });
   handle('bench:report', async () => {
     if (!lastHealth) throw new Error('Run the health check first.');
     const d = new Date(), p = (n) => String(n).padStart(2, '0');
     const file = path.join(await ensure('Reports'), `${safeName(lastHealth.pc)}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.html`);
-    await fsp.writeFile(file, reportHtml(lastHealth, version));
+    await fsp.writeFile(file, reportHtml(lastHealth, version, new Date(), await jobView()));
     const e = await shell.openPath(file); if (e) throw new Error(e);
     return file;
   });
@@ -433,7 +468,69 @@ function register(ctx) {
   const mine = async () => (await walk(dir('My Apps'), 2)).filter((f) => /\.(exe|msi|bat|cmd|lnk)$/i.test(f)).map((f) => path.relative(dir('My Apps'), f));
   handle('bench:mine', mine);
   handle('bench:mineOpen', async (rel) => { if (!(await mine()).includes(rel)) throw new Error('That file is gone.'); const e = await shell.openPath(path.join(dir('My Apps'), rel)); if (e) throw new Error(e); return true; });
-  handle('bench:folder', async (n) => { if (!['My Apps', 'Reports', 'Tools', 'Windows ISO', 'Installers'].includes(n)) throw new Error('Unknown folder'); await shell.openPath(await ensure(n)); return true; });
+  handle('bench:folder', async (n) => { if (!['My Apps', 'Reports', 'Tools', 'Windows ISO', 'Installers', 'Drivers'].includes(n)) throw new Error('Unknown folder'); await shell.openPath(await ensure(n)); return true; });
+
+  /* drivers kept on this drive */
+  const DRV = 'Drivers';
+  const wifiFile = async () => { try { return (await fsp.readdir(dir(DRV))).filter((x) => drivers.WIFI_FILE.test(x)).sort((a, b) => cmpVer(b.match(drivers.WIFI_FILE)[1], a.match(drivers.WIFI_FILE)[1]))[0] || ''; } catch { return ''; } };
+  const drvInfo = async () => { const i = await runPs(drivers.DRIVER_INFO), list = await drivers.sets(dir(DRV)); return { i, list }; };
+  handle('bench:drvState', async () => {
+    const { i, list } = await drvInfo(), missing = arr(i.missing);
+    const m = missing.length ? drivers.match(missing, await drivers.library(dir(DRV))) : { fits: [], none: [], files: [] };
+    const intel = missing.some((d) => /network|wireless|wi-?fi|wlan/i.test(d.name || '') && arr(d.ids).some((x) => /VEN_8086/i.test(x)));
+    return { missing: missing.length, fits: m.fits, none: m.none, sets: list, mine: list.find((s) => drivers.sameModel(s, i)) || null, saved: list.find((s) => s.pc === i.pc && drivers.sameModel(s, i)) || null, wifi: await wifiFile(), intel };
+  });
+  handle('bench:drvSave', once('Driver backup', async () => {
+    const { i } = await drvInfo(), root = await ensure(DRV);
+    const name = safeName(`${i.model || i.maker || 'PC'} ${i.pc}`).trim().slice(0, 80), end = path.join(root, name), part = end + '.part';
+    const s = await fsp.statfs(root); if (Number(s.bavail) * Number(s.bsize) < 3e9) throw new Error('Needs at least 3 GB free on this drive.');
+    await fsp.rm(part, { recursive: true, force: true }); await fsp.mkdir(part);
+    try {
+      send('bench:progress', 'Copying drivers. This can take a few minutes.');
+      const r = await runProc('pnputil.exe', ['/export-driver', '*', part], {}, stream('bench:progress'));
+      const count = (await drivers.library(part)).length;
+      if (r.code !== 0 || !count) throw new Error(count ? `Some drivers didn't copy (code ${r.code}). Check there's enough room and try again.` : "There were no added drivers to copy, or Windows wouldn't copy them.");
+      const size = (await measure(part)).size;
+      await fsp.writeFile(path.join(part, 'info.json'), JSON.stringify({ pc: i.pc, maker: i.maker, model: i.model, at: Date.now(), count, size }));
+      await fsp.rm(end, { recursive: true, force: true }); await fsp.rename(part, end);
+      return { folder: name, count, size };
+    } catch (e) { await fsp.rm(part, { recursive: true, force: true }).catch(() => {}); throw e; }
+  }));
+  // 0 done, 3010 done and needs a restart, 259 nothing here is better than what's installed
+  const added = (code) => code === 0 || code === 3010;
+  handle('bench:drvFix', once('Driver install', async () => {
+    const { i } = await drvInfo(), m = drivers.match(i.missing, await drivers.library(dir(DRV)));
+    if (!m.files.length) throw new Error('No saved driver fits the devices that need one.');
+    let restart = false; const bad = [];
+    for (const f of m.files) { send('bench:progress', `Installing ${path.basename(f)}`); const r = await runProc('pnputil.exe', ['/add-driver', f, '/install']); if (r.code === 3010) restart = true; if (!added(r.code) && r.code !== 259) bad.push(path.basename(f)); }
+    const left = arr((await drvInfo()).i.missing).length, before = arr(i.missing).length;
+    return { ok: left < before || restart, fixed: Math.max(0, before - left), left, restart, bad };
+  }));
+  handle('bench:drvBack', once('Driver install', async () => {
+    const { i, list } = await drvInfo(), s = list.find((x) => drivers.sameModel(x, i));
+    if (!s) throw new Error('No saved drivers from this model of PC.');
+    const r = await runProc('pnputil.exe', ['/add-driver', path.join(dir(DRV), s.folder, '*.inf'), '/subdirs', '/install'], {}, stream('bench:progress'));
+    if (!added(r.code) && r.code !== 259) throw new Error(`Some drivers didn't install (code ${r.code}). Restart, then check again.`);
+    const left = arr((await drvInfo()).i.missing).length;
+    return { ok: true, left, fixed: Math.max(0, arr(i.missing).length - left), restart: r.code === 3010, bad: [] };
+  }));
+  handle('bench:wifiGet', once('Wi-Fi driver download', async () => {
+    const w = drivers.parseWifi(await getText(fetcher, drivers.WIFI_PAGE)); if (!w) throw new Error("Couldn't find the driver on Intel's page.");
+    const have = await wifiFile(); if (have && cmpVer(have.match(drivers.WIFI_FILE)[1], w.version) >= 0) return { version: w.version, already: true };
+    const root = await ensure(DRV), file = path.basename(w.url);
+    await download(w.url, file, /O="?Intel Corporation/i, { dir: root, open: false });
+    if (have) await fsp.rm(path.join(root, have), { force: true });
+    return { version: w.version };
+  }, 'drive'));
+  handle('bench:wifiRun', async () => { const f = await wifiFile(); if (!f) throw new Error("Intel's Wi-Fi driver isn't saved on this drive."); const e = await shell.openPath(path.join(dir(DRV), f)); if (e) throw new Error(e); return true; });
+
+  /* a plain list of installed apps, to look at after an erase */
+  handle('bench:appList', async (lines) => {
+    const L = arr(lines).map((x) => String(x).replace(/[\r\n]+/g, ' ')).filter(Boolean); if (!L.length) throw new Error('No apps were found.');
+    const file = path.join(await ensure('Reports'), `${pcName()}-apps.txt`);
+    await fsp.writeFile(file, `Apps on ${os.hostname()}, ${new Date().toLocaleDateString('en-US', { dateStyle: 'long' })}\r\n\r\n${L.join('\r\n')}\r\n`);
+    return { file, count: L.length };
+  });
 
   /* Windows 11 ISO */
   const ISO = 'Windows ISO', isoSay = (x) => send('bench:iso', x);
@@ -578,7 +675,7 @@ function register(ctx) {
   });
   // when the app opens: only on the owner's own PCs, at most once a day
   const autoDrive = async () => { const s = await driveState(); if (s.mine && !s.busy && s.count && Date.now() - s.at > 20 * 3600e3) await updateDrive(); };
-  return { updateDebloat, autoDrive };
+  return { updateDebloat, autoDrive, note };
 }
 
-module.exports = { register, HEALTH, GPU_INFO, BITLOCKER, REPAIRS, REPAIR_PS, findings, healthTables, reportHtml, intelLine, parseIntel, parseAmdPage, parseAmdList, amdCheck, intelCheck, goodTarget, pickExes, wingetDownloadArgs, appDownloadArgs, withNeeds, firstVersion, measure };
+module.exports = { register, healthPart, PARTS, HEALTH, GPU_INFO, BITLOCKER, REPAIRS, REPAIR_PS, findings, healthTables, reportHtml, intelLine, parseIntel, parseAmdPage, parseAmdList, amdCheck, intelCheck, goodTarget, pickExes, wingetDownloadArgs, appDownloadArgs, withNeeds, firstVersion, measure };

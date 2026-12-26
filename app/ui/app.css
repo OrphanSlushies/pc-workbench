@@ -408,7 +408,7 @@ html[data-ui="clean"] .dd-menu { background: var(--solid); border-color: var(--c
 .gd-step ol, .gd-how { margin: 0; padding-left: 22px; } .gd-step li, .gd-how li { margin: 7px 0; line-height: 1.5; }
 .gd-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; } .gd .grow { flex: 1; }
 .gd-det { font-size: 15px; margin: 4px 0 14px; }
-.gd-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gd-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .gd-card { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 16px; border-radius: 14px; border: 1px solid var(--btn-edge, rgba(255,255,255,.16)); background: var(--hover); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .gd-card:hover, .gd-card.rec { border-color: var(--accent); } .gd-card b { font-size: 16px; }
 #gdBack { position: fixed; right: 26px; bottom: 22px; z-index: 30; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
@@ -416,3 +416,6 @@ html[data-ui="clean"] .dd-menu { background: var(--solid); border-color: var(--c
 #howModal { width: min(560px, 92vw); }
 @media (max-width: 980px) { .gd { grid-template-columns: 1fr; } .gd-list { flex-direction: row; flex-wrap: wrap; } .gd-i span:last-child { display: none; } .gd-pick { grid-template-columns: 1fr; } }
 body.gd-back .view.on::after { content: ''; display: block; flex: none; height: 64px; }
+
+.gd-still { margin-top: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warn); font-size: 13.5px; }
+.wb-log { margin: 0; padding-left: 20px; } .wb-log li { margin: 4px 0; } #ddCard h3 { margin: 0 0 4px; font-size: 15px; } #ddCard a, #dkCard a { color: var(--accent); cursor: pointer; }

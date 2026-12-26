@@ -187,10 +187,10 @@ async function nvidiaCheck() {
 }
 
 // Downloads a driver, checks that the maker signed it, then opens it.
-async function downloadSigned(url, fileName, signer) {
-  const dir = path.join(os.tmpdir(), 'PC Workbench');
+async function downloadSigned(url, fileName, signer, opt = {}) {
+  const dir = opt.dir || path.join(os.tmpdir(), 'PC Workbench');
   await fsp.mkdir(dir, { recursive: true });
-  const file = path.join(dir, fileName);
+  const end = path.join(dir, fileName), file = opt.dir ? end.replace(/(\.\w+)$/, '.new$1') : end;
   const r = await fetch(url);
   if (!r.ok || !r.body) throw new Error(`Download failed (HTTP ${r.status}).`);
   const total = Number(r.headers.get('content-length')) || 0;
@@ -211,9 +211,9 @@ async function downloadSigned(url, fileName, signer) {
   send('nv:progress', { got: total || got, total: total || got });
   const sig = await runPs(`$s = Get-AuthenticodeSignature -LiteralPath ${psStr(file)}\n'@@R ' + (ConvertTo-Json -Compress -InputObject @{ ok = ("$($s.Status)" -eq 'Valid'); who = [string]$s.SignerCertificate.Subject })`);
   if (!sig.ok || !signer.test(sig.who || '')) { await fsp.rm(file, { force: true }).catch(() => {}); throw new Error("The file isn't signed by the driver's maker, so it was deleted."); }
-  const err = await shell.openPath(file);
-  if (err) throw new Error(err);
-  return { file };
+  if (opt.dir) await fsp.rename(file, end);
+  if (opt.open !== false) { const err = await shell.openPath(end); if (err) throw new Error(err); }
+  return { file: end };
 }
 
 async function nvidiaDownload(url, version) {
@@ -795,7 +795,7 @@ function watchUpdates() {
 
 /* Online updates. On start: look on GitHub, download, and install by itself.
  * It never restarts the app once a repair, install, backup or clean-up has been started. */
-const CHANGES_PC = /^(wu:install|nv:download|wg:upgrade|apps:uninstall|temp:clear|junk:clean|startup:set|drv:intel|rb:empty|cache:(del|clear|save)|bench:(intelGet|repair|backup|target|toolsGet|install|appsSave|driveUpdate|isoGet|debloat|debloatUpdate|toolOpen|mineOpen|bitlocker))$/;
+const CHANGES_PC = /^(wu:install|nv:download|wg:upgrade|apps:uninstall|temp:clear|junk:clean|startup:set|drv:intel|rb:empty|cache:(del|clear|save)|bench:(intelGet|repair|backup|target|toolsGet|install|appsSave|driveUpdate|isoGet|drvSave|drvFix|drvBack|wifiRun|debloat|debloatUpdate|toolOpen|mineOpen|bitlocker))$/;
 let touched = false, onlineBusy = null, benchApi = null;
 const autoOn = () => loadSettings().autoUpdate !== false;
 const patchSettings = (o) => { try { saveSettings({ ...loadSettings(), ...o }); } catch { /* read-only drive */ } };
@@ -865,7 +865,7 @@ Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @('-N
 
 const handle = (ch, fn) => ipcMain.handle(ch, async (_e, ...args) => {
   if (CHANGES_PC.test(ch)) touched = true;
-  try { return { ok: true, data: await fn(...args) }; }
+  try { const data = await fn(...args); if (benchApi && CHANGES_PC.test(ch)) benchApi.note(ch, args, data).catch(() => {}); return { ok: true, data }; }
   catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 

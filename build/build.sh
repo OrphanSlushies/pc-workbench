@@ -10,7 +10,7 @@ find "$OUT/locales" -name '*.pak' ! -name 'en-US.pak' -delete
 mv "$OUT/electron.exe" "$OUT/PC Workbench.exe"
 node tools/node_modules/@electron/asar/bin/asar.mjs pack ../app "$OUT/resources/app.asar"
 node tools/patch-exe.js "$OUT/PC Workbench.exe" icon.ico "$VER"
-mkdir -p "$OUT/Tools" "$OUT/Installers" "$OUT/Reports" "$OUT/My Apps" "$OUT/Windows ISO" "$OUT/Updates" "$OUT/Scripts"
+mkdir -p "$OUT/Tools" "$OUT/Installers" "$OUT/Drivers" "$OUT/Reports" "$OUT/My Apps" "$OUT/Windows ISO" "$OUT/Updates" "$OUT/Scripts"
 cp -r Scripts/. "$OUT/Scripts/"
 cp ../LICENSE "$OUT/PC Workbench LICENSE.txt"
 sed 's/$/\r/' ../README.txt > "$OUT/README.txt"

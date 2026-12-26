@@ -161,6 +161,10 @@
         </div>
         <div class="glass prog hidden" id="nvProg"><div class="top"><span class="lbl">Downloading driver</span><span class="nums"></span></div><div class="bar"><div class="fill"></div></div><div class="line">The maker's installer opens when the download finishes and its signature checks out.</div></div>
         <div id="nvBox" class="wb-stack"></div>
+        <div class="glass card wb-pad" id="ddCard"><h3>Screen flickers, or the driver won't install?</h3>
+          <p class="muted small">Display Driver Uninstaller (DDU) removes the old driver completely so a new one can go on clean.</p>
+          <ol class="gd-how"><li>Download the new driver from the maker's page and keep the file.</li><li>Save the BitLocker key, because Safe Mode can ask for it. <a id="ddKey">Show the key</a></li><li>Get DDU ready on this PC. <a id="ddFind">Find it in Tools</a></li><li>Restart into Safe Mode and unplug the network cable or turn off Wi-Fi.</li><li>Run DDU: pick GPU and the brand, then Clean and restart.</li><li>Install the new driver and go back online.</li></ol>
+          <div class="gd-acts"><button class="btn sm" id="ddSafe">Restart for Safe Mode</button><button class="btn sm ghost" id="ddHow">More about DDU</button></div></div>
       </section>
 
       <!-- Guide -->
@@ -339,6 +343,7 @@
           <div class="grow"></div>
           <button class="btn" id="drvRefresh"><svg class="i"><use href="#i-refresh"/></svg>Check</button>
         </div>
+        <div class="glass card" id="dkCard"><h3 class="wb-h">Saved on this drive</h3><div id="dkBox"></div></div>
         <div class="glass banner" id="drvIntel"></div>
         <div class="glass card" id="drvUpd"></div>
         <div class="glass toolbar">

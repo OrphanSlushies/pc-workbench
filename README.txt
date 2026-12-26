@@ -1,4 +1,4 @@
-PC WORKBENCH v1.5.0
+PC WORKBENCH v1.6.0
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -37,6 +37,13 @@ UPDATES
 The app checks github.com/OrphanSlushies/pc-workbench each time it opens and
 updates itself. You can turn that off in Settings.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+1.6.0
+- Save a PC's drivers to this drive and put them back after a fresh install, with no internet needed. Also finds saved drivers that fit any device without one, and can keep Intel's Wi-Fi installer ready. See Other drivers.
+- New "Before you erase" walkthrough: files, passwords, sign-ins, licenses, drivers and a check of the backup.
+- Before and after: the health check and saved report show what changed on the PC and what was done.
+- The Guide keeps a separate place for each PC, and rechecks a step before marking it done where it can.
+- Graphics drivers has steps for a clean driver install with DDU.
 
 1.5.0
 - New "Guide" page: works out whether Windows is freshly installed or already in use, then walks through what this PC needs, in order. Pick a problem, such as Slow or No sound, to put those steps first. Your place is saved if you restart.

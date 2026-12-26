@@ -1,0 +1,55 @@
+// PC Workbench — one PC's before and after: a snapshot from the first health check, what the app did since, and how it looks now.
+const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
+const gb = (n) => (n / 1073741824).toFixed(1) + ' GB';
+const n = (c, w) => `${c} ${w}${c === 1 ? '' : 's'}`;
+const names = (L) => (L.length > 8 ? `${L.slice(0, 8).join(', ')} and ${L.length - 8} more` : L.join(', '));
+
+function snapshot(h) {
+  const o = {}, free = arr(h['Free space']).filter((v) => v.size > 0);
+  if (free.length) o.free = Object.fromEntries(free.map((v) => [v.id, v.free]));
+  if (h['Startup programs'] != null) o.startup = arr(h['Startup programs']).length;
+  if (h.Devices != null) o.devices = arr(h.Devices).filter((d) => d.code !== 22).length;
+  if (h['Microsoft Defender'] != null) o.defender = !!h['Microsoft Defender'];
+  if (h.Activation != null) o.activated = !!h.Activation;
+  if (h.DNS != null) o.online = !!h.DNS;
+  if (h.Reboot != null) o.restart = !!h.Reboot;
+  if (h.Windows && h.Windows.build) o.build = h.Windows.build;
+  if (h.Computer && h.Computer.mem) o.mem = Math.round(h.Computer.mem / 1073741824);
+  return o;
+}
+// good: true better, false worse, null just different or the same
+function compare(a, b) {
+  const rows = [], add = (what, x, y, good) => rows.push({ what, before: String(x), after: String(y), good: x === y ? null : good });
+  const both = (k) => a[k] !== undefined && b[k] !== undefined;
+  if (a.free && b.free) for (const id of Object.keys(b.free)) if (a.free[id] !== undefined) { const d = b.free[id] - a.free[id]; add(`Free space on ${id}`, gb(a.free[id]), gb(b.free[id]), Math.abs(d) < 1e8 ? null : d > 0); }
+  if (both('startup')) add('Startup entries', a.startup, b.startup, b.startup < a.startup);
+  if (both('devices')) add('Devices with problems', a.devices, b.devices, b.devices < a.devices);
+  if (both('defender')) add('Microsoft Defender', a.defender ? 'On' : 'Off', b.defender ? 'On' : 'Off', a.defender === b.defender ? null : b.defender);
+  if (both('activated')) add('Windows activated', a.activated ? 'Yes' : 'No', b.activated ? 'Yes' : 'No', b.activated);
+  if (both('online')) add('Internet', a.online ? 'Working' : 'Not working', b.online ? 'Working' : 'Not working', b.online);
+  if (both('restart')) add('Restart waiting', a.restart ? 'Yes' : 'No', b.restart ? 'Yes' : 'No', !b.restart);
+  if (both('build')) add('Windows build', a.build, b.build, b.build > a.build);
+  if (both('mem')) add('Memory', `${a.mem} GB`, `${b.mem} GB`, b.mem > a.mem);
+  return rows;
+}
+// One plain line for each thing the app did. Returns '' when nothing changed.
+function actionText(ch, args, r) {
+  const L = arr(r && r.results ? r.results : r), good = L.filter((x) => x && x.ok);
+  switch (ch) {
+    case 'wu:install': return good.length ? `Installed ${n(good.length, 'Windows update')}` : '';
+    case 'wg:upgrade': return good.length ? `Updated ${n(good.length, 'app')}: ${names(good.map((x) => x.name || x.id))}` : '';
+    case 'nv:download': return `Opened the NVIDIA ${args[1] || ''} driver installer`.replace('  ', ' ');
+    case 'bench:intelGet': return `Opened the Intel ${args[1] || ''} graphics driver installer`.replace('  ', ' ');
+    case 'drv:intel': return 'Installed Intel Driver & Support Assistant';
+    case 'junk:clean': case 'temp:clear': { const f = L.reduce((s, x) => s + ((x && x.freed) || 0), 0); return f > 1e6 ? `Cleaned up ${gb(f)} of junk files`.replace('0.0 GB', `${Math.round(f / 1048576)} MB`) : ''; }
+    case 'rb:empty': return 'Emptied the Recycle Bin';
+    case 'startup:set': return `Turned ${args[1] ? 'on' : 'off'} ${(args[0] && args[0].name) || 'an app'} at startup`;
+    case 'bench:install': { const x = good.filter((y) => !y.already); return x.length ? `Installed ${names(x.map((y) => y.name))}` : ''; }
+    case 'bench:backup': return r && r.files ? `Copied ${args[0]}'s files to another drive: ${r.files} files, ${gb(r.size)}${arr(r.bad).length ? `. Some didn't copy from ${r.bad.join(', ')}` : ''}` : '';
+    case 'bench:debloat': return 'Opened Win11Debloat';
+    case 'bench:drvSave': return r ? `Saved ${n(r.count, 'driver')} to the PC Workbench drive` : '';
+    case 'bench:drvFix': case 'bench:drvBack': return r && r.ok ? `Installed drivers saved on the PC Workbench drive` : '';
+    default: return '';
+  }
+}
+module.exports = { snapshot, compare, actionText };
