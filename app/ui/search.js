@@ -2,13 +2,14 @@
 (() => {
   const { $, $$, esc, icon, openPanel, show } = window.WB;
   const B = window.hk.bench, P = window.WBPages, inp = $('#gsQ'), box = $('#gsList');
-  let list = null, hits = [], hot = 0;
+  let list = null, loading = null, hits = [], hot = 0;
   // repairs, tools and apps come from the app's own lists, so new ones are found without adding them here
-  async function load() {
-    if (list) return; list = [...P.ENTRIES, ...P.problems(window.WBGuide.PROBLEMS)];
+  const load = () => loading || (loading = read());
+  async function read() {
+    list = [...P.ENTRIES, ...P.problems(window.WBGuide.PROBLEMS)];
     const [r, t, a] = await Promise.allSettled([B.repairs(), B.tools(), B.apps()]);
     list = [...P.ENTRIES, ...(r.value ? P.repairs(r.value) : []), ...P.problems(window.WBGuide.PROBLEMS), ...(t.value ? P.tools(t.value) : []), ...(a.value ? P.apps(a.value) : [])];
-    if (r.reason || t.reason || a.reason) setTimeout(() => { list = null; }, 5000);
+    if (r.reason || t.reason || a.reason) setTimeout(() => { loading = null; }, 5000);
     if (inp.value.trim() && document.activeElement === inp) paint();
   }
   const place = (e) => (e.go === 'settings' ? 'Settings' : e.go === 'name' ? 'Top of the window' : P.where(e.v));
@@ -33,12 +34,13 @@
     show(e.v); if (e.c) press(e.c); if (e.f) window.WB.findOn(e.f);
   }
   inp.addEventListener('focus', () => { load(); if (inp.value.trim()) paint(); });
-  inp.addEventListener('input', paint);
+  inp.addEventListener('input', () => { load(); paint(); });
   inp.addEventListener('blur', () => setTimeout(close, 120));
   box.addEventListener('mousedown', (e) => e.preventDefault()); // keeps the box focused, so the click lands
-  inp.addEventListener('keydown', (e) => {
+  inp.addEventListener('keydown', async (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (hits.length) { hot = (hot + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length; mark(); } }
-    else if (e.key === 'Enter') { e.preventDefault(); if (inp.value.trim()) go(hits[hot]); }
+    // on a slow drive, Enter can come before the lists are read
+    else if (e.key === 'Enter') { e.preventDefault(); const q = inp.value; if (!q.trim()) return; const at = hot; await load(); if (inp.value !== q) return; paint(); go(hits[at] || hits[0]); }
     else if (e.key === 'Escape') { e.stopPropagation(); inp.value = ''; close(); inp.blur(); }
   });
   document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); inp.focus(); inp.select(); } });
