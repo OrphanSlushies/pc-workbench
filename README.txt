@@ -42,6 +42,10 @@ It keeps the version before. To return to it, use Settings, or open
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
 
 2.2.1
+- Tidier pages: things line up, menus are no longer see-through, and nothing is cut off in a small window or behind the Back to guide button.
+- The Clean look shows guide choices and hardware tests as proper cards instead of gray boxes.
+
+2.2.0
 - Put files back: copies a backup into someone's Documents, Pictures and other folders after a wipe or on a new PC. Files already on the PC are never replaced. It reads older backups too.
 - Backup finds folders that were moved to another drive, such as Documents on D:, and includes them. Before, they were skipped without a word.
 - Backup lists other folders it found, such as C:\QuickBooks, so you can tick the ones to include. It also counts the files it copied against the original.

@@ -225,7 +225,7 @@ input[type=search] { min-width: 240px; }
 .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; }
 .scrim.on { opacity: 1; pointer-events: auto; }
 .drawer { position: fixed; top: calc(var(--title-h) + 4px); right: 16px; bottom: 16px; width: min(440px, calc(100vw - 32px)); z-index: 50; padding: 18px 20px; overflow-y: auto; transform: translateX(110%); transition: transform .25s ease; background: var(--solid); }
-.drawer.open { transform: none; }
+.drawer.open { transform: none; } .drawer, .modal-body { scrollbar-width: thin; scrollbar-color: rgba(140,150,175,.45) transparent; }
 .drawer-head, .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .drawer h2, .modal h2 { margin: 0; font-size: 18px; }
 .drawer h3 { margin: 20px 0 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
