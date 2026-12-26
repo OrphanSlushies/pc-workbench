@@ -110,6 +110,7 @@
     if ((view === 'apps' || view === 'au') && !state.apps.loaded && !state.apps.loading) loadApps();
     if (view === 'clean' && !state.clean.scanned) scanClean();
     if (view === 'startup' && !state.st.loaded) loadStartup();
+    if (view === 'disk') window.WB.disk.show();
     if (view === 'cache' && !cv.loaded && !cv.scanning) {
       $('#cvGrid').innerHTML = `<div class="glass empty" style="grid-column:1/-1">${icon('image')}<div class="big">This shows private pictures</div><div>Cached images from apps and browsers, including deleted ones. On someone else's Mac, ask first.</div><button class="btn" id="cvOk" style="margin-top:14px">Scan caches</button></div>`;
       $('#cvOk').addEventListener('click', scanCache);
