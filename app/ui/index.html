@@ -215,6 +215,14 @@
           <div class="wb-form"><div class="grow"><b>BitLocker recovery key</b><div class="muted small">Write it down for the owner before BIOS, hardware or Windows repairs. It isn't saved anywhere by this app.</div></div><button class="btn" id="blShow">Show</button></div>
           <div id="blBox"></div>
         </div>
+        <div class="glass card wb-pad" id="wkCard">
+          <div class="wb-form"><div class="grow"><b>Windows activation key</b><div class="muted small">Check this before wiping a PC, so Windows can be activated again.</div></div><button class="btn sm hidden" id="wkSave">Save as text file</button><button class="btn" id="wkShow">Show</button></div>
+          <div id="wkBox"></div>
+        </div>
+        <div class="glass card wb-pad" id="enCard">
+          <div class="wb-form"><div class="grow"><b>Drive encryption</b><div class="muted small">Protects files if the PC is stolen, but a lost key can lock the owner out. Some families would rather turn it off.</div></div><button class="btn sm ghost" id="enCheck">Check</button></div>
+          <div id="enBox"></div>
+        </div>
       </section>
 
       <!-- Tools -->
@@ -407,6 +415,11 @@
   <div class="glass modal" id="howModal">
     <div class="modal-head"><h2 id="howTitle"></h2><button class="btn ghost sm" data-close><svg class="i"><use href="#i-x"/></svg></button></div>
     <div class="modal-body" id="howBody"></div>
+  </div>
+  <div class="glass modal" id="encModal">
+    <div class="modal-head"><h2 id="encTitle"></h2><button class="btn ghost sm" data-close><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body" id="encBody"></div>
+    <div class="modal-foot"><button class="btn" data-close>Keep it on</button><button class="btn primary" id="encGo" disabled>Turn off</button></div>
   </div>
   <button class="btn primary hidden" id="gdBack"><svg class="i"><use href="#i-guide"/></svg><span></span></button>
   <div class="toast" id="toast"></div>

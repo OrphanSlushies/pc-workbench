@@ -133,6 +133,52 @@
     busy($('#blShow'), false);
   });
 
+  /* ── Windows activation key ── */
+  $('#wkShow').addEventListener('click', async () => {
+    const box = $('#wkBox'), b = $('#wkShow');
+    if (box.innerHTML) { box.innerHTML = ''; b.textContent = 'Show'; return $('#wkSave').classList.add('hidden'); }
+    busy(b, true);
+    try {
+      const v = await B.winKey();
+      box.innerHTML = `<div class="wb-key"><span class="badge ${v.active ? 'good' : v.active === false ? 'warn' : ''}">${v.active ? 'Activated' : v.active === false ? 'Not activated' : 'Activation unknown'}</span> <b>${esc(v.edition)}</b><div class="small wk-adv">${esc(v.advice)}</div></div>${v.keys.map((k) => `<div class="wb-key"><b>${esc(k.name)}</b><div class="mono">${esc(k.key)}</div><div class="muted small">${esc(k.note)}</div></div>`).join('')}`;
+      b.textContent = 'Hide'; $('#wkSave').classList.remove('hidden');
+    } catch (e) { toast(e.message); }
+    busy(b, false);
+  });
+  $('#wkSave').addEventListener('click', async () => { try { toast(`Saved on this drive: ${await B.winKeySave()}`); } catch (e) { toast(e.message); } });
+
+  /* ── drive encryption ── */
+  let encT = 0;
+  const keysHtml = (v) => (v.length ? v.map((x) => `<div class="wb-key"><b>${esc(x.drive)}</b>${x.keys.length ? x.keys.map((k) => `<div class="muted small">Key ID ${esc(k.id)}</div><div class="mono">${esc(k.key)}</div>`).join('') : '<div class="muted small">No recovery key set up.</div>'}</div>`).join('') : '');
+  async function loadEnc(quiet) {
+    clearTimeout(encT); const box = $('#enBox'); if (!quiet) { busy($('#enCheck'), true); if (!box.innerHTML) box.innerHTML = loading('Checking the drives…'); }
+    try {
+      const s = await B.encState(), tone = { on: 'warn', working: '', off: 'good', locked: 'bad' }, word = { on: 'On', working: 'Turning off', off: 'Off', locked: 'Locked' };
+      box.innerHTML = (s.org ? '<div class="wb-row muted">A work or school manages this PC, so its encryption is their decision.</div>' : '') + (s.drives.map((d) => `<div class="wb-row"><span class="badge ${tone[d.state]}">${word[d.state]}</span><div class="grow"><b>${esc(d.drive)}</b>${d.system ? ' <span class="muted small">Windows drive</span>' : ''}<div class="muted small">${esc(d.text)}</div>${d.state === 'working' ? `<div class="bar"><div class="fill" style="width:${100 - d.pct}%"></div></div>` : ''}</div>${d.state === 'on' && !s.org ? `<button class="btn sm" data-e="${esc(d.drive)}">Turn off…</button>` : ''}</div>`).join('') || '<div class="wb-row muted">No drives that can be encrypted were found.</div>')
+        + (s.drives.some((d) => d.state === 'working') ? '<div class="wb-row muted small">You can use the PC while this runs, and it carries on after a restart. Keep it plugged in.</div>' : '')
+        + (s.stop && !s.org ? '<div class="wb-row"><span class="grow muted small">Windows is set not to encrypt this PC by itself.</span><button class="btn sm ghost" id="enAllow">Allow it again</button></div>' : '');
+      $$('#enBox [data-e]').forEach((b) => b.addEventListener('click', () => askEnc(s, b.dataset.e)));
+      const al = $('#enAllow'); if (al) al.addEventListener('click', async () => { try { await B.encAllow(); toast('Done. Turn encryption on in Windows Settings.'); } catch (e) { toast(e.message); } loadEnc(true); });
+      if (s.drives.some((d) => d.state === 'working')) encT = setTimeout(() => { if ($('#v-backup').classList.contains('on')) loadEnc(true); }, 8000);
+    } catch (e) { if (quiet) encT = setTimeout(() => { if ($('#v-backup').classList.contains('on')) loadEnc(true); }, 15000); else box.innerHTML = errBox(e.message); }
+    busy($('#enCheck'), false);
+  }
+  async function askEnc(s, drive) {
+    const d = s.drives.find((x) => x.drive === drive), go = $('#encGo'); go.disabled = true; go.textContent = 'Turn off';
+    $('#encTitle').textContent = `Turn off encryption on ${drive}?`;
+    $('#encBody').innerHTML = `<div class="gd-pick en-why"><div><b>Turn it off for</b><ul><li>A desktop that stays home</li><li>A child's PC with games and schoolwork</li><li>Someone likely to lose the key</li></ul></div><div><b>Keep it on for</b><ul><li>A laptop that leaves the house</li><li>Tax, bank or work files</li><li>Anyone who uses Windows Recall, which needs it</li></ul></div></div>
+      <p>With it off, anyone who takes the PC or its drive can read the files without the password.</p>
+      <div id="encKeys" class="muted small">Reading the recovery key…</div>${s.ac === false ? '<p class="warn">Plug in the charger first. This can take a few hours.</p>' : ''}
+      ${d.system ? '<label class="wb-pick"><input type="checkbox" id="encStop" checked><span class="grow">Stop Windows from encrypting this PC again by itself</span></label>' : ''}<label class="wb-pick"><input type="checkbox" id="encOk"><span class="grow">The owner wants this off, and their files are backed up</span></label>`;
+    $('#encOk').addEventListener('change', (e) => { go.disabled = !e.target.checked; }); window.WB.openPanel($('#encModal'));
+    go.onclick = async () => {
+      const stop = !!($('#encStop') && $('#encStop').checked); go.disabled = true; go.textContent = 'Starting…';
+      try { const r = await B.encOff(drive, stop); $('#encModal [data-close]').click(); toast(r.stopped ? `${drive} is decrypting. You can keep using the PC.` : `${drive} is decrypting, but Windows may encrypt it again later.`); loadEnc(true); } catch (e) { toast(e.message); go.disabled = false; go.textContent = 'Turn off'; }
+    };
+    try { const v = (await B.bitlocker()).filter((x) => x.drive === drive); $('#encKeys').innerHTML = `<div class="small">Write this down first in case you change your mind or something interrupts it. It stops working once the drive is decrypted.</div>${keysHtml(v)}`; } catch { $('#encKeys').textContent = "Couldn't read the recovery key. Make sure the files are backed up."; }
+  }
+  $('#enCheck').addEventListener('click', () => loadEnc());
+
   /* ── drivers kept on this drive ── */
   let drv = null, drvBusy = false;
   const when = (t) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -274,7 +320,7 @@
   window.WB.onShow = (v) => {
     if (v === 'overview') paintDrive();
     if (v === 'repair' && !repairsShown) loadRepairs();
-    if (v === 'backup') loadBackup();
+    if (v === 'backup') { loadBackup(); loadEnc(!!$('#enBox').innerHTML); }
     if (v === 'tools' && !tools) loadTools();
     if (v === 'setup') { loadSetup(); paintCopy(); }
     if (v === 'drv' && !drvBusy) { paintDrv(); if (!drv) drvState(); }

@@ -1,4 +1,4 @@
-PC WORKBENCH v1.7.0
+PC WORKBENCH v1.8.0
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -37,6 +37,12 @@ UPDATES
 The app checks github.com/OrphanSlushies/pc-workbench each time it opens and
 updates itself. You can turn that off in Settings.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+1.8.0
+- Backup now shows which drives are encrypted and can turn encryption off, for a home desktop or a child's PC. It shows the recovery key first and asks before it starts.
+- It can also stop Windows from encrypting the PC again by itself. You can undo that on the same page.
+- Backup shows the Windows activation key and what to expect after a wipe, and can save it as a text file on this drive.
+- PCs managed by a work or school are left alone. The Guide asks whether to keep encryption or turn it off.
 
 1.7.0
 - New "Hardware tests" page: keyboard, mouse and trackpad, screen (dead pixels, uneven light, touch), speakers, microphone and battery health.

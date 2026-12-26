@@ -21,6 +21,8 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 - **Health check:** drives, free space, memory, blue screens, sudden shutdowns, device problems, antivirus, encryption and internet, with a report you can save
 - **Repairs:** Windows files, Windows Update, network, printers, sound, clock, Store and more
 - **Backup:** copies someone's personal files to another drive, and shows their BitLocker recovery key so they can write it down
+- **Windows key:** shows the activation key and whether Windows should reactivate by itself after a wipe
+- **Drive encryption:** see what's encrypted, and turn it off for a home desktop or a child's PC
 - **Tools:** downloads and opens 20 free tools, such as CrystalDiskInfo, Sysinternals, BlueScreenView, TestDisk, Rufus and Ventoy
 - **Drivers:** save a PC's drivers and put them back after a fresh install, offline
 - **Windows 11 ISO:** checks for a newer one, downloads it from Microsoft and verifies it
@@ -36,7 +38,7 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 
 ## Screenshots
 
-Taken from version 1.7.0 with sample data.
+Taken with sample data.
 
 ### Guided setup and repair
 
@@ -58,7 +60,8 @@ Taken from version 1.7.0 with sample data.
 | | |
 |---|---|
 | ![Health check, with before and after](screenshots/health-check.jpg)<br>Health check, with before and after | ![Repairs](screenshots/repairs.jpg)<br>Repairs |
-| ![Backup and BitLocker key](screenshots/backup.jpg)<br>Backup and BitLocker key | ![Tools and the Windows 11 ISO check](screenshots/tools.jpg)<br>Tools and the Windows 11 ISO check |
+| ![Backup, recovery key, Windows key and encryption](screenshots/backup.jpg)<br>Backup, recovery key, Windows key and encryption | ![Tools and the Windows 11 ISO check](screenshots/tools.jpg)<br>Tools and the Windows 11 ISO check |
+| ![Turning off encryption](screenshots/turn-off-encryption.jpg)<br>Turning off encryption |  |
 
 ### Drivers and updates
 

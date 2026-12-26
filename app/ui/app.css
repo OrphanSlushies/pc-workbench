@@ -434,3 +434,7 @@ body.gd-back .view.on::after { content: ''; display: block; flex: none; height: 
 .hw-spk { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 14px 0 10px; } .hw-spk .btn { justify-content: center; padding: 20px 8px; } #spVol { vertical-align: middle; width: 120px; }
 .hw-meter { height: 18px; margin-top: 12px; border-radius: 9px; background: var(--hover); overflow: hidden; } #mcBar { height: 100%; width: 0; background: linear-gradient(90deg, var(--good), var(--warn)); }
 .hw-bat { display: flex; align-items: center; gap: 18px; padding: 8px 0; } .hw-pct { font-size: 38px; font-weight: 700; min-width: 110px; }
+
+/* ── encryption ── */
+.en-why { grid-template-columns: 1fr 1fr; } .en-why ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; } .en-why li { margin: 3px 0; } #encModal .modal-body p { margin: 12px 0; font-size: 13.5px; } #enBox .bar { margin-top: 7px; max-width: 420px; }
+.wk-adv { margin-top: 6px; line-height: 1.5; }

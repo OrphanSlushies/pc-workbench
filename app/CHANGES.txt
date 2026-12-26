@@ -1,3 +1,9 @@
+1.8.0
+- Backup now shows which drives are encrypted and can turn encryption off, for a home desktop or a child's PC. It shows the recovery key first and asks before it starts.
+- It can also stop Windows from encrypting the PC again by itself. You can undo that on the same page.
+- Backup shows the Windows activation key and what to expect after a wipe, and can save it as a text file on this drive.
+- PCs managed by a work or school are left alone. The Guide asks whether to keep encryption or turn it off.
+
 1.7.0
 - New "Hardware tests" page: keyboard, mouse and trackpad, screen (dead pixels, uneven light, touch), speakers, microphone and battery health.
 - Mark each one Works or Has a problem, with a note. Results go in the saved report and the Guide.

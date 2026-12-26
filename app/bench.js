@@ -9,6 +9,8 @@ const iso = require('./iso');
 const job = require('./job');
 const drivers = require('./drivers');
 const hw = require('./hwtest');
+const enc = require('./encrypt');
+const winkey = require('./winkey');
 
 const psStr = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
@@ -443,6 +445,24 @@ function register(ctx) {
     return { dest, bad, files: got.files, size: got.size };
   }));
   handle('bench:reveal', (p) => { if (target && String(p).startsWith(target)) shell.openPath(p); return true; });
+  let keyMemo = null;
+  handle('bench:winKey', async () => (keyMemo = winkey.view(await runPs(winkey.READ))));
+  handle('bench:winKeySave', async () => {
+    const v = keyMemo || winkey.view(await runPs(winkey.READ)), file = path.join(await ensure('Reports'), `${pcName()}-windows-key.txt`);
+    await fsp.writeFile(file, winkey.text(v, new Date().toLocaleDateString('en-US', { dateStyle: 'long' })));
+    return file;
+  });
+  const encRead = async () => enc.view(await runPs(enc.READ));
+  handle('bench:encState', encRead);
+  handle('bench:encOff', once('Turning off encryption', async (drive, prevent) => {
+    if (!/^[A-Z]:$/i.test(String(drive))) throw new Error('Unknown drive');
+    const v = await encRead(), why = enc.blocked(v, drive); if (why) throw new Error(why);
+    const d = v.drives.find((x) => x.drive === drive);
+    const r = await runPs(enc.offScript(drive, d.system && !v.drives.some((x) => !x.system && x.state !== 'off'), !!prevent));
+    if (!/^(Decryption|FullyDecrypted)/.test(r.status || '')) throw new Error(`Windows didn't start decrypting ${drive}. Try Windows Settings instead.`);
+    return { ok: true, drive, stopped: !prevent || r.stopped };
+  }));
+  handle('bench:encAllow', async () => { await runPs(enc.allowScript); return true; });
   handle('bench:bitlocker', async () => arr(await runPs(BITLOCKER)).map((v) => ({ ...v, keys: arr(v.keys) })));
 
   /* tools */
