@@ -1,3 +1,7 @@
+1.7.0
+- New "Hardware tests" page: keyboard, mouse and trackpad, screen (dead pixels, uneven light, touch), speakers, microphone and battery health.
+- Mark each one Works or Has a problem, with a note. Results go in the saved report and the Guide.
+
 1.6.0
 - Save a PC's drivers to this drive and put them back after a fresh install, with no internet needed. Also finds saved drivers that fit any device without one, and can keep Intel's Wi-Fi installer ready. See Other drivers.
 - New "Before you erase" walkthrough: files, passwords, sign-ins, licenses, drivers and a check of the backup.

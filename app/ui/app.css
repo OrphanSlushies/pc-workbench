@@ -419,3 +419,18 @@ body.gd-back .view.on::after { content: ''; display: block; flex: none; height: 
 
 .gd-still { margin-top: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warn); font-size: 13.5px; }
 .wb-log { margin: 0; padding-left: 20px; } .wb-log li { margin: 4px 0; } #ddCard h3 { margin: 0 0 4px; font-size: 15px; } #ddCard a, #dkCard a { color: var(--accent); cursor: pointer; }
+
+/* ── hardware tests ── */
+#hwTabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin-bottom: 12px; } .hw-tab { padding: 10px 11px; gap: 4px; } .hw-tab b { font-size: 13.5px; }
+@media (max-height: 900px) { .side .nav { padding-top: 4px; padding-bottom: 4px; } }
+#hwStage { user-select: none; } #hwBox p { margin: 10px 0 0; } #hwEnd { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); } #hwEnd > div > b:first-child { width: auto; } #hwNote { min-width: 180px; padding: 8px 11px; border-radius: 9px; border: 1px solid var(--line); background: var(--hover); color: var(--text); font: inherit; font-size: 13px; }
+.hw-kb { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; } .hw-row { display: flex; gap: 5px; }
+.hw-key { min-width: 0; padding: 11px 2px; border-radius: 8px; border: 1px solid rgba(140,150,175,.3); background: var(--hover); color: var(--text); font-size: 12.5px; text-align: center; white-space: nowrap; overflow: hidden; }
+.hw-key.ok { background: rgba(52,211,153,.26); border-color: var(--good); } .hw-key.twice { background: rgba(251,191,36,.28); border-color: var(--warn); } .hw-key.down { background: var(--accent); border-color: var(--accent); color: #081022; font-weight: 700; }
+#kbWarn, #msWarn { margin-top: 8px; color: var(--warn); min-height: 1.4em; }
+.hw-parts { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; } .hw-parts .hw-key { padding: 6px 12px; } .hw-area { display: block; width: 100%; height: 270px; border-radius: 12px; border: 1px solid rgba(140,150,175,.3); touch-action: none; cursor: crosshair; }
+.hw-swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .hw-sw { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; } .hw-sw:hover { background: var(--hover); } .hw-sw i { width: 74px; height: 46px; border-radius: 8px; border: 1px solid rgba(140,150,175,.45); }
+.hw-full { position: fixed; inset: 0; z-index: 9999; cursor: none; -webkit-app-region: no-drag; touch-action: none; user-select: none; } .hw-full canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; } .hw-tip { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); max-width: 80vw; padding: 10px 18px; border-radius: 12px; background: rgba(12,16,28,.86); color: #fff; font-size: 15px; transition: opacity .4s; pointer-events: none; } .hw-tip.gone { opacity: 0; }
+.hw-spk { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 14px 0 10px; } .hw-spk .btn { justify-content: center; padding: 20px 8px; } #spVol { vertical-align: middle; width: 120px; }
+.hw-meter { height: 18px; margin-top: 12px; border-radius: 9px; background: var(--hover); overflow: hidden; } #mcBar { height: 100%; width: 0; background: linear-gradient(90deg, var(--good), var(--warn)); }
+.hw-bat { display: flex; align-items: center; gap: 18px; padding: 8px 0; } .hw-pct { font-size: 38px; font-weight: 700; min-width: 110px; }

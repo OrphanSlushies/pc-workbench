@@ -81,6 +81,6 @@ test('handlers', async () => {
 });
 test('scripts', () => {
   fs.mkdirSync('/tmp/psb', { recursive: true });
-  const S = { HEALTH: b.HEALTH, PART: b.healthPart(['Restore', 'Free space']), DRIVERS: require('../app/drivers').DRIVER_INFO, GPU: b.GPU_INFO, BITLOCKER: b.BITLOCKER, ...b.REPAIR_PS };
+  const S = { HEALTH: b.HEALTH, BATTERY: require('../app/hwtest').BATTERY_PS, PART: b.healthPart(['Restore', 'Free space']), DRIVERS: require('../app/drivers').DRIVER_INFO, GPU: b.GPU_INFO, BITLOCKER: b.BITLOCKER, ...b.REPAIR_PS };
   for (const [k, v] of Object.entries(S)) { fs.writeFileSync(`/tmp/psb/${k}.ps1`, v); A.ok(Buffer.from(v, 'utf16le').toString('base64').length < 30000, k + ' too long for a command line'); }
 });

@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('hk', {
     users: () => call('bench:users'), target: () => call('bench:target'), measure: (u) => call('bench:measure', u), backup: (u) => call('bench:backup', u), reveal: (p) => call('bench:reveal', p), bitlocker: () => call('bench:bitlocker'),
     tools: () => call('bench:tools'), toolOpen: (n, f) => call('bench:toolOpen', n, f), toolsGet: (n) => call('bench:toolsGet', n), mine: () => call('bench:mine'), mineOpen: (r) => call('bench:mineOpen', r), folder: (n) => call('bench:folder', n),
     apps: () => call('bench:apps'), install: (ids) => call('bench:install', ids), appsSave: (ids) => call('bench:appsSave', ids), debloat: () => call('bench:debloat'), debloatCopy: () => call('bench:debloatCopy'), debloatUpdate: () => call('bench:debloatUpdate'),
+    hwGet: () => call('bench:hwGet'), hwSet: (id, ok, n) => call('bench:hwSet', id, ok, n), battery: () => call('bench:battery'),
     pc: () => call('bench:pc'), job: () => call('bench:job'), jobNew: () => call('bench:jobNew'), recheck: (p) => call('bench:recheck', p), appList: (l) => call('bench:appList', l),
     drvState: () => call('bench:drvState'), drvSave: () => call('bench:drvSave'), drvFix: () => call('bench:drvFix'), drvBack: () => call('bench:drvBack'), wifiGet: () => call('bench:wifiGet'), wifiRun: () => call('bench:wifiRun'),
     isoCheck: (q) => call('bench:isoCheck', q), isoGet: () => call('bench:isoGet'), isoStop: () => call('bench:isoStop'), isoDelete: (n) => call('bench:isoDelete', n), onIso: (fn) => on('bench:iso', fn),

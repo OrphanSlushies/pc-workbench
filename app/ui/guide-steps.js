@@ -46,12 +46,13 @@
     emedia: { title: 'Have a Windows USB ready', why: 'If the built-in reset fails, a USB stick is the way back. That\'s much easier to make while this PC works.', how: ['Check the ISO at the top of Tools and download it if needed.', 'Use Rufus to make the stick. Use a different stick from this one, because it gets erased.', 'Start the PC from it once to check it works, then cancel.'], act: { label: 'Find Rufus', go: 'tools', find: 'Rufus' }, status: () => todo('Make or find one') },
     everify: { title: 'Check the backup on another PC', why: 'This is the last chance to find a bad copy.', how: ['Plug the backup drive into a different PC.', 'Open several photos and documents from different folders.', 'Compare the number of files with what the backup reported.', 'Unplug the backup drive before erasing, so it can\'t be erased by mistake.'], status: () => todo('Open real files, not just the folder') },
     erase: { title: 'Erase Windows', why: 'This can\'t be undone.', how: ['Plug in the charger.', 'Choose Reset PC in Recovery settings, then Remove everything.', 'Giving the PC away? Turn on Clean data in the options. It takes hours.', 'Reset fails? Start from the Windows USB stick instead.', 'Afterward, open PC Workbench again and pick Fresh Windows install.'], act: { label: 'Open Recovery settings', open: 'ms-settings:recovery', warn: true }, status: (c) => (arr(c.left).length ? fix(`Not finished: ${c.left.join(', ')}`) : ask('Everything above is done. Get the owner\'s OK first.')) },
+    hardware: { title: 'Test the hardware', why: 'Finds a bad key, screen, speaker or worn battery that no software check can see.', how: ['Try the keyboard, mouse or trackpad, screen, speakers and microphone, one at a time.', 'Open Battery on a laptop. It checks itself.', 'Choose Works or Has a problem for each. The results go in the report.'], act: { label: 'Open Hardware tests', go: 'hw' }, status: (c) => { const T = Object.entries((c.job && c.job.tests) || {}), N = { mic: 'microphone', sound: 'speakers' }, bad = T.filter(([, r]) => !r.ok).map(([k]) => N[k] || k); return bad.length ? fix(`Problem found: ${bad.join(', ')}`) : T.length >= 5 ? ok(`${T.length} parts tested, no problems`) : ask(T.length ? `${T.length} tested so far, no problems` : 'Not tested yet'); } },
     report: { title: 'Final check and report', why: 'Confirms the fixes worked and gives the owner a record.', how: ['Run the health check again.', 'Choose Save report.', 'Remove any tools you installed on their PC, and delete the report from your drive when the job is done.'], act: { label: 'Open Health check', go: 'health' }, status: () => ask('The last step') },
   };
   const PLAN = {
     erase: ['backup', 'eother', 'ebrowser', 'eaccount', 'elicense', 'ekey', 'key', 'drvsave', 'emedia', 'everify', 'erase'],
-    fresh: ['drvlib', 'internet', 'wu', 'restart', 'devices', 'gpu', 'activation', 'key', 'restore', 'clutter', 'apps', 'report'],
-    existing: ['backup', 'key', 'drive', 'blue', 'virus', 'restart', 'restore', 'wu', 'devices', 'drvsave', 'gpu', 'space', 'startup', 'memory', 'appupd', 'files', 'report'],
+    fresh: ['drvlib', 'internet', 'wu', 'restart', 'devices', 'gpu', 'activation', 'key', 'restore', 'clutter', 'apps', 'hardware', 'report'],
+    existing: ['backup', 'key', 'drive', 'blue', 'virus', 'restart', 'restore', 'wu', 'devices', 'drvsave', 'gpu', 'space', 'startup', 'memory', 'appupd', 'files', 'hardware', 'report'],
   };
   const PROBLEMS = {
     slow: { name: 'Slow', steps: ['drive', 'memory', 'startup', 'space', 'virus'] },
@@ -60,7 +61,8 @@
     virus: { name: 'Pop-ups or virus', steps: ['virus', 'startup', 'appupd'] },
     upd: { name: 'Updates fail', steps: ['space', 'updfix', 'files'] },
     print: { name: 'Printer', steps: ['printer'] },
-    sound: { name: 'No sound', steps: ['sound', 'devices'] },
+    sound: { name: 'No sound', steps: ['sound', 'devices', 'hardware'] },
+    parts: { name: 'Keyboard, screen or battery', steps: ['hardware', 'devices'] },
     lost: { name: 'Lost files', steps: ['lost', 'drive'] },
   };
   const FIRST = ['lost', 'backup', 'key'];

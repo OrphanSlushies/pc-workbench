@@ -8,6 +8,7 @@ const { hashFile } = require('./online');
 const iso = require('./iso');
 const job = require('./job');
 const drivers = require('./drivers');
+const hw = require('./hwtest');
 
 const psStr = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
@@ -103,10 +104,14 @@ function changesHtml(j) {
   return `<h2>Before and after</h2><table><tr><td></td><td><b>${day(j.at)}</b></td><td><b>Now</b></td></tr>${j.rows.map((r) => `<tr><td>${esc(r.what)}</td><td>${esc(r.before)}</td><td${r.good === true ? ' class="up"' : r.good === false ? ' class="down"' : ''}>${esc(r.after)}</td></tr>`).join('')}</table>${
     j.log.length ? `<h2>What was done</h2><ul>${j.log.map((x) => `<li>${day(x.at)}: ${esc(x.text)}</li>`).join('')}</ul>` : ''}`;
 }
+function testsHtml(j) {
+  const L = Object.entries((j && j.tests) || {}).filter(([k]) => hw.TESTS[k]);
+  return L.length ? `<h2>Hardware tests</h2><table>${L.map(([k, r]) => `<tr><td>${esc(hw.TESTS[k])}</td><td><span class="${r.ok ? 'up' : 'down'}">${r.ok ? 'Works' : 'Problem'}</span>${r.note ? `. ${esc(r.note)}` : ''}</td></tr>`).join('')}</table>` : '';
+}
 function reportHtml(h, version, when = new Date(), j = null) {
   const css = 'body{font:15px/1.5 "Segoe UI",Arial,sans-serif;max-width:900px;margin:32px auto;padding:0 16px;color:#1b2430}h1{margin-bottom:0}h2{margin:28px 0 8px;font-size:18px}table{border-collapse:collapse;width:100%}td{border-top:1px solid #dde3ea;padding:6px 8px 6px 0;vertical-align:top;word-break:break-word}td:first-child{width:34%;color:#55616f}.f{padding:8px 12px;margin:6px 0;border-radius:6px}.fix{background:#fde4e1}.check{background:#fff1cf}.good{background:#def3e4}.up{color:#157347;font-weight:600}.down{color:#b3261e;font-weight:600}@media print{body{margin:0}}';
   const f = findings(h), un = arr(h.unread);
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PC health report</title><style>${css}</style></head><body><h1>PC health report</h1><p>${esc(h.pc)}, ${esc(when.toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' }))}</p>${changesHtml(j)}<h2>${j && j.log.length ? 'What still needs attention' : 'What needs attention'}</h2>${
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PC health report</title><style>${css}</style></head><body><h1>PC health report</h1><p>${esc(h.pc)}, ${esc(when.toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' }))}</p>${changesHtml(j)}${testsHtml(j)}<h2>${j && j.log.length ? 'What still needs attention' : 'What needs attention'}</h2>${
     f.length ? f.map((x) => `<div class="f ${x.level}"><b>${x.level === 'fix' ? 'Fix' : 'Check'}</b>: ${esc(x.text)}</div>`).join('') : '<div class="f good">No problems found in the items checked.</div>'}${
     un.length ? `<p>Could not read: ${esc(un.join(', '))}.</p>` : ''}${
     healthTables(h).map((t) => `<h2>${esc(t.title)}</h2><table>${t.rows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`).join('')}<p>PC Workbench ${esc(version)}. This check changed no settings on the PC.</p></body></html>`;
@@ -317,11 +322,21 @@ function register(ctx) {
   let jobMemo = null;
   const loadJob = async () => { if (!jobMemo) { try { jobMemo = JSON.parse(await fsp.readFile(jobFile(), 'utf8')); } catch { jobMemo = null; } } if (!jobMemo || !Array.isArray(jobMemo.log) || Date.now() - jobMemo.at > JOB_DAYS * 864e5) jobMemo = { at: Date.now(), before: null, log: [] }; return jobMemo; };
   const saveJob = async () => { try { await fsp.mkdir(path.dirname(jobFile()), { recursive: true }); await fsp.writeFile(jobFile(), JSON.stringify(jobMemo)); } catch { /* read-only drive */ } };
-  const jobView = async () => { const j = await loadJob(); return { at: j.at, log: j.log, rows: j.before && lastHealth ? job.compare(j.before, job.snapshot(lastHealth)) : [] }; };
+  const jobView = async () => { const j = await loadJob(); return { at: j.at, log: j.log, tests: j.tests || {}, rows: j.before && lastHealth ? job.compare(j.before, job.snapshot(lastHealth)) : [] }; };
   const note = async (ch, args, res) => { let t = ''; try { t = job.actionText(ch, args, res); } catch { /* not worth failing over */ } if (ch === 'bench:repair' && res && res.ok !== false) t = `Ran "${(REPAIRS.find((r) => r.id === args[0]) || { name: args[0] }).name}"`; if (!t) return; const j = await loadJob(); j.log.push({ at: Date.now(), text: t }); if (j.log.length > 300) j.log.shift(); await saveJob(); };
   const healthView = async (h) => ({ findings: findings(h), tables: healthTables(h), unread: arr(h.unread), pc: h.pc, raw: h, job: await jobView() });
   handle('bench:pc', () => os.hostname());
   handle('bench:job', jobView);
+  handle('bench:hwGet', async () => (await loadJob()).tests || {});
+  handle('bench:hwSet', async (id, ok, text) => { const r = hw.result(id, ok, text), j = await loadJob(); j.tests = { ...j.tests, [id]: r }; await saveJob(); return j.tests; });
+  handle('bench:battery', async () => {
+    const f = path.join(os.tmpdir(), `pc-workbench-battery-${process.pid}.xml`); let xml = '';
+    const [ps] = await Promise.all([runPs(hw.BATTERY_PS).catch(() => null), runProc('powercfg.exe', ['/batteryreport', '/xml', '/output', f])]);
+    try { xml = await fsp.readFile(f, 'utf8'); } catch { /* no battery, or Windows wouldn't write it */ }
+    await fsp.rm(f, { force: true }).catch(() => {});
+    if (!ps && !xml) throw new Error("Couldn't read the battery. Try Check again.");
+    return hw.battery(xml, ps);
+  });
   handle('bench:jobNew', async () => { jobMemo = { at: Date.now(), before: lastHealth ? job.snapshot(lastHealth) : null, log: [] }; await saveJob(); return jobView(); });
   handle('bench:health', async () => {
     const h = await runPs(HEALTH, (l) => send('bench:progress', l));

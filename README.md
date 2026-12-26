@@ -14,6 +14,7 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 - Works out whether Windows is fresh or already in use, checks what the PC needs and walks through it step by step
 - A "Before you erase" checklist: files, passwords, sign-ins, licenses and drivers
 - Short how-to steps for every tool
+- **Hardware tests:** keyboard, mouse and trackpad, dead pixels, speakers, microphone and battery health
 - **Before and after:** the report lists what changed and what was done
 
 **Diagnose and fix**
@@ -41,6 +42,7 @@ These use sample data.
 |---|---|
 | ![Guided repair](screenshots/guide.jpg) | ![Guided setup start](screenshots/guide-start.jpg) |
 | ![Saved drivers](screenshots/drivers.jpg) | ![Before you erase](screenshots/before-you-erase.jpg) |
+| ![Keyboard test](screenshots/keyboard-test.jpg) | ![Mouse and trackpad test](screenshots/mouse-test.jpg) |
 | ![Health check](screenshots/health-check.jpg) | ![Repairs](screenshots/repairs.jpg) |
 | ![Backup](screenshots/backup.jpg) | ![Tools](screenshots/tools.jpg) |
 | ![Graphics drivers](screenshots/graphics-drivers.jpg) | ![New PC setup](screenshots/new-pc-setup.jpg) |

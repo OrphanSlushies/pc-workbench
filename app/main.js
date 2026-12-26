@@ -1016,6 +1016,10 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.removeMenu();
+  // only what the app's own page uses: the microphone test, full screen and copying text. Never the camera.
+  const allowed = (p, d) => p === 'fullscreen' || p === 'clipboard-sanitized-write' || (p === 'media' && !(d && [].concat(d.mediaTypes || d.mediaType || []).includes('video')));
+  win.webContents.session.setPermissionRequestHandler((_c, p, cb, d) => cb(allowed(p, d)));
+  win.webContents.session.setPermissionCheckHandler((_c, p, _o, d) => allowed(p, d));
   win.on('maximize', () => send('win:max', true));
   win.on('unmaximize', () => send('win:max', false));
   win.once('ready-to-show', () => win.show());
