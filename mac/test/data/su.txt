@@ -1,0 +1,11 @@
+Software Update Tool
+
+Finding available software
+Software Update found the following new or updated software:
+* Label: Safari27.3.1SequoiaAuto-27.3.1
+	Title: Safari, Version: 27.3.1, Size: 242675KiB, Recommended: YES, 
+* Label: macOS Sequoia 15.8.5-24H350
+	Title: macOS Sequoia 15.8.5, Version: 15.8.5, Size: 1107527KiB, Recommended: YES, Action: restart, 
+* Label: macOS Tahoe 26.7.5-25G450
+	Title: macOS Tahoe 26.7.5, Version: 26.7.5, Size: 5871778KiB, Recommended: YES, Action: restart, 
+exit 0

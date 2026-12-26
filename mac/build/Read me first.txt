@@ -1,0 +1,7 @@
+Mac Workbench needs macOS 13 or newer. It runs on Apple silicon (M series) and Intel Macs.
+
+1. Drag Mac Workbench onto the Applications folder. To keep it on a USB drive instead, drag it there.
+2. Open it. macOS says it can't check the app, because it isn't signed with a paid Apple account. Choose Done.
+3. Open System Settings > Privacy & Security, scroll down and choose Open Anyway. You only do this once for each version you download yourself.
+
+On a USB drive, everything the app saves stays on that drive, in "Mac Workbench Data".

@@ -1,0 +1,40 @@
+{
+  "SPStorageDataType" : [
+    {
+      "_name" : "Macintosh HD - Data",
+      "bsd_name" : "disk1s1",
+      "file_system" : "APFS",
+      "free_space_in_bytes" : 112167415808,
+      "ignore_ownership" : "no",
+      "mount_point" : "/System/Volumes/Data",
+      "physical_drive" : {
+        "device_name" : "VEERTU ANKA",
+        "is_internal_disk" : "yes",
+        "media_name" : "AppleAPFSMedia",
+        "medium_type" : "rotational",
+        "partition_map_type" : "unknown_partition_map_type",
+        "protocol" : "SATA"
+      },
+      "size_in_bytes" : 348622118912,
+      "writable" : "yes"
+    },
+    {
+      "_name" : "Macintosh HD",
+      "bsd_name" : "disk1s5s1",
+      "file_system" : "APFS",
+      "free_space_in_bytes" : 112167415808,
+      "ignore_ownership" : "no",
+      "mount_point" : "/",
+      "physical_drive" : {
+        "device_name" : "VEERTU ANKA",
+        "is_internal_disk" : "yes",
+        "media_name" : "AppleAPFSMedia",
+        "medium_type" : "rotational",
+        "partition_map_type" : "unknown_partition_map_type",
+        "protocol" : "SATA"
+      },
+      "size_in_bytes" : 348622118912,
+      "writable" : "no"
+    }
+  ]
+}exit 0

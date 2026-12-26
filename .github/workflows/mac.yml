@@ -1,0 +1,55 @@
+# Builds the Mac app and tries it on real Apple silicon and Intel Macs. Results go in a draft release that only the owner can see.
+name: mac
+on:
+  push:
+    branches: [mac-app]
+    paths-ignore: ['mac/release/**', '.github/workflows/**', '**.md']
+permissions:
+  contents: read
+concurrency: { group: mac, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: macos-15-intel
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node --test mac/test/*.test.js
+      - run: npm install --no-audit --no-fund && node build.js
+        working-directory: mac/build
+      - uses: actions/upload-artifact@v4
+        with: { name: dmg, path: mac/build/out/*.dmg, retention-days: 3 }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view mac-ci >/dev/null 2>&1 || gh release create mac-ci --draft --title "Mac test results" --notes "Automatic test results."
+          gh release upload mac-ci mac/build/out/*.dmg mac/build/out/mac-update.json --clobber
+  try:
+    needs: build
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15, macos-26, macos-26-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions: { contents: write }
+    env: { MW_THROWAWAY: 1, MW_SUDO: 1 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: dmg, path: dmg }
+      - name: The finished app
+        run: mkdir -p out && bash mac/dev/packaged.sh dmg/*.dmg out 2>&1 | tee out/packaged.txt
+      - name: Every page
+        if: always()
+        run: |
+          cd mac/build && npm install --no-audit --no-fund >/dev/null && cd ../..
+          MW_SHOT="$PWD/mac/dev/shots.js" MW_OUT="$PWD/out/shots" MW_KIT="$PWD/kit" MW_JS="Promise.all([hk.bench.toolsGet(['GrandPerspective']).then(async (a) => [a, await hk.bench.appsSave(['vlc', 'google-chrome', 'steam'])]), hk.au.list().then((r) => hk.au.upgrade(r.apps.map((a) => a.path)))])" mac/build/node_modules/.bin/electron mac/app 2>&1 | tail -20; cat out/shots/log.txt out/shots/js.txt
+      - name: Everything it does to a Mac
+        if: always()
+        run: set -o pipefail; MW_DMG="$(ls dmg/*.dmg)" node mac/dev/live.js 2>&1 | tee out/live.txt
+      - name: Every download
+        if: always() && (matrix.os == 'macos-15-intel' || matrix.os == 'macos-26')
+        run: set -o pipefail; node mac/dev/live.js downloads 2>&1 | tee out/downloads.txt
+      - if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: tar czf "try-${{ matrix.os }}.tgz" out && gh release upload mac-ci "try-${{ matrix.os }}.tgz" --clobber

@@ -1,0 +1,6 @@
+reboot time                                Sat Dec 26 15:31
+shutdown time                              Tue Dec 15 07:44
+reboot time                                Tue Dec 15 06:25
+shutdown time                              Tue Dec 15 06:25
+reboot time                                Tue Dec 15 04:50
+exit 0

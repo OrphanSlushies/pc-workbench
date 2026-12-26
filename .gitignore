@@ -2,3 +2,7 @@ node_modules/
 build/out/
 build/electron.zip
 kit/
+mac/build/out/
+mac/build/node_modules/
+mac/build/package-lock.json
+mac/kit/

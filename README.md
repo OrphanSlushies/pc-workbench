@@ -6,6 +6,8 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 
 **[Download the latest version](https://github.com/OrphanSlushies/pc-workbench/releases/latest)** (get `PC-Workbench-vX.Y.Z.zip`)
 
+**On a Mac?** [Download Mac Workbench 1.0.0](https://github.com/OrphanSlushies/pc-workbench/releases/tag/mac-v1.0.0), or [read about it below](#mac-workbench).
+
 > This is an early release. Try it on your own PC before using it on someone else's, and please [report problems](https://github.com/OrphanSlushies/pc-workbench/issues).
 
 ## What it does
@@ -90,6 +92,23 @@ Taken with sample data.
 4. Open **PC Workbench.exe** and choose **Yes**. If Windows shows a blue warning, click **More info**, then **Run anyway**. The app isn't code-signed, so Windows doesn't recognize it yet.
 
 It needs a normal Intel or AMD PC (not ARM) and administrator permission.
+
+## Mac Workbench
+
+The Mac version, for Apple silicon (M series) and Intel Macs on macOS 13 or newer. It has the health check, hardware tests, guided setup and repair, repairs, backup, tools, macOS and app updates, new Mac setup and clean up, rewritten for the Mac.
+
+> It has only been tried on cloud Macs so far, not on a physical one.
+
+| | |
+|---|---|
+| ![Overview on a Mac](screenshots/mac-overview.jpg)<br>Overview | ![Health check on a Mac](screenshots/mac-health-check.jpg)<br>Health check |
+| ![Battery test on a Mac](screenshots/mac-battery-health.jpg)<br>Battery | ![Repairs on a Mac](screenshots/mac-repairs.jpg)<br>Repairs |
+
+1. Download `Mac-Workbench-v1.0.0.dmg` from the [Mac release](https://github.com/OrphanSlushies/pc-workbench/releases/tag/mac-v1.0.0), open it and drag Mac Workbench to Applications or a USB drive.
+2. Open it and choose **Done** on the warning. The app isn't signed with a paid Apple account.
+3. Go to **System Settings > Privacy & Security** and choose **Open Anyway**.
+
+More about it, and how to build it: [mac/README.md](mac/README.md).
 
 ## Updates
 
