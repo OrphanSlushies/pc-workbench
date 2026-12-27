@@ -34,3 +34,26 @@ jobs:
           Expand-Archive "$env:RUNNER_TEMP/el.zip" "$env:RUNNER_TEMP/el"
       - run: ./test/windows-backup.ps1
       - run: node test/windows-backup.js "$env:RUNNER_TEMP/el/electron.exe"
+  # Old versions of real apps, updated for real. Only when started by hand, since it depends on their download sites.
+  apps:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          curl.exe -fsSLo "$env:RUNNER_TEMP/el.zip" https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-win32-x64.zip
+          Expand-Archive "$env:RUNNER_TEMP/el.zip" "$env:RUNNER_TEMP/el"
+      # the runner's winget is older than the one on people's PCs, and treats apps installed for one user differently
+      - shell: powershell
+        run: |
+          $u = 'https://github.com/microsoft/winget-cli/releases/latest/download'; $d = "$env:RUNNER_TEMP\wg"; mkdir $d | Out-Null
+          curl.exe -fsSLo "$d\wg.msixbundle" "$u/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle"
+          curl.exe -fsSLo "$d\deps.zip" "$u/DesktopAppInstaller_Dependencies.zip"
+          Expand-Archive "$d\deps.zip" "$d\deps"
+          Add-AppxPackage "$d\wg.msixbundle" -DependencyPath (Get-ChildItem "$d\deps\x64" -File).FullName -ForceApplicationShutdown
+          winget --version
+      - run: node test/windows-appupdate.js "$env:RUNNER_TEMP/el/electron.exe"

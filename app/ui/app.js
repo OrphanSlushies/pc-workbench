@@ -283,12 +283,14 @@
       if (!s) return '';
       if (s === 'busy') return '<span class="badge acc"><span class="dot busy"></span>Updating</span>';
       if (s === 'wait') return '<span class="badge">Queued</span>';
+      if (s === 'check') return '<span class="badge acc"><span class="dot busy"></span>Checking</span>';
+      if (s.ok && s.restart) return '<span class="badge good">Restart to finish</span>';
       if (s.ok) return '<span class="badge good">Updated</span>';
-      return `<span class="badge bad" title="${esc(s.message || '')}">Failed</span>`;
+      return `<span class="badge bad">${s.unchanged ? 'Not updated' : 'Failed'}</span>`;
     };
     $('#wgList').innerHTML = `<table class="tbl"><thead><tr><th class="ck"><input type="checkbox" id="wgAllCk" ${S.size === L.length ? 'checked' : ''}></th><th>App</th><th>Version</th><th></th></tr></thead><tbody>${
       L.map((a) => `<tr data-id="${esc(a.id)}" class="${S.has(a.id) ? 'sel' : ''}"><td class="ck"><input type="checkbox" ${S.has(a.id) ? 'checked' : ''}></td>
-        <td><div class="appcell">${letterIco(a.name, wgAppKey(a))}<div class="txt"><div class="nm">${esc(a.name)}</div><div class="pub mono">${esc(a.id)}${a.explicit ? ' · pinned, only updates when picked' : ''}</div></div></div></td>
+        <td><div class="appcell">${letterIco(a.name, wgAppKey(a))}<div class="txt"><div class="nm">${esc(a.name)}</div><div class="pub mono">${esc(a.id)}${a.explicit ? ' · pinned, only updates when picked' : ''}</div>${st[a.id] && st[a.id].message ? `<div class="why">${esc(st[a.id].message)}</div>` : ''}</div></div></td>
         <td class="ver">${esc(a.version)} → <b>${esc(a.available)}</b></td><td class="num">${stCell(a.id)}</td></tr>`).join('')}</tbody></table>`;
     $('#wgAllCk').addEventListener('change', (e) => { state.wg.sel = new Set(e.target.checked ? L.map((a) => a.id) : []); renderWg(); });
     $$('#wgList tbody tr').forEach((tr) => tr.addEventListener('click', () => {
@@ -301,9 +303,9 @@
     state.wg.running = true;
     ids.forEach((id) => (state.wg.status[id] = 'wait')); renderWg();
     const prog = $('#wgProg'); prog.classList.remove('hidden'); window.WB.job('wg', { label: `Updating ${plural(ids.length, 'app')}`, view: 'wg' });
-    const off = hk.wg.onProgress(({ id, index, total, line }) => {
-      ids.slice(0, index).forEach((x) => { if (state.wg.status[x] === 'busy') state.wg.status[x] = { ok: true }; });
-      if (state.wg.status[id] !== 'busy') { state.wg.status[id] = 'busy'; renderWg(); }
+    const off = hk.wg.onProgress(({ id, index, total, line, checking }) => {
+      ids.slice(0, checking ? total : index).forEach((x) => { if (state.wg.status[x] === 'busy') { state.wg.status[x] = 'check'; if (checking) renderWg(); } });
+      if (!checking && state.wg.status[id] !== 'busy') { state.wg.status[id] = 'busy'; renderWg(); }
       $('.nums', prog).textContent = `${index + 1} of ${total}`; window.WB.job('wg', { pct: (index / total) * 100, nums: `${index + 1} of ${total}` });
       $('.fill', prog).style.width = `${(index / total) * 100}%`;
       const a = state.wg.list.find((x) => x.id === id);
@@ -316,8 +318,9 @@
     $('.fill', prog).style.width = '100%';
     state.wg.running = false;
     const ok = res.filter((r) => r.ok).length;
-    toast(`${plural(ok, 'app')} updated${res.length - ok ? `, ${res.length - ok} failed (hover "Failed" for why)` : ''}.`);
-    window.WB.jobEnd('wg', { ok: ok === ids.length, text: `${plural(ok, 'app')} updated${ids.length - ok ? `, ${ids.length - ok} failed` : ''}` });
+    toast(`${plural(ok, 'app')} updated${res.length - ok ? `, ${res.length - ok} not updated. The list says why` : ''}.`);
+    window.WB.jobEnd('wg', { ok: ok === ids.length, text: `${plural(ok, 'app')} updated${ids.length - ok ? `, ${ids.length - ok} not updated` : ''}` });
+    ids.forEach((id) => { if (typeof state.wg.status[id] === 'string') delete state.wg.status[id]; });
     state.wg.list = state.wg.list.filter((a) => !(state.wg.status[a.id] && state.wg.status[a.id].ok));
     ids.forEach((id) => { if (state.wg.status[id] && state.wg.status[id].ok) state.wg.sel.delete(id); });
     renderWg(); setBadge('Wg', state.wg.list.length);

@@ -440,6 +440,7 @@ body.gd-back .vbody { padding-bottom: 88px; }
 .wk-adv { margin-top: 6px; line-height: 1.5; }
 #pbBox:not(:empty) { margin-top: 12px; }
 #wgList .appcell .pub { white-space: normal; }
+#wgList .why { font-size: 12px; color: var(--bad); margin-top: 3px; line-height: 1.4; }
 
 /* ── PC names ── */
 #nmChip { -webkit-app-region: no-drag; display: inline-flex; align-items: center; gap: 6px; max-width: 260px; padding: 3px 11px; border-radius: 99px; border: 1px solid rgba(110,168,255,.45); background: rgba(110,168,255,.14); color: var(--text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
