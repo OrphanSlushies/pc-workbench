@@ -91,7 +91,7 @@ try {
 '@@R ' + (ConvertTo-Json -Compress -InputObject @{ ran = (Test-Path -LiteralPath $code) })
 `;
 
-function make({ runProc, runPs, fetcher, fs, tmp, env = process.env, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), checkFor = 60000 }) {
+function make({ runProc, runPs, fetcher, fs, tmp, discord, env = process.env, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), checkFor = 60000 }) {
   const fsp = fs.promises, rows = new Map(); // winget id -> the entries last listed for it
   const names = { get: (id) => { const r = rows.get(id); return appName(r ? r[0].name : '', id); } };
   const versions = (L) => (L || []).map((r) => r.version).sort().join();
@@ -101,8 +101,10 @@ function make({ runProc, runPs, fetcher, fs, tmp, env = process.env, sleep = (ms
     return { missing: res.code === -1, code: res.code | 0, apps: parseWinget(res.output || '') };
   }
   async function list() {
-    const r = await read();
+    const [r, own] = await Promise.all([read(), discord ? discord.check().catch(() => []) : []]);
     if (r.missing) return { missing: true, apps: [] };
+    // Discord's own answer replaces winget's
+    r.apps = [...r.apps.filter((a) => !own.some((d) => d.id === a.id && (d.sure || d.row))), ...own.filter((d) => d.row).map((d) => d.row)];
     rows.clear();
     for (const a of r.apps) rows.set(a.id, [...(rows.get(a.id) || []), a]);
     return { apps: r.apps };
@@ -182,11 +184,17 @@ function make({ runProc, runPs, fetcher, fs, tmp, env = process.env, sleep = (ms
     for (let k = 0; k < ids.length; k++) {
       const id = ids[k], line = (l) => progress({ id, index: k, total: ids.length, line: l });
       line('Starting…');
+      if (discord && discord.handles(id) && (await discord.installed(id))) {
+        const row = (rows.get(id) || [])[0];
+        const d = await discord.update(id, line, row && row.available).catch((e) => ({ ok: false, message: e.message }));
+        results.push({ id, name: names.get(id), code: 0, restart: false, message: '', ...d, checked: true });
+        continue;
+      }
       const r = await one(id, selfDeleting, line), code = r.code | 0, ok = !r.why && !r.error && DONE.includes(code);
       results.push({ id, name: names.get(id), ok, code, restart: ok && code !== 0, message: ok ? '' : reason(r) });
     }
     // An installer can say it worked and change nothing, or still be busy in the background. Windows' own list decides.
-    let open = results.filter((r) => r.ok && !r.restart && before.get(r.id));
+    let open = results.filter((r) => r.ok && !r.checked && !r.restart && before.get(r.id));
     for (const end = Date.now() + checkFor; open.length;) {
       progress({ id: open[0].id, index: ids.length - 1, total: ids.length, line: 'Checking the new version…', checking: true });
       const now = await read();

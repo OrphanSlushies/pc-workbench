@@ -1,4 +1,4 @@
-PC WORKBENCH v2.6.0
+PC WORKBENCH v2.7.0
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -45,6 +45,10 @@ No internet? Put a newer PC-Workbench zip in the Updates folder instead.
 2.8.0
 - Workbench asks before it updates itself. When there's a new version, it shows "Update now?" at the top, and nothing changes until you press it. Before, it updated by itself when it opened.
 - New versions show up within about 2 minutes while the app is open, instead of up to half an hour.
+
+2.7.0
+- Finds Discord updates. winget can miss them, so Workbench now asks Discord's own update service, and also notices when an update is downloaded but the old version is still open.
+- Updating Discord closes it, opens it again and waits until the new version is running. That ends a call, and the list says so before you start.
 
 2.6.0
 - Intel driver updates show up in Workbench. Updates > Other drivers compares your Intel Wi-Fi, Bluetooth, network and NPU drivers with the list Intel's own Driver & Support Assistant uses, and Home has a tile for it. You don't need Intel's tool installed.
