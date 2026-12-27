@@ -26,6 +26,15 @@ const plistFile = async (f) => { const r = await run('/usr/bin/plutil', ['-conve
 
 const osa = (lines, opt) => run('/usr/bin/osascript', lines.flatMap((l) => ['-e', l]), opt);
 const denied = (e) => /-1743|not allowed|not authori[sz]ed/i.test(e);
+// Finder can be gone for a while, such as just after it was restarted. Starts it and waits until it answers.
+async function finder(wait = 30000) {
+  for (const end = Date.now() + wait; ;) {
+    const r = await osa(['tell application "Finder" to count windows'], { timeout: 15000 });
+    if (r.code === 0 || denied(r.err) || Date.now() > end) return r.code === 0;
+    await run('/usr/bin/open', ['-g', '-a', 'Finder']); await run('/bin/launchctl', ['kickstart', `gui/${process.getuid()}/com.apple.Finder`]);
+    await new Promise((d) => setTimeout(d, 1000));
+  }
+}
 
 // macOS shows its own password window. The password never passes through this app.
 async function admin(script, why, { timeout = 600000 } = {}) {
@@ -37,4 +46,4 @@ async function admin(script, why, { timeout = 600000 } = {}) {
 }
 async function must(script, why, opt) { const r = await admin(script, why, opt); if (r.code !== 0) throw new Error(cleanLine(r.err.split('\n').filter(Boolean).pop() || '').replace(/^\d+:\d+: execution error: /, '') || `It stopped with code ${r.code}.`); return r.out; }
 
-module.exports = { run, text, json, profiler, plistFile, osa, admin, must, denied, shStr, asStr };
+module.exports = { run, text, json, profiler, plistFile, osa, finder, admin, must, denied, shStr, asStr };

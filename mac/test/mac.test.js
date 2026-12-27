@@ -66,6 +66,7 @@ test('app list', () => {
 test('downloads are checked', async () => {
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mw-')), 'x'), fetcher = async () => new Response('hello'); const sum = require('crypto').createHash('sha256').update('hello').digest('hex');
   A.equal(await C.download({ url: 'https://x/', sha256: sum, specs: {} }, f, { fetcher }), sum); await A.rejects(C.download({ url: 'https://x/', sha256: 'a'.repeat(64), specs: {} }, f, { fetcher }), /checksum/); A.ok(!fs.existsSync(f)); await A.rejects(C.download({ url: 'http://x/', specs: {} }, f, { fetcher }), /secure/);
+  const wall = async () => new Response('<html>', { status: 403, headers: { 'content-type': 'text/html; charset=UTF-8' } }); await A.rejects(C.download({ url: 'https://x/', homepage: 'https://home/', specs: {} }, f, { fetcher: wall }), (e) => /web browser/.test(e.message) && e.page === 'https://home/');
 });
 test('self-update ignores the Windows releases', () => {
   const R = [{ tag_name: 'v9.9.9' }, { tag_name: 'mac-v1.1.0', body: 'n' }, { tag_name: 'mac-v1.10.0' }, { tag_name: 'mac-v2.0.0', draft: true }, { tag_name: 'mac-ci' }]; A.equal(U.pick(R, '1.0.0').v, '1.10.0'); A.equal(U.pick(R, '1.10.0'), null);

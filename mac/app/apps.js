@@ -1,6 +1,6 @@
 // Mac Workbench — installed apps: listing, sizes, and moving an app and its leftovers to the Trash.
 const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path');
-const { run, osa, plistFile, asStr } = require('./sh');
+const { run, osa, finder, plistFile, asStr } = require('./sh');
 const { machoArchs, archText, safeToTrash, ownsLeftover, LEFT_ROOTS, APP_ROOTS } = require('./lib');
 
 const HOME = os.homedir();
@@ -50,13 +50,15 @@ async function quit(app) {
   if (!(await running(app.path))) return true;
   // a normal Quit, so an app with unsaved work can still ask about it. This way needs no Automation permission.
   await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', `ObjC.import('AppKit'); const L = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(${JSON.stringify(app.id)}); for (let i = 0; i < L.count; i++) L.objectAtIndex(i).terminate;`], { timeout: 12000 });
-  for (let i = 0; i < 12; i++) { if (!(await running(app.path))) return true; await new Promise((r) => setTimeout(r, 700)); }
+  // some apps take 20 seconds or more to close on a slow Mac
+  for (const end = Date.now() + 40000; Date.now() < end;) { if (!(await running(app.path))) return true; await new Promise((r) => setTimeout(r, 700)); }
   return false;
 }
 // Electron's own way first. Finder can also ask for a password, and has permission to remove other makers' apps.
 async function trash(p, shell) {
   try { await shell.trashItem(p); } catch { /* Finder next */ }
   if (!(await exists(p))) return true;
+  await finder();
   await osa([`tell application "Finder" to delete (POSIX file ${asStr(p)} as alias)`], { timeout: 120000 });
   return !(await exists(p));
 }

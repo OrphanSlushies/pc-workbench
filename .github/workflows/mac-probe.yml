@@ -2,20 +2,18 @@ name: mac-probe
 on:
   push:
     branches: [claude/project-thread-re8h1g]
-    paths: ['mac/dev/probe.*', '.github/workflows/mac-probe.yml']
+    paths: ['mac/**', '.github/workflows/mac-probe.yml']
 permissions:
   contents: read
+concurrency: { group: mac-probe, cancel-in-progress: true }
 jobs:
-  probe:
-    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-26] } }
+  live:
+    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-26], part: [basics, downloads], try: [1, 2], exclude: [{ part: downloads, try: 2 }, { os: macos-26-intel, part: downloads }, { os: macos-26, part: basics, try: 2 }] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 45
     env: { MW_THROWAWAY: 1, MW_SUDO: 1 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - run: node mac/dev/probe.js
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: "probe-${{ matrix.os }}", path: probe, retention-days: 3 }
+      - run: node mac/dev/live.js ${{ matrix.part }}

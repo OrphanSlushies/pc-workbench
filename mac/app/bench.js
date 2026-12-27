@@ -102,7 +102,7 @@ function register(ctx) {
       let had = false; try { await fsp.rename(final, old); had = true; } catch (e) { if (e.code !== 'ENOENT') throw e; }
       try { await fsp.rename(tmp, final); } catch (e) { if (had) await fsp.rename(old, final); throw e; }
       await fsp.rm(old, { recursive: true, force: true }).catch(() => {}); return { name: t.name, ok: true };
-    } catch (e) { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); return { name: t.name, ok: false, error: e.message }; }
+    } catch (e) { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); return { name: t.name, ok: false, error: e.message, page: e.page }; }
   }
   handle('bench:toolsGet', once('Tool download', async (names) => { const out = []; for (const t of TOOLS.filter((x) => names.includes(x.name))) out.push(await getTool(t)); return out; }, 'drive'));
   const mine = async () => { try { return (await fsp.readdir(dir('My Apps'))).filter((f) => /\.(app|dmg|pkg|command)$/i.test(f)); } catch { return []; } };

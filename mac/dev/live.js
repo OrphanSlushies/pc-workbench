@@ -53,7 +53,7 @@ async function basics() {
 async function downloads() {
   const TOOLS = require('../app/data/tools.json'), APPS = require('../app/data/apps.json');
   await apps.pool([...TOOLS.map((t) => ['tool', t.name, t.name]), ...APPS.map((a) => ['app', a.name, a.id])], 4, ([kind, name, id]) => step(`${kind} ${name}`, async () => {
-    if (kind === 'tool') { const [r] = await require0(id); A.ok(r.ok, r.error); const t = (await H['bench:tools']()).find((x) => x.name === id); A.ok(t.files.length); return t.files[0]; }
+    if (kind === 'tool') { const [r] = await require0(id); if (r.page) return `${r.error}: ${r.page}`; A.ok(r.ok, r.error); const t = (await H['bench:tools']()).find((x) => x.name === id); A.ok(t.files.length); return t.files[0]; }
     const L = await casks.catalog({ fetcher: fetch, dir: path.join(kit, 'Data') }), arm = await health.isArm(), c = casks.resolve(L.find((x) => x.token === id), lib.caskTag(await sh.text('/usr/bin/sw_vers', ['-productVersion']), arm ? 'arm64' : 'x64')); A.ok(c, 'not offered for this Mac');
     const f = path.join(kit, 'dl-' + id); await casks.download(c, f, { fetcher: fetch }); let r; try { r = await casks.withFile(c, f, async (x) => (x.app ? `${x.name} by ${x.team}` : 'installer package')); } catch (e) { const b = Buffer.alloc(16), h = await fsp.open(f); await h.read(b, 0, 16, 0); await h.close(); e.cause = `${e.cause || ''} [${(await fsp.stat(f)).size} bytes, ${await casks.kindOf(f)}, ${b.toString('hex')}]`; throw e; } fs.unlinkSync(f); return `${c.version} ${r}`;
   }));
