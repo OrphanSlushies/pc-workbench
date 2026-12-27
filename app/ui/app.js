@@ -871,39 +871,57 @@
   $('#checkAll').addEventListener('click', checkAll);
 
   /* ── self-update ── */
-  let upd = null;
-  const updBar = $('#updateBar');
+  let upd = null, updWork = '';
+  const updBar = $('#updateBar'), live = $('#updLive');
+  // the button at the top: checks when pressed, then becomes "Update to x" and installs
+  function paintLive() {
+    const ready = upd && !updWork;
+    live.classList.toggle('busy', !!updWork); live.classList.toggle('ready', !!ready); live.disabled = !!updWork;
+    $('span', live).textContent = updWork || (ready ? `Update to ${upd.version}` : '');
+    live.title = ready ? 'Install the new version. The app restarts.' : updWork || 'Check for a new version';
+  }
+  const setLive = (text) => { updWork = text; paintLive(); };
   hk.update.onAvailable((u) => {
     upd = u;
     $('#updVer').textContent = u.version;
     $('#updNotes').textContent = (u.notes || '').trim();
     $('#updNotesBtn').classList.toggle('hidden', !(u.notes || '').trim());
     $('#updState').textContent = `Version ${u.version} is ready to install`;
-    updBar.classList.remove('hidden');
+    updBar.classList.remove('hidden'); $('#updBtn').disabled = false;
+    setLive('');
   });
   hk.update.auto().then((v) => ($('#updAuto').checked = v)).catch(() => {});
   $('#updAuto').addEventListener('change', (e) => hk.update.auto(e.target.checked));
-  hk.update.onOnline(({ version, got, total }) => { $('#updState').textContent = `Downloading ${version}${total ? ` · ${Math.round((got / total) * 100)}%` : '…'}`; });
-  hk.update.onInstalling(({ version }) => { toast(`Updating to ${version}. The app will restart in a moment.`); $('#updBtn').disabled = true; });
+  hk.update.onOnline(({ version, got, total, failed }) => {
+    if (failed) { $('#updState').textContent = "Couldn't get the new version. It tries again later."; setLive(''); return; }
+    setLive(total ? `Downloading ${Math.round((got / total) * 100)}%` : 'Downloading…'); $('#updState').textContent = `Downloading ${version}${total ? ` · ${Math.round((got / total) * 100)}%` : '…'}`;
+  });
+  hk.update.onInstalling(({ version }) => { toast(`Updating to ${version}. The app will restart in a moment.`); $('#updBtn').disabled = true; setLive('Updating…'); });
   $('#updNotesBtn').addEventListener('click', () => $('#updNotes').classList.toggle('hidden'));
   $('#updLater').addEventListener('click', () => updBar.classList.add('hidden'));
-  $('#updBtn').addEventListener('click', async () => {
+  async function installNow() {
     if (!upd) return;
-    busy($('#updBtn'), true);
+    busy($('#updBtn'), true); setLive('Updating…');
     $('#updBtn').textContent = 'Installing… the app will restart';
-    try { await hk.update.install(upd.file); } catch (e) { toast(e.message); busy($('#updBtn'), false); $('#updBtn').textContent = 'Install update'; }
-  });
+    try { await hk.update.install(upd.file); } catch (e) { toast(e.message); busy($('#updBtn'), false); $('#updBtn').textContent = 'Install update'; setLive(''); }
+  }
+  $('#updBtn').addEventListener('click', installNow);
   async function paintUpdFolder() { try { const f = await hk.update.folder(); $('#updDir').textContent = f.dir; } catch {} }
   $('#updPick').addEventListener('click', async () => { const f = await hk.update.pick(); $('#updDir').textContent = f.dir; });
   $('#updOpen').addEventListener('click', () => hk.update.openFolder());
-  $('#updCheck').addEventListener('click', async () => {
-    busy($('#updCheck'), true);
+  async function checkNow() {
+    busy($('#updCheck'), true); setLive('Checking…');
+    let say = '';
     try {
       const r = await hk.update.check();
-      if (!r.found) $('#updState').textContent = r.offline ? r.offline : r.missingDir ? "Can't find that folder" : `Up to date (checked ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })})`;
-    } catch (e) { $('#updState').textContent = e.message; }
-    busy($('#updCheck'), false);
-  });
+      if (!r.found) say = r.offline ? r.offline : r.missingDir ? "Can't find that folder" : `Up to date (checked ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })})`;
+    } catch (e) { say = e.message; }
+    if (say) $('#updState').textContent = say;
+    busy($('#updCheck'), false); setLive('');
+    return say;
+  }
+  $('#updCheck').addEventListener('click', checkNow);
+  live.addEventListener('click', async () => { if (upd) return installNow(); const say = await checkNow(); if (say) toast(say); });
   paintUpdFolder();
   hk.update.previous().then((v) => { $('#updBackRow').classList.toggle('hidden', !v); $('#updBackVer').textContent = v; }).catch(() => {});
   $('#updBack').addEventListener('click', async () => {

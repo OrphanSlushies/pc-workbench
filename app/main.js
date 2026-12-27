@@ -801,26 +801,31 @@ function watchUpdates() {
   } catch { updWatcher = null; }
 }
 
-/* Online updates. On start: look on GitHub, download, and install by itself.
- * It never restarts the app once a repair, install, backup or clean-up has been started. */
+/* Online updates. On start: look on GitHub, download, and install by itself. While open, it looks again every half hour
+ * and only offers what it finds, on the button at the top. It never restarts the app once a repair, install, backup or clean-up has been started. */
 const CHANGES_PC = /^(disk:trash|wu:install|nv:download|wg:upgrade|apps:uninstall|temp:clear|junk:clean|startup:set|drv:intel|rb:empty|cache:(del|clear|save)|bench:(intelGet|repair|backup|putBack|target|toolsGet|install|appsSave|driveUpdate|isoGet|encOff|encAllow|drvSave|drvFix|drvBack|wifiRun|debloat|debloatUpdate|toolOpen|mineOpen|bitlocker))$/;
-let touched = false, onlineBusy = null, benchApi = null;
+let touched = false, changing = 0, onlineBusy = null, benchApi = null;
 const autoOn = () => loadSettings().autoUpdate !== false;
 const patchSettings = (o) => { try { saveSettings({ ...loadSettings(), ...o }); } catch { /* read-only drive */ } };
 
 function onlineUpdate(asked) {
   if (onlineBusy) return onlineBusy;
+  let started = false;
   onlineBusy = (async () => {
     const fetcher = (u, o) => net.fetch(u, o);
     const rel = await online.latest({ fetcher, current: app.getVersion(), electron: online.shellId(process.versions.electron, process.resourcesPath) });
-    if (!rel.newer || (!asked && rel.version === loadSettings().skipVersion)) return { newer: false };
-    send('update:online', { version: rel.version });
+    if (!rel.newer || (!asked && (rel.version === loadSettings().skipVersion || rel.version === lastOffered))) return { newer: false };
+    started = true; send('update:online', { version: rel.version });
     let last = 0;
     const file = await online.download(rel, { fetcher, dir: updateDir(), onProgress: (got, total) => { const now = Date.now(); if (now - last > 400) { last = now; send('update:online', { version: rel.version, got, total }); } } });
     patchSettings({ downloaded: path.basename(file) });
     return { newer: true, version: rel.version, file };
-  })().finally(() => { onlineBusy = null; });
+  })().catch((e) => { if (started) send('update:online', { failed: true }); throw e; }).finally(() => { onlineBusy = null; });
   return onlineBusy;
+}
+async function liveCheck() {
+  if (!autoOn()) return;
+  try { if ((await onlineUpdate()).newer) await checkUpdate(false); } catch { /* offline, or GitHub is busy: next time */ }
 }
 
 /* The updater keeps the version it replaces in Data\Previous, and puts it back if the new one doesn't open. */
@@ -854,7 +859,7 @@ async function startUp() {
   // each version is only tried by itself once, so a failed update can't restart the app over and over
   if (r.found && autoOn() && !touched && loadSettings().autoTried !== r.version) {
     patchSettings({ autoTried: r.version });
-    if (loadSettings().autoTried === r.version) { send('update:installing', { version: r.version }); await sleep(2500); if (!touched) { await installUpdate(r.file); return; } }
+    if (loadSettings().autoTried === r.version) { send('update:installing', { version: r.version }); await sleep(2500); if (!touched) { try { await installUpdate(r.file); return; } catch { /* offered on the button instead */ } } await checkUpdate(true).catch(() => {}); }
   }
   // keep the offline Win11Debloat copy fresh, at most once a day
   if (autoOn() && benchApi && Date.now() - (loadSettings().debloatCheck || 0) > 864e5) {
@@ -865,6 +870,7 @@ async function startUp() {
 }
 
 async function installUpdate(file) {
+  if (changing) throw new Error('Something is still running. Update once it has finished, because the app has to restart.');
   const r = await findUpdate();
   if (!r.found || r.file !== file) throw new Error('That update file is gone. Check again.');
   return runUpdater({ Zip: file, Version: r.version });
@@ -909,9 +915,10 @@ function updaterBody(text, o) {
 /* ───────────────────────── IPC ───────────────────────── */
 
 const handle = (ch, fn) => ipcMain.handle(ch, async (_e, ...args) => {
-  if (CHANGES_PC.test(ch)) touched = true;
-  try { const data = await fn(...args); if (benchApi && CHANGES_PC.test(ch)) benchApi.note(ch, args, data).catch(() => {}); return { ok: true, data }; }
+  const works = CHANGES_PC.test(ch); if (works) { touched = true; changing++; }
+  try { const data = await fn(...args); if (benchApi && works) benchApi.note(ch, args, data).catch(() => {}); return { ok: true, data }; }
   catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  finally { if (works) changing--; }
 });
 
 handle('sys:info', async () => ({ version: app.getVersion(), admin: await isAdmin(), user: os.userInfo().username }));
@@ -1002,7 +1009,7 @@ handle('win:ctl', (what) => {
 handle('sys:restart', () => { app.relaunch(); app.exit(0); });
 handle('update:check', async () => {
   let offline = '';
-  try { await onlineUpdate(true); } catch (e) { offline = e.message; }
+  try { await onlineUpdate(true); } catch (e) { offline = /net::|timeout|aborted/i.test(e.message) ? "Couldn't reach GitHub. Check the internet connection and try again." : e.message; }
   return { ...(await checkUpdate(true, true)), offline };
 });
 handle('update:auto', (on) => { if (typeof on === 'boolean') patchSettings({ autoUpdate: on }); return autoOn(); });
@@ -1077,7 +1084,8 @@ function createWindow() {
     watchUpdates();
     setTimeout(() => startUp().catch(() => {}), 2000);
     clearInterval(updTimer);
-    updTimer = setInterval(() => { watchUpdates(); checkUpdate(false).catch(() => {}); }, 5 * 60 * 1000); // backup check
+    let round = 0;
+    updTimer = setInterval(() => { watchUpdates(); (++round % 6 ? checkUpdate(false) : liveCheck()).catch(() => {}); }, 5 * 60 * 1000); // the folder every 5 minutes, GitHub every 30
   });
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
@@ -1182,4 +1190,4 @@ else {
 }
 
 
-if (process.env.HK_TEST) module.exports = { updaterBody, wentBack, DRIVES_LIST, WU_LIST, NV_INFO, APPS_LIST, RB_QUERY, RB_EMPTY, STARTUP_LIST, DRIVERS_LIST, startupSetScript, wuInstallScript, psStr, junkTargets };
+if (process.env.HK_TEST) module.exports = { liveCheck, installUpdate, updaterBody, wentBack, DRIVES_LIST, WU_LIST, NV_INFO, APPS_LIST, RB_QUERY, RB_EMPTY, STARTUP_LIST, DRIVERS_LIST, startupSetScript, wuInstallScript, psStr, junkTargets };

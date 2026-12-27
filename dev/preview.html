@@ -54,6 +54,7 @@
     <span class="t" id="tbName">PC Workbench</span>
     <span id="adminBadge" class="badge hidden"></span>
     <button id="nmChip" class="none"><svg class="i"><use href="#i-folder"/></svg><span>Name this PC</span></button>
+    <button id="updLive" type="button" title="Check for a new version"><svg class="i"><use href="#i-refresh"/></svg><span></span></button>
     <span class="tb-sp"></span>
     <div class="gs" id="gs"><svg class="i"><use href="#i-search"/></svg><input id="gsQ" type="text" placeholder="Search" title="Search pages, repairs, tools and apps (Ctrl+K)" autocomplete="off" spellcheck="false" role="combobox" aria-label="Search pages, repairs, tools and apps" aria-expanded="false" aria-controls="gsList"><kbd>Ctrl K</kbd><div id="gsList" class="hidden" role="listbox"></div></div>
     <span class="tb-sp"></span>
@@ -423,7 +424,7 @@
     <h3>Startup</h3>
     <label class="row"><span>Check everything when the app opens</span><label class="tog"><input type="checkbox" id="optAuto"><span></span></label></label>
     <h3>Updates</h3>
-    <label class="row" style="cursor:pointer"><span>Update by itself when online<br><span class="muted small">Checks GitHub each time the app opens. Also refreshes the offline Win11Debloat copy.</span></span><span class="tog"><input type="checkbox" id="updAuto" checked><span></span></span></label>
+    <label class="row" style="cursor:pointer"><span>Update by itself when online<br><span class="muted small">Checks GitHub each time the app opens and every half hour after. While it's open, it asks before updating. Also refreshes the offline Win11Debloat copy.</span></span><span class="tog"><input type="checkbox" id="updAuto" checked><span></span></span></label>
     <label class="row" style="cursor:pointer"><span>This is my PC<br><span class="muted small">When the app opens here online, it updates every saved tool and installer, at most once a day. Leave this off on other people's PCs.</span></span><span class="tog"><input type="checkbox" id="drMine"><span></span></span></label>
     <p class="muted small">No internet? Save an update zip in this folder and the app installs it.</p>
     <div class="row"><span class="mono small" id="updDir" style="word-break:break-all"></span><button class="btn sm" id="updPick">Change</button></div>

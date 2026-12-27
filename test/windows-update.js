@@ -56,6 +56,20 @@ const settings = () => { try { return JSON.parse(rd(inKit('Data', 'settings.json
       let got = null; for (let i = 1; i <= 5 && !got; i++) { got = await ask(i, "(()=>{const r=document.querySelector('#updBackRow'),v=document.querySelector('#updBackVer').textContent;if(!v)return null;window.confirm=()=>true;setTimeout(()=>document.querySelector('#updBack').click(),1000);return !r.classList.contains('hidden')+' '+v})()"); if (!got) await sleep(3000); }
       const seen = got; ok('the Go back button works', seen === `true ${want}` && await until(() => version() === want, 60) && await until(() => settings().skipVersion === '99.1.0', 60) && running(), `button: ${seen}, now ${version()}`);
     } catch (e) { ok('the Go back button works', false, e.stack); }
+    // a new version turns up while the app is open: it waits for the button at the top
+    try {
+      await stop(); fs.rmSync(inKit('Updates', 'pc-workbench-update-v99.1.0.zip'), { force: true });
+      execFileSync('powershell.exe', ['-NoProfile', '-Command', `Start-Process '${inKit('PC Workbench.exe')}' -ArgumentList '--remote-debugging-port=9333'`], { stdio: 'ignore' });
+      let page; for (let i = 0; i < 60 && !page; i++) { await sleep(1000); try { page = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((t) => t.type === 'page'); } catch { /* starting */ } }
+      if (!page) throw new Error(`no page to test, running: ${running()}`);
+      await sleep(20000); const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
+      let n = 100; const ask = (expression) => new Promise((res) => { const id = n++, t = setTimeout(() => res(null), 10000), on = (m) => { const d = JSON.parse(m.data); if (d.id !== id) return; clearTimeout(t); ws.removeEventListener('message', on); res(d.result && d.result.result ? d.result.result.value : null); }; ws.addEventListener('message', on); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression } })); });
+      const label = () => ask("document.querySelector('#updLive').textContent.trim()"), before = await label();
+      broken('99.2.0', () => {}); let now = ''; for (let i = 0; i < 60 && !/^Update to/.test(now); i++) { await sleep(1000); now = await label(); }
+      await sleep(10000); ok('a version found while open is offered, not forced', before === '' && now === 'Update to 99.2.0' && version() === want, `"${before}" then "${now}", still ${version()}`);
+      await ask("setTimeout(()=>document.querySelector('#updLive').click(),1000)&&1");
+      ok('the update button installs it', await until(() => version() === '99.2.0', 90) && await opened('99.2.0') && running(), version());
+    } catch (e) { ok('the update button works', false, e.stack); }
   }
   console.log('folder:', fs.readdirSync(kit).filter((f) => !/\.(dll|pak|bin|dat|json)$/.test(f)).join(', '), '\nlog:', rd(path.join(tmp, 'pc-workbench-update.log')), '\nupdates:', fs.readdirSync(inKit('Updates')).join(', '), '\nsettings:', JSON.stringify(settings()));
   console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);
