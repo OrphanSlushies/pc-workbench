@@ -80,7 +80,7 @@ function register(ctx) {
     for (let k = 0; k < list.length; k++) {
       const name = path.basename(list[k]); send('bench:copy', { index: k, total: list.length, name });
       const r = await run('/usr/bin/ditto', [list[k], path.join(dest, name)], { timeout: 0 }); const errs = r.err.split('\n').filter((l) => /^ditto:/.test(l) && !/\.DS_Store|\.localized/.test(l));
-      if (r.code !== 0 || errs.length) { const a = await measure(list[k]).catch(() => null), b = await measure(path.join(dest, name)).catch(() => null); if (!a || !b || b.files < a.files || b.size < a.size) { bad.push(name); why.push(...errs.slice(0, 3)); } }
+      if (r.code !== 0 || errs.length) { await pb.fill(list[k], path.join(dest, name)); const a = await measure(list[k]).catch(() => null), b = await measure(path.join(dest, name)).catch(() => null); if (!a || !b || b.files < a.files || b.size < a.size) { bad.push(name); why.push(...errs.slice(0, 3)); } }
     }
     const got = await measure(dest).catch(() => ({ size: 0, files: 0 })); return { user, dest, bad, why: why.slice(0, 6), files: got.files, size: got.size };
   }));

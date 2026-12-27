@@ -1,5 +1,5 @@
 // Mac Workbench — puts a backup back into the signed-in person's folders. Nothing already on the Mac is ever replaced.
-const fs = require('./diskfs'), fsp = fs.promises, path = require('path');
+const fs = require('./diskfs'), fsp = fs.promises, path = require('path'), { pipeline } = require('stream/promises');
 const { run } = require('./sh');
 
 const FOLDERS = ['Desktop', 'Documents', 'Pictures', 'Movies', 'Music', 'Downloads'];
@@ -69,6 +69,23 @@ async function compare(from, to) {
   return r;
 }
 
+// ditto gives up on a file when the drive can't hold one of its attributes: macOS 15 does that with parts of a photo library on ExFAT.
+// This copies the contents of whatever is missing or short. Anything it can't read stays missing, so check the result afterwards.
+async function fill(from, to) {
+  const stack = [''];
+  while (stack.length) {
+    const rel = stack.pop(); let ents; try { ents = await fsp.readdir(path.join(from, rel), { withFileTypes: true }); } catch { continue; }
+    for (const e of ents) {
+      if (noise(e.name)) continue; const at = path.join(rel, e.name), a = path.join(from, at), b = path.join(to, at);
+      if (e.isDirectory()) { stack.push(at); continue; } if (!e.isFile()) continue;
+      try {
+        const s = await fsp.lstat(a), d = await there(b); if (d && (!d.isFile() || d.size >= s.size)) continue;
+        await fsp.mkdir(path.dirname(b), { recursive: true }); await pipeline(fs.createReadStream(a), fs.createWriteStream(b)); await fsp.utimes(b, s.atime, s.mtime);
+      } catch { /* still missing or short */ }
+    }
+  }
+}
+
 /* copying. Everything lands under a temporary name first, so a copy that is cut short never looks finished. */
 let parts = 0;
 async function place(part, to) {
@@ -90,7 +107,8 @@ async function copy(todo, { step = () => {} } = {}) {
     const part = fresh(path.dirname(x.to));
     try {
       if (x.kind === 'link') { await fsp.symlink(await fsp.readlink(x.from), x.to); continue; }
-      const r = await run('/usr/bin/ditto', [x.from, part], { timeout: 0 }), bad = errors(r), got = await count(part), ok = got.files >= x.files && got.size >= x.size;
+      const r = await run('/usr/bin/ditto', [x.from, part], { timeout: 0 }), bad = errors(r), full = (n) => n.files >= x.files && n.size >= x.size; let got = await count(part);
+      if (!full(got)) { await fill(x.from, part); got = await count(part); } const ok = full(got);
       if (!ok || got.unread) { failed(bad[0] || `${path.basename(x.from)} didn't copy completely.`); if (x.kind === 'whole') { await drop(part); continue; } }
       if (await there(part)) await place(part, x.to);
     } catch (e) { failed(e); } finally { if (await there(part).catch(() => null)) await drop(part); step((done += x.size)); }
@@ -105,4 +123,4 @@ async function copy(todo, { step = () => {} } = {}) {
   }
   return why;
 }
-module.exports = { FOLDERS, INFO, NAME, read, findIn, findAll, count, compare, copy };
+module.exports = { FOLDERS, INFO, NAME, read, findIn, findAll, count, compare, fill, copy };
