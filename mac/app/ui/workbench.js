@@ -102,7 +102,9 @@
     if (!confirm(`Download ${names.length === 1 ? names[0] : names.length + ' tools'} from their official sources?`)) return;
     const p = $('#tlProg'); bar(p, true, 'Starting…'); busy($('#tlAll'), true); $$('#tlList button').forEach((b) => (b.disabled = true));
     const off = B.onProgress((l) => bar(p, true, l));
-    try { const r = await B.toolsGet(names), bad = r.filter((x) => !x.ok); toast(bad.length ? `Didn't download: ${bad.map((x) => `${x.name} (${x.error})`).join('; ')}. Earlier copies were kept.` : `${plural(r.length, 'tool')} ready`); } catch (e) { toast(e.message); }
+    try { const r = await B.toolsGet(names), bad = r.filter((x) => !x.ok);
+      if (r.length === 1 && bad.length && bad[0].page) { if (confirm(`${bad[0].name}'s website only allows downloads in a web browser. Open the website?\n\nAfter downloading, put the app in the My Apps folder and it appears at the bottom of this page.`)) hk.open(bad[0].page); }
+      else toast(bad.length ? `Didn't download: ${bad.map((x) => `${x.name} (${x.error})`).join('; ')}. Earlier copies were kept.` : `${plural(r.length, 'tool')} ready`); } catch (e) { toast(e.message); }
     off(); bar(p, false); busy($('#tlAll'), false); loadTools();
   }
   $('#tlAll').addEventListener('click', () => tools && getTools(tools.map((t) => t.name)));

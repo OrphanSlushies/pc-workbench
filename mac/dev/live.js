@@ -3,7 +3,12 @@
 const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path');
 if (!process.env.MW_THROWAWAY) { console.error('Only for a throwaway Mac. Set MW_THROWAWAY=1 to go ahead.'); process.exit(2); }
 const A = require('assert/strict'), sh = require('../app/sh'), health = require('../app/health'), casks = require('../app/casks'), apps = require('../app/apps'), clean = require('../app/clean'), startup = require('../app/startup'), fixes = require('../app/fixes'), bench = require('../app/bench'), lib = require('../app/lib'), update = require('../app/update'), cache = require('../app/cache'), disk = require('../app/disk');
-const HOME = os.homedir(), kit = fs.mkdtempSync(path.join(os.tmpdir(), 'mw-kit-')), H = {}, shell = { trashItem: async () => { throw new Error('not here'); }, openPath: async () => '' };
+// Intel: the same system call Electron makes. Apple silicon: refuses, so the Finder way is tried too.
+async function trashItem(p) {
+  const r = process.arch === 'x64' ? await sh.run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', `ObjC.import('Foundation'); $.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError($.NSURL.fileURLWithPath(${JSON.stringify(p)}), null, null)`], { timeout: 60000 }) : { out: '' };
+  if (r.out.trim() !== 'true') throw new Error(r.err || 'not here');
+}
+const HOME = os.homedir(), kit = fs.mkdtempSync(path.join(os.tmpdir(), 'mw-kit-')), H = {}, shell = { trashItem, openPath: async () => '' };
 let failed = 0; const step = async (name, fn) => { const t = Date.now(); try { const r = await fn(); console.log(`PASS ${name} (${((Date.now() - t) / 1000).toFixed(1)}s) ${r === undefined ? '' : typeof r === 'string' ? r : JSON.stringify(r)}`); } catch (e) { failed++; console.log(`FAIL ${name}: ${e.stack.split('\n').slice(0, 3).join(' | ')} ${e.cause || ''}`); } };
 const H1 = (h) => h['Free space'].find((v) => v.main); let target = ''; bench.register({ handle: (c, f) => (H[c] = f), send() {}, kit, version: '1.0.0', fetcher: fetch, shell, dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [target] }) }, getWin: () => null });
 
@@ -13,18 +18,18 @@ async function basics() {
   await step('crash files', () => { const L = fs.readdirSync('/Library/Logs/DiagnosticReports'); return { panics: L.filter(health.isPanic).slice(0, 6), all: L.length }; });
   await step('app icon', async () => { const L = await apps.list(), r = await Promise.all(L.map((a) => apps.icon(a.path))); A.ok(r.some(Boolean)); return `${r.filter(Boolean).length} of ${L.length}`; });
   await step('recheck and report', async () => { await H['bench:recheck'](['Internet', 'DNS', 'macOS']); const f = await H['bench:report'](); return `${(await fsp.stat(f)).size} bytes`; });
-  await step('macOS installers', async () => { const r = await H['bench:macosList'](); A.ok(r.list.length); return r.list.map((x) => `${x.title} ${x.version}`); });
+  await step('macOS installers', async () => { const r = await H['bench:macosList'](); A.ok(r.list.length, (await sh.run('/usr/sbin/softwareupdate', ['--list-full-installers'], { timeout: 120000 })).err || 'empty list'); return r.list.map((x) => `${x.title} ${x.version}`); });
   await step('macOS updates', async () => lib.parseUpdates((await sh.run('/usr/sbin/softwareupdate', ['-l'], { timeout: 240000 })).out).map((u) => u.title));
   for (const id of ['dns', 'audio', 'printer', 'time', 'bluetooth', 'desktop', 'spotlight', 'firstaid', ...(arm ? ['rosetta'] : [])]) await step('repair ' + id, async () => { const r = await fixes.repair(id, arm); A.ok(r.ok || /time server didn't answer/.test(r.msg), JSON.stringify(r)); return r.msg; });
   await step('installed apps', async () => { const L = await apps.list(); A.ok(L.length); return L.slice(0, 40).map((a) => `${a.name} ${a.version} ${a.arch}`); });
   await step('app updates', async () => { const r = await H['au:list'](); return r.apps.map((a) => `${a.name} ${a.version} > ${a.available}`); });
   await step('install, update and remove an app', async () => {
-    const [r] = await H['bench:install'](['keka']); A.ok(r.ok && !r.already, JSON.stringify(r)); const [again] = await H['bench:install'](['keka']); A.ok(again.already);
+    const [r] = await H['bench:install'](['keka']); A.ok(r.ok && !r.already, JSON.stringify(r)); const [again] = await H['bench:install'](['keka']); A.ok(again.already, JSON.stringify(again));
     const L = await casks.catalog({ fetcher: fetch, dir: kit }), o = lib.caskTag(await sh.text('/usr/bin/sw_vers', ['-productVersion']), arm ? 'arm64' : 'x64'), c = casks.resolve(L.find((x) => x.token === 'keka'), o), f = path.join(kit, 'k');
     await casks.download(c, f, { fetcher: fetch }); const u = await casks.updateFile(c, f, '/Applications/Keka.app');
     const a = (await apps.list()).find((x) => x.name === 'Keka'); fs.mkdirSync(`${HOME}/Library/Caches/${a.id}`, { recursive: true }); fs.writeFileSync(`${HOME}/Library/Caches/${a.id}/x`, 'x'.repeat(9999));
-    await sh.run('/usr/bin/open', ['-g', a.path]); await new Promise((r2) => setTimeout(r2, 8000)); const open = await apps.running(a.path);
-    const p = await apps.plan(a); A.ok(p.folders.length >= 2, JSON.stringify(p)); const x = await apps.uninstall(a, p.folders.map((y) => y.path), { shell }); A.ok(x.ok, JSON.stringify(x)); A.ok(!fs.existsSync(a.path)); return { ver: u.version, wasOpen: open, folders: x.folders };
+    await sh.run('/usr/bin/open', ['-g', a.path]); await new Promise((r2) => setTimeout(r2, 20000)); const open = await apps.running(a.path);
+    const p = await apps.plan(a); A.ok(p.folders.length >= 2, JSON.stringify(p)); let x = await apps.uninstall(a, p.folders.map((y) => y.path), { shell }); const forced = !!x.open; if (forced) x = await apps.uninstall(a, p.folders.map((y) => y.path), { shell, force: true }); A.ok(x.ok, JSON.stringify(x)); A.ok(!fs.existsSync(a.path)); return { ver: u.version, wasOpen: open, forced, folders: x.folders };
   });
   await step('empty the Trash', async () => { const q = await clean.trashQuery(), r = await clean.trashEmpty(); return { q, r }; });
   await step('clean up', async () => { const s = await clean.scan(); fs.mkdirSync(`${HOME}/Library/Logs/mw-test`, { recursive: true }); const f = `${HOME}/Library/Logs/mw-test/old.log`; fs.writeFileSync(f, 'x'); fs.writeFileSync(f + '2', 'x'); fs.utimesSync(f, new Date('2025-01-01'), new Date('2025-01-01')); await clean.clean(['logs']); A.ok(!fs.existsSync(f)); A.ok(fs.existsSync(f + '2')); return s.map((x) => `${x.name}: ${x.files}`); });
@@ -53,7 +58,7 @@ async function basics() {
 async function downloads() {
   const TOOLS = require('../app/data/tools.json'), APPS = require('../app/data/apps.json');
   await apps.pool([...TOOLS.map((t) => ['tool', t.name, t.name]), ...APPS.map((a) => ['app', a.name, a.id])], 4, ([kind, name, id]) => step(`${kind} ${name}`, async () => {
-    if (kind === 'tool') { const [r] = await require0(id); A.ok(r.ok, r.error); const t = (await H['bench:tools']()).find((x) => x.name === id); A.ok(t.files.length); return t.files[0]; }
+    if (kind === 'tool') { const [r] = await require0(id); if (r.page) return `${r.error}: ${r.page}`; A.ok(r.ok, r.error); const t = (await H['bench:tools']()).find((x) => x.name === id); A.ok(t.files.length); return t.files[0]; }
     const L = await casks.catalog({ fetcher: fetch, dir: path.join(kit, 'Data') }), arm = await health.isArm(), c = casks.resolve(L.find((x) => x.token === id), lib.caskTag(await sh.text('/usr/bin/sw_vers', ['-productVersion']), arm ? 'arm64' : 'x64')); A.ok(c, 'not offered for this Mac');
     const f = path.join(kit, 'dl-' + id); await casks.download(c, f, { fetcher: fetch }); let r; try { r = await casks.withFile(c, f, async (x) => (x.app ? `${x.name} by ${x.team}` : 'installer package')); } catch (e) { const b = Buffer.alloc(16), h = await fsp.open(f); await h.read(b, 0, 16, 0); await h.close(); e.cause = `${e.cause || ''} [${(await fsp.stat(f)).size} bytes, ${await casks.kindOf(f)}, ${b.toString('hex')}]`; throw e; } fs.unlinkSync(f); return `${c.version} ${r}`;
   }));

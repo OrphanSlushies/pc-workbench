@@ -1,6 +1,6 @@
 // Mac Workbench — installed apps: listing, sizes, and moving an app and its leftovers to the Trash.
 const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path');
-const { run, osa, plistFile, asStr } = require('./sh');
+const { run, osa, finder, plistFile, asStr } = require('./sh');
 const { machoArchs, archText, safeToTrash, ownsLeftover, LEFT_ROOTS, APP_ROOTS } = require('./lib');
 
 const HOME = os.homedir();
@@ -45,28 +45,32 @@ async function plan(app) {
   return { key: app.key, name: app.name, publisher: app.publisher, method: app.store ? 'From the App Store' : 'Moves to the Trash', folders: L };
 }
 
-const running = async (p) => (await run('/usr/bin/pgrep', ['-f', `^${(p + '/Contents/').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`])).code === 0;
-async function quit(app) {
+const inside = (p) => `^${(p + '/Contents/').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`;
+const running = async (p) => (await run('/usr/bin/pgrep', ['-f', inside(p)])).code === 0;
+async function quit(app, force) {
   if (!(await running(app.path))) return true;
+  if (force) { await run('/usr/bin/pkill', ['-9', '-f', inside(app.path)]); await new Promise((r) => setTimeout(r, 1500)); return !(await running(app.path)); } // only after the user said yes to losing unsaved work
   // a normal Quit, so an app with unsaved work can still ask about it. This way needs no Automation permission.
   await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', `ObjC.import('AppKit'); const L = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(${JSON.stringify(app.id)}); for (let i = 0; i < L.count; i++) L.objectAtIndex(i).terminate;`], { timeout: 12000 });
-  for (let i = 0; i < 12; i++) { if (!(await running(app.path))) return true; await new Promise((r) => setTimeout(r, 700)); }
+  // an app that is still opening only closes once it has finished, which can take a while on a slow Mac
+  for (const end = Date.now() + 25000; Date.now() < end;) { if (!(await running(app.path))) return true; await new Promise((r) => setTimeout(r, 700)); }
   return false;
 }
 // Electron's own way first. Finder can also ask for a password, and has permission to remove other makers' apps.
 async function trash(p, shell) {
   try { await shell.trashItem(p); } catch { /* Finder next */ }
   if (!(await exists(p))) return true;
+  await finder();
   await osa([`tell application "Finder" to delete (POSIX file ${asStr(p)} as alias)`], { timeout: 120000 });
   return !(await exists(p));
 }
-async function uninstall(app, paths, { shell, step = () => {} }) {
+async function uninstall(app, paths, { shell, force = false, step = () => {} }) {
   const mine = new Set([app.path, ...(await leftovers(app)).map((x) => x.path)]);
   const L = [...new Set(paths)].filter((p) => mine.has(p) && safeToTrash(p, HOME));
   if (!L.includes(app.path)) L.unshift(app.path);
   if (!safeToTrash(app.path, HOME) || app.apple) return { key: app.key, name: app.name, ok: false, message: 'Part of macOS, so it was left alone', folders: [] };
   step('uninstalling');
-  if (!(await quit(app))) return { key: app.key, name: app.name, ok: false, message: 'Still open. Close it and try again.', folders: [] };
+  if (!(await quit(app, force))) return { key: app.key, name: app.name, ok: false, open: true, message: 'Still open. Close it and try again.', folders: [] };
   const folders = []; let freed = 0;
   for (const p of L) { if (p !== app.path && !folders[0].ok) break; const size = await dirSize(p); if (p.includes('/LaunchAgents/')) await run('/bin/launchctl', ['bootout', `gui/${process.getuid()}`, p]); const ok = await trash(p, shell); folders.push({ path: p, ok, error: ok ? null : 'macOS blocked it' }); if (ok) freed += size; }
   const ok = !!(folders[0] && folders[0].ok);

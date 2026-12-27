@@ -62,6 +62,8 @@ async function download(c, file, { fetcher, say = () => {} }) {
   const headers = { 'user-agent': 'MacWorkbench/1.0' }; if (c.specs.referer) headers.referer = c.specs.referer;
   if (c.specs.user_agent) headers['user-agent'] = /^:/.test(c.specs.user_agent) ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' : c.specs.user_agent;
   const r = await fetcher(c.url, { headers });
+  // a few makers' sites only let web browsers in
+  if (r.status === 403 && /text\/html/i.test(r.headers.get('content-type') || '')) throw Object.assign(new Error('Its website only allows downloads in a web browser'), { page: c.homepage || c.url });
   if (!r.ok || !r.body) throw new Error(`Download failed (HTTP ${r.status}).`);
   const total = Number(r.headers.get('content-length')) || 0, h = crypto.createHash('sha256'), fd = await fsp.open(file, 'w');
   let got = 0, last = 0;
