@@ -1,6 +1,6 @@
 // PC Workbench — Cache viewer (CacheMonkey-style): find images, GIFs, videos and audio that apps keep
 // in their caches, preview them, save them, delete them or clear a whole cache.
-const fs = require('fs');
+const fs = require('./diskfs');
 const fsp = fs.promises;
 const path = require('path');
 const os = require('os');

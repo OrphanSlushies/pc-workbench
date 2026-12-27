@@ -1,7 +1,7 @@
 // PC Workbench — whose files are where, and putting a backup back.
 // Windows lets people move Documents, Pictures and so on to another drive, so the real places come from the registry.
 const path = require('path');
-const fs = require('fs');
+const fs = require('./diskfs');
 const fsp = fs.promises;
 const W = path.win32;
 const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
