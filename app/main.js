@@ -7,6 +7,7 @@ const iso = require('./iso');
 const disk = require('./disk');
 const elevate = require('./elevate');
 const appupdate = require('./appupdate');
+const discord = require('./discord');
 const path = require('path');
 const fs = require('./diskfs');
 const fsp = fs.promises;
@@ -240,7 +241,7 @@ async function nvidiaDownload(url, version) {
 
 /* ───────────────────────── winget ───────────────────────── */
 
-const appUpdates = appupdate.make({ runProc, runPs, fetcher: (u, o) => net.fetch(u, o), fs, tmp: () => os.tmpdir() });
+const appUpdates = appupdate.make({ runProc, runPs, fetcher: (u, o) => net.fetch(u, o), fs, tmp: () => os.tmpdir(), discord: discord.make({ runPs, fetcher: (u, o) => net.fetch(u, o), fs }) });
 
 /* ───────────────────────── installed apps ───────────────────────── */
 
