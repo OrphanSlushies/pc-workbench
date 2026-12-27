@@ -9,6 +9,8 @@ const until = async (f, s) => { for (let i = 0; i < s; i++) { if (f()) return tr
 let bad = 0; const ok = (name, pass, info = '') => { if (!pass) bad++; console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}  ${info}`); };
 const stop = async () => { try { execSync('taskkill /F /IM "PC Workbench.exe"', { stdio: 'ignore' }); } catch { /* not running */ } await sleep(3000); };
 const start = () => execFileSync('cmd.exe', ['/c', 'start', '', inKit('PC Workbench.exe')], { stdio: 'ignore' });
+// the app that just reopened may still be reading the file, so a busy one is tried again for a while
+const drop = (f) => fs.rmSync(inKit('Updates', f), { force: true, maxRetries: 20, retryDelay: 500 });
 const settings = () => { try { return JSON.parse(rd(inKit('Data', 'settings.json'))); } catch { return {}; } };
 (async () => {
   fs.mkdirSync(inKit('Reports', "Mom's laptop"), { recursive: true }); fs.writeFileSync(inKit('Reports', "Mom's laptop", 'keep.txt'), 'x');
@@ -34,17 +36,17 @@ const settings = () => { try { return JSON.parse(rd(inKit('Data', 'settings.json
     const back = (v) => until(() => version() === want && settings().skipVersion === v, 260);
     let went = await tryUpdate('97.0.0', (a) => fs.writeFileSync(path.join(a, 'main.js'), 'process.exit(1);\n'));
     ok('an update that closes at once is undone', went && await back('97.0.0') && running(), `installed: ${went}, now ${version()}, skips ${settings().skipVersion}`);
-    fs.rmSync(inKit('Updates', 'pc-workbench-update-v97.0.0.zip'), { force: true });
+    drop('pc-workbench-update-v97.0.0.zip');
     went = await tryUpdate('98.0.0', (a) => fs.writeFileSync(path.join(a, 'ui', 'app.js'), 'throw new Error("broken page");\n'));
     ok('an update with a dead page is undone', went && await back('98.0.0') && running(), `installed: ${went}, now ${version()}, skips ${settings().skipVersion}`);
-    await sleep(30000); ok('and it is not installed again', version() === want && running(), version()); fs.rmSync(inKit('Updates', 'pc-workbench-update-v98.0.0.zip'), { force: true });
+    await sleep(30000); ok('and it is not installed again', version() === want && running(), version()); drop('pc-workbench-update-v98.0.0.zip');
     went = await tryUpdate('99.0.0', () => {}); await opened('99.0.0'); await sleep(15000);
     ok('a good update stays', went && version() === '99.0.0' && running() && fs.existsSync(inKit('Data', 'Previous', 'version.txt')), `${version()}, kept ${rd(inKit('Data', 'Previous', 'version.txt'))}`);
-    await stop(); fs.rmSync(inKit('Updates', 'pc-workbench-update-v99.0.0.zip'), { force: true });
+    await stop(); drop('pc-workbench-update-v99.0.0.zip');
     const cmd = inKit('Go back to the last version.cmd'); execFileSync('cmd.exe', ['/d', '/c', cmd], { input: '\r\n\r\n\r\n', stdio: ['pipe', 'inherit', 'inherit'] });
     ok('the Go back file works', version() === want, version()); start(); ok('the app opens after it and skips that version', await until(() => settings().skipVersion === '99.0.0' && !fs.existsSync(cmd) && !fs.existsSync(inKit('Data', 'Previous')), 60));
     // the button in Settings
-    await tryUpdate('99.1.0', () => {}); await opened('99.1.0'); await stop(); fs.rmSync(inKit('Updates', 'pc-workbench-update-v99.1.0.zip'), { force: true });
+    await tryUpdate('99.1.0', () => {}); await opened('99.1.0'); await stop(); drop('pc-workbench-update-v99.1.0.zip');
     execFileSync('powershell.exe', ['-NoProfile', '-Command', `Start-Process '${inKit('PC Workbench.exe')}' -ArgumentList '--remote-debugging-port=9333'`], { stdio: 'ignore' });
     try {
       let page; for (let i = 0; i < 60 && !page; i++) { await sleep(1000); try { page = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((t) => t.type === 'page'); } catch (e) { if (i === 59) console.log(String(e), e.cause); } }
@@ -58,7 +60,7 @@ const settings = () => { try { return JSON.parse(rd(inKit('Data', 'settings.json
     } catch (e) { ok('the Go back button works', false, e.stack); }
     // a new version turns up while the app is open: it waits for the button at the top
     try {
-      await stop(); fs.rmSync(inKit('Updates', 'pc-workbench-update-v99.1.0.zip'), { force: true });
+      await stop(); drop('pc-workbench-update-v99.1.0.zip');
       execFileSync('powershell.exe', ['-NoProfile', '-Command', `Start-Process '${inKit('PC Workbench.exe')}' -ArgumentList '--remote-debugging-port=9333'`], { stdio: 'ignore' });
       let page; for (let i = 0; i < 60 && !page; i++) { await sleep(1000); try { page = (await (await fetch('http://127.0.0.1:9333/json')).json()).find((t) => t.type === 'page'); } catch { /* starting */ } }
       if (!page) throw new Error(`no page to test, running: ${running()}`);
