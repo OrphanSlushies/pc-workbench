@@ -7,8 +7,9 @@ const iso = require('./iso');
 const disk = require('./disk');
 const elevate = require('./elevate');
 const path = require('path');
-const fs = require('fs');
+const fs = require('./diskfs');
 const fsp = fs.promises;
+const packed = require('fs').promises; // for files inside this app's own package
 const os = require('os');
 const { spawn } = require('child_process');
 
@@ -158,7 +159,7 @@ async function loadGpuData() {
     const r = await fetch(GPU_DATA_URL, { signal: AbortSignal.timeout(10000) });
     if (r.ok) return await r.json();
   } catch {}
-  return JSON.parse(await fsp.readFile(path.join(__dirname, 'data', 'gpu-data.json'), 'utf8'));
+  return JSON.parse(await packed.readFile(path.join(__dirname, 'data', 'gpu-data.json'), 'utf8'));
 }
 
 const dec = (s) => { try { return decodeURIComponent(String(s || '').replace(/\+/g, ' ')); } catch { return s; } };
@@ -844,9 +845,7 @@ async function afterGoingBack() {
     patchSettings({ skipVersion: b.version, downloaded: '' });
     send('update:back', { ...b, now: app.getVersion() });
   }
-  // Electron's own fs sees app.asar as a folder and can't delete it, so this needs the plain one
-  const plain = require('original-fs').promises;
-  for (const f of [dataFile('Previous'), dataFile('went-back.txt'), path.join(KIT, 'Go back to the last version.cmd')]) await plain.rm(f, { recursive: true, force: true }).catch(() => {});
+  for (const f of [dataFile('Previous'), dataFile('went-back.txt'), path.join(KIT, 'Go back to the last version.cmd')]) await fsp.rm(f, { recursive: true, force: true }).catch(() => {});
 }
 
 async function startUp() {
@@ -886,7 +885,7 @@ async function runUpdater(opt) {
   const nonce = Math.random().toString(36).slice(2);
   const logFile = path.join(os.tmpdir(), 'pc-workbench-update.log');
   // Run the updater as an encoded command (not -File), so PowerShell's script execution policy can't block it.
-  let body = await fsp.readFile(path.join(__dirname, 'updater.ps1'), 'utf8');
+  let body = await packed.readFile(path.join(__dirname, 'updater.ps1'), 'utf8');
   body = updaterBody(body, { Zip: '', Version: '', Back: false, ...opt, AppDir: appDir, WaitPid: process.pid, Nonce: nonce, From: app.getVersion() });
   // Start-Process (ShellExecute) gives the updater its own independent, hidden PowerShell.
   // (A detached child_process.spawn of powershell.exe never ran on Windows.) The body is passed

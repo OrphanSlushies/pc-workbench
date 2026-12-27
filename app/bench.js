@@ -1,6 +1,6 @@
 // PC Workbench — health check, repairs, backup, tools, new PC setup and AMD / Intel graphics checks.
 const path = require('path');
-const fs = require('fs');
+const fs = require('./diskfs');
 const fsp = fs.promises;
 const os = require('os');
 const { cmpVer, cleanLine, startupName } = require('./lib');

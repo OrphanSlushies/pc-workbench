@@ -1,6 +1,6 @@
 // PC Workbench — Disk space, from PC Housekeeping (WinDirStat-style): scan a drive or folder once, then browse folder sizes.
 // The tree keeps every folder, plus files of 1 MB or more by name. Smaller files are counted per folder.
-const fs = require('fs');
+const fs = require('./diskfs');
 const fsp = fs.promises;
 const path = require('path');
 const SEP = path.sep;

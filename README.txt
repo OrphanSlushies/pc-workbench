@@ -44,6 +44,9 @@ No internet? Put a newer PC-Workbench zip in the Updates folder instead.
 2.4.0
 - New update button at the top of the window. Press it to check for a new version. When there is one, it says "Update to" and the version, and pressing it installs it.
 - Looks for new versions every half hour while the app is open, not only when it opens. It never restarts by itself while you're using it, and won't update while something is still running.
+- Fixes Workbench holding on to files that belong to Discord and similar apps after a scan, which could stop them updating or being cleaned up until it was closed. Their sizes are right now too.
+
+2.3.1
 - Health reports are easier to read: updated apps show their name instead of an id such as "Proton.ProtonMail", and startup programs are listed once each, without the codes browsers add.
 
 2.3.0
