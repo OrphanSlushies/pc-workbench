@@ -1,5 +1,5 @@
 // Tries the real thing on a real Mac. It installs and removes apps and empties the Trash, so only run it on a throwaway Mac.
-//   MW_THROWAWAY=1 MW_SUDO=1 node mac/dev/live.js [basics|downloads]
+//   MW_THROWAWAY=1 MW_SUDO=1 node mac/dev/live.js [basics|downloads]. MW_ONLY='put files|GrandPerspective' runs just the steps with a matching name.
 const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path');
 if (!process.env.MW_THROWAWAY) { console.error('Only for a throwaway Mac. Set MW_THROWAWAY=1 to go ahead.'); process.exit(2); }
 const A = require('assert/strict'), sh = require('../app/sh'), health = require('../app/health'), casks = require('../app/casks'), apps = require('../app/apps'), clean = require('../app/clean'), startup = require('../app/startup'), fixes = require('../app/fixes'), bench = require('../app/bench'), lib = require('../app/lib'), update = require('../app/update'), cache = require('../app/cache'), disk = require('../app/disk');
@@ -9,7 +9,8 @@ async function trashItem(p) {
   if (r.out.trim() !== 'true') throw new Error(r.err || 'not here');
 }
 const HOME = os.homedir(), kit = fs.mkdtempSync(path.join(os.tmpdir(), 'mw-kit-')), H = {}, shell = { trashItem, openPath: async () => '' };
-let failed = 0; const step = async (name, fn) => { const t = Date.now(); try { const r = await fn(); console.log(`PASS ${name} (${((Date.now() - t) / 1000).toFixed(1)}s) ${r === undefined ? '' : typeof r === 'string' ? r : JSON.stringify(r)}`); } catch (e) { failed++; console.log(`FAIL ${name}: ${e.stack.split('\n').slice(0, 3).join(' | ')} ${e.cause || ''}`); } };
+const only = process.env.MW_ONLY && new RegExp(process.env.MW_ONLY, 'i');
+let failed = 0; const step = async (name, fn) => { if (only && !only.test(name)) return; const t = Date.now(); try { const r = await fn(); console.log(`PASS ${name} (${((Date.now() - t) / 1000).toFixed(1)}s) ${r === undefined ? '' : typeof r === 'string' ? r : JSON.stringify(r)}`); } catch (e) { failed++; console.log(`FAIL ${name}: ${e.stack.split('\n').slice(0, e.message.split('\n').length + 2).join(' | ').slice(0, 12000)} ${e.cause || ''}`); } };
 const H1 = (h) => h['Free space'].find((v) => v.main); let target = ''; bench.register({ handle: (c, f) => (H[c] = f), send() {}, kit, version: '1.0.0', fetcher: fetch, shell, dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [target] }) }, getWin: () => null });
 
 async function basics() {
@@ -49,13 +50,13 @@ async function basics() {
     const d = `${HOME}/Documents/mw put`, lib2 = `${HOME}/Pictures/MW Test.photoslibrary`, w = (p, t) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, t); };
     try {
       w(`${d}/gone/ü/a.txt`, 'hello'); w(`${d}/changed.txt`, 'old'); w(`${d}/kept.txt`, 'kept'); w(`${d}/one.txt`, 'one'); w(`${d}/locked.txt`, 'locked'); w(`${lib2}/db`, 'old photos'); w(`${d}/tag.txt`, 'tag'); await sh.run('/usr/bin/xattr', ['-w', 'mw.test', 'yes', `${d}/tag.txt`]); await sh.run('/usr/bin/chflags', ['uchg', `${d}/locked.txt`]);
-      target = `/Volumes/${vol}`; await H['bench:target'](); const b = await H['bench:backup'](); A.deepEqual(b.bad, []);
+      target = `/Volumes/${vol}`; await H['bench:target'](); const b = await H['bench:backup'](); A.deepEqual(b.bad, [], JSON.stringify(b));
       await sh.run('/usr/bin/chflags', ['nouchg', `${d}/locked.txt`]); for (const x of ['gone', 'one.txt', 'locked.txt', 'tag.txt']) fs.rmSync(`${d}/${x}`, { recursive: true }); w(`${d}/changed.txt`, 'changed since'); w(`${lib2}/db`, 'new library');
       const L = await H['bench:backups'](); A.ok(L.some((x) => x.dir === b.dest), JSON.stringify(L)); const look = await H['bench:putLook'](b.dest), doc = look.find((x) => x.name === 'Documents'); A.deepEqual([doc.fresh, doc.other], [4, 1], JSON.stringify(look)); A.deepEqual(look.find((x) => x.name === 'Pictures').beside, ['MW Test (from backup).photoslibrary']);
       const r = await H['bench:putBack'](b.dest, look.filter((x) => x.pieces).map((x) => x.name)); A.deepEqual(r.bad, [], JSON.stringify(r)); const t = (p) => fs.readFileSync(p, 'utf8');
       A.deepEqual([t(`${d}/gone/ü/a.txt`), t(`${d}/one.txt`), t(`${d}/locked.txt`), t(`${d}/changed.txt`), t(`${lib2}/db`), t(`${HOME}/Pictures/MW Test (from backup).photoslibrary/db`)], ['hello', 'one', 'locked', 'changed since', 'new library', 'old photos']); A.equal(await sh.text('/usr/bin/xattr', ['-p', 'mw.test', `${d}/tag.txt`]), 'yes');
       A.ok((await H['bench:putLook'](b.dest)).every((x) => !x.pieces)); A.deepEqual(fs.readdirSync(d).filter((n) => n.startsWith('.mw-part')), []); return r;
-    } finally { await sh.run('/usr/bin/chflags', ['-R', 'nouchg', d]); for (const p of [d, lib2, `${HOME}/Pictures/MW Test (from backup).photoslibrary`]) fs.rmSync(p, { recursive: true, force: true }); await sh.run('/usr/bin/hdiutil', ['detach', '-force', `/Volumes/${vol}`]); }
+    } catch (e) { throw new Error(`${e.message}\n${await sh.text('/bin/ls', ['-lARO@', `${HOME}/Pictures`, `${target}/`, d])}`); } finally { await sh.run('/usr/bin/chflags', ['-R', 'nouchg', d]); for (const p of [d, lib2, `${HOME}/Pictures/MW Test (from backup).photoslibrary`]) fs.rmSync(p, { recursive: true, force: true }); await sh.run('/usr/bin/hdiutil', ['detach', '-force', `/Volumes/${vol}`]); }
   });
   await step('disk space, whole Mac', async () => {
     const r = await disk.scan('/'), d = H1(await health.check(['Free space'])), top = disk.view('/', 2, (p) => lib.trashBlock(p, HOME)); A.ok(r.size > 5e9, JSON.stringify(r)); A.ok(r.size < (d.size - d.free) * 1.1, `counted ${r.size}, macOS says ${d.size - d.free}`); A.ok(!top.children.some((c) => /^(Volumes|dev|\.nofollow|\.resolve)$/.test(c.name)));
@@ -78,4 +79,4 @@ async function downloads() {
   await step('saved copies', async () => { const [r] = await H['bench:appsSave'](['keka']); A.ok(r.ok, r.error); const s = await H['bench:driveState'](); return s; });
 }
 let lane = Promise.resolve(); const require0 = (id) => { const p = lane.then(() => H['bench:toolsGet']([id])); lane = p.catch(() => {}); return p; }; // the app allows one download job at a time
-(process.argv[2] === 'downloads' ? downloads() : basics()).then(() => { console.log(failed ? `${failed} FAILED` : 'ALL PASSED'); process.exit(failed ? 1 : 0); });
+(only ? basics().then(downloads) : process.argv[2] === 'downloads' ? downloads() : basics()).then(() => { console.log(failed ? `${failed} FAILED` : 'ALL PASSED'); process.exit(failed ? 1 : 0); });

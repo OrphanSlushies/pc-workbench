@@ -2,14 +2,28 @@
 name: mac
 on:
   workflow_dispatch: # tests any branch. It never publishes
+    inputs:
+      only: { description: "Just these steps of mac/dev/live.js (part of a name, a|b for more). Empty runs everything." }
+      os: { description: "The Mac for that", default: macos-15 }
   push:
     branches: [mac-app]
     paths-ignore: ['mac/release/**', '.github/workflows/**', '**.md']
 permissions:
   contents: read
-concurrency: { group: mac, cancel-in-progress: true }
+concurrency: { group: "mac${{ inputs.only && '-some' }}${{ inputs.only && inputs.os }}", cancel-in-progress: true }
 jobs:
+  some:
+    if: inputs.only
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 30
+    env: { MW_THROWAWAY: 1, MW_SUDO: 1, MW_ONLY: "${{ inputs.only }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node mac/dev/live.js
   build:
+    if: "!inputs.only"
     runs-on: macos-15-intel
     permissions: { contents: write }
     steps:
