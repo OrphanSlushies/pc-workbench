@@ -216,7 +216,7 @@
   function renderWu() {
     const L = state.wu.list;
     $('#wuInstall').disabled = !state.wu.sel.size;
-    L.sort((a, b) => (b.size || 0) - (a.size || 0));
+    L.sort((a, b) => !!b.severity - !!a.severity || !!a.driver - !!b.driver || String(b.date).localeCompare(String(a.date))); // security first, drivers last
     const main = wuMain(), opt = L.filter((u) => u.optional), all = (rows) => rows.every((u) => state.wu.sel.has(u.id));
     const sized = L.some((u) => u.size); // Windows often has no real size to give
     const table = (rows) => `<table class="tbl"><thead><tr><th class="ck"><input type="checkbox" aria-label="Select all" ${all(rows) ? 'checked' : ''}></th><th>Update</th><th>Type</th>${sized ? '<th class="num">Size</th>' : ''}</tr></thead><tbody>${
