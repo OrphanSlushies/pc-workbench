@@ -20,7 +20,9 @@ let bad = 0; const ok = (name, pass, info = '') => { if (!pass) bad++; console.l
   const net = async (name, js, check, show) => { for (let i = 0; i < 2; i++) { const r = await run(js); let pass = false; try { pass = !r.e && !!check(r.v); } catch { pass = false; } if (pass) { ok(name, true, show ? show(r.v) : r.v); return r.v; } console.log(`      ${name}: trying again after ${JSON.stringify(r).slice(0, 300)}`); await sleep(30000); } return test(name, js, check, show); };
   await sleep(4000);
   await test('admin and version', 'hk.info ? hk.info() : 1', (v) => v);
+  const hollow = (raw) => Object.keys(raw).filter((k) => raw[k] && typeof raw[k] === 'object' && !Array.isArray(raw[k]) && !Object.keys(raw[k]).length);
   await test('health check', 'hk.bench.health()', (v) => v.raw.Windows.build > 20000 && v.raw.Installed && v.pc, (v) => ({ unread: v.unread, raw: Object.keys(v.raw).length, inst: v.raw.Installed, restore: v.raw.Restore, act: v.raw.Activation, bl: v.raw.BitLocker, dns: v.raw.DNS }));
+  { const r = await run('hk.bench.health()'); ok('health check: an empty part is an empty list, not a made-up item', r.v && !hollow(r.v.raw).length && [].concat(r.v.raw.Devices).every((d) => d.code > 0), r.v ? { hollow: hollow(r.v.raw), devices: r.v.raw.Devices } : r); }
   await test('quick recheck', "hk.bench.recheck(['Free space','Devices'])", (v) => v.raw['Free space'] && v.raw.Windows, (v) => v.raw['Free space']);
   await test('PC name', "hk.bench.nameSet(\"Test's PC\")", (v) => v.ok); await test('name remembered', 'hk.bench.nameGet()', (v) => v.name === "Test's PC" && v.names.length === 1);
   await test('name typo caught', "hk.bench.nameSet('Tests PCC')", (v) => v.ask === 'similar'); await test('rename, capitals only', "hk.bench.nameSet(\"TEST's PC\",{rename:true,sure:true})", (v) => v.name === "TEST's PC");
