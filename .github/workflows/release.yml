@@ -1,4 +1,5 @@
-# Publishes a release when the version in app/package.json is new, once the tests pass on real Windows.
+# Publishes a beta (a pre-release, which regular copies aren't offered) when the version in app/package.json is new, once the tests pass on real Windows.
+# promote.yml makes a beta the regular release.
 # Started by hand on another branch, it runs the same tests and publishes nothing. If main then gets exactly the files that passed
 # there, the package from that run is published right away instead of testing the same thing twice.
 name: Release
@@ -34,6 +35,7 @@ jobs:
           if gh release view "v$VER" >/dev/null 2>&1; then echo "new=no" >> "$GITHUB_OUTPUT"; else echo "new=yes" >> "$GITHUB_OUTPUT"; fi
       - name: Test
         run: |
+          bash test/release.test.sh
           node --test test/bench.test.js test/lib.test.js test/online.test.js test/guide.test.js test/kit.test.js test/hwtest.test.js test/encrypt.test.js test/names.test.js test/disk.test.js test/pages.test.js test/backup.test.js test/live-update.test.js test/appupdate.test.js test/discord.test.js
           node test/ps.test.js
           pwsh -NoProfile -File test/parse.ps1
@@ -79,10 +81,4 @@ jobs:
           run-id: ${{ needs.check.outputs.tested || github.run_id }}
           github-token: ${{ github.token }}
       - name: Publish
-        run: |
-          (cd out && sha256sum -c SHA256SUMS.txt)
-          test "$(jq -r .version out/update.json)" = "$VER"
-          awk 'NR>1 && /^[0-9]+\.[0-9]+\.[0-9]+$/ {exit} NR>1' app/CHANGES.txt > notes.md
-          printf '\n**New here?** Download **PC-Workbench-v%s.zip**. The other files are for the app'"'"'s own updater.\n' "$VER" >> notes.md
-          gh release create "v$VER" --target "$GITHUB_SHA" --title "PC Workbench $VER" --notes-file notes.md \
-            "out/PC-Workbench-v$VER.zip" "out/pc-workbench-update-v$VER.zip" out/update.json out/SHA256SUMS.txt
+        run: bash build/publish-beta.sh out

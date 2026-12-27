@@ -961,6 +961,12 @@
   });
   hk.update.auto().then((v) => ($('#updAuto').checked = v)).catch(() => {});
   $('#updAuto').addEventListener('change', (e) => hk.update.auto(e.target.checked));
+  hk.update.beta().then((v) => ($('#updBeta').checked = v)).catch(() => {});
+  $('#updBeta').addEventListener('change', async (e) => {
+    e.target.disabled = true;
+    try { e.target.checked = await hk.update.beta(e.target.checked); upd = null; updBar.classList.add('hidden'); await checkNow(); } catch (x) { toast(x.message); }
+    e.target.disabled = false;
+  });
   hk.update.onOnline(({ version, got, total, failed }) => {
     if (failed) { $('#updState').textContent = "Couldn't get the new version. It tries again later."; setLive(''); return; }
     setLive(total ? `Downloading ${Math.round((got / total) * 100)}%` : 'Downloading…'); $('#updState').textContent = `Downloading ${version}${total ? ` · ${Math.round((got / total) * 100)}%` : '…'}`;

@@ -61,7 +61,7 @@ contextBridge.exposeInMainWorld('hk', {
   overlay: (o) => call('win:overlay', o),
   win: (what) => call('win:ctl', what), onMax: (fn) => on('win:max', fn),
   update: {
-    check: () => call('update:check'), auto: (on) => call('update:auto', on),
+    check: () => call('update:check'), auto: (on) => call('update:auto', on), beta: (on) => call('update:beta', on),
     onOnline: (fn) => on('update:online', fn), install: (f) => call('update:install', f),
     folder: () => call('update:folder'), pick: () => call('update:pick'), openFolder: () => call('update:openFolder'),
     onAvailable: (fn) => on('update:available', fn),

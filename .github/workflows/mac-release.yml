@@ -1,4 +1,4 @@
-# Publishes the Mac app when mac/release changes. It releases the tested download from the draft "mac-ci", and only if its checksum matches mac/release/mac-update.json.
+# Publishes a beta of the Mac app (a pre-release, which regular copies aren't offered) when mac/release changes. It releases the tested download from the draft "mac-ci", and only if its checksum matches mac/release/mac-update.json.
 name: mac-release
 on:
   push:
@@ -21,5 +21,5 @@ jobs:
           DMG="Mac-Workbench-v$VER.dmg"
           gh release download mac-ci --pattern "$DMG"
           echo "$SHA  $DMG" | sha256sum -c -
-          # Not "latest": the Windows app looks there for its own updates
-          gh release create "mac-v$VER" --target "$GITHUB_SHA" --latest=false --title "Mac Workbench $VER" --notes-file mac/release/notes.md "$DMG" mac/release/mac-update.json
+          { printf '**This is a beta.** Regular copies are not offered it.\n\n'; cat mac/release/notes.md; } > notes.md
+          gh release create "mac-v$VER" --target "$GITHUB_SHA" --prerelease --title "Mac Workbench $VER beta" --notes-file notes.md "$DMG" mac/release/mac-update.json

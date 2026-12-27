@@ -131,6 +131,8 @@ More about it, and how to build it: [mac/README.md](mac/README.md).
 
 The app checks this page when it opens and every 2 minutes while it's open. When there's a new version, it asks before updating. Every download is checked against the release's SHA-256 checksum first. It won't update while a repair, install, backup or clean-up is running. You can turn the checks off in **Settings**.
 
+New versions come out as a [beta](https://github.com/OrphanSlushies/pc-workbench/releases/tag/beta) first. Copies only get betas if you turn on **Settings > Get beta versions**. The rest wait until a beta becomes the regular release.
+
 It keeps the version it replaces. If a new version doesn't open, the old one is put back by itself. You can also go back in **Settings**, or with **Go back to the last version** in the app's folder if the app won't open on some PC.
 
 To keep the saved tools and installers current too, turn on **Settings > This is my PC** on your own computer. They then update by themselves when you open the app there. On other PCs, that only happens if you press **Update all**.
@@ -143,7 +145,7 @@ To keep the saved tools and installers current too, turn on **Settings > This is
 
 ## Build it yourself
 
-On Linux with Node 22, `zip` and `unzip`: save [Electron 45.8.2 for win32-x64](https://github.com/electron/electron/releases/tag/v45.8.2) as `build/electron.zip`, run `npm ci` in `build/tools`, then run `build/build.sh`. To publish a release, raise the version in `app/package.json`, add notes to `app/CHANGES.txt` and push to `main`. It's published once the Windows tests pass. To run the same tests without publishing, start the **Release** workflow on another branch.
+On Linux with Node 22, `zip` and `unzip`: save [Electron 45.8.2 for win32-x64](https://github.com/electron/electron/releases/tag/v45.8.2) as `build/electron.zip`, run `npm ci` in `build/tools`, then run `build/build.sh`. To publish a release, raise the version in `app/package.json`, add notes to `app/CHANGES.txt` and push to `main`. It's published as a beta (a GitHub pre-release) once the Windows tests pass. To make a beta the regular release, start the **Make a beta the regular release** workflow. It publishes the same files, without building them again. To run the same tests without publishing, start the **Release** workflow on another branch.
 
 ## Licence
 

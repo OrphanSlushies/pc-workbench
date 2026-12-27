@@ -725,6 +725,8 @@
     $('#updBtn').textContent = 'Installing… the app will restart';
     try { await hk.update.install(); } catch (e) { toast(e.message); busy($('#updBtn'), false); $('#updBtn').textContent = 'Install update'; }
   });
+  hk.update.beta().then((v) => ($('#updBeta').checked = v)).catch(() => {});
+  $('#updBeta').addEventListener('change', async (e) => { e.target.checked = await hk.update.beta(e.target.checked); upd = null; updBar.classList.add('hidden'); $('#updCheck').click(); });
   $('#kitOpen').addEventListener('click', () => hk.kit());
   $('#updCheck').addEventListener('click', async () => {
     busy($('#updCheck'), true);

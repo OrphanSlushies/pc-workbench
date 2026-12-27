@@ -823,7 +823,7 @@ function watchUpdates() {
  * someone presses Update, and not while a repair, install, backup or clean-up is still running. */
 const CHANGES_PC = /^(disk:trash|wu:install|nv:download|wg:upgrade|apps:uninstall|temp:clear|junk:clean|startup:set|drv:intel|rb:empty|cache:(del|clear|save)|bench:(intelGet|intelDrvGet|repair|backup|putBack|target|toolsGet|install|appsSave|driveUpdate|isoGet|encOff|encAllow|drvSave|drvFix|drvBack|wifiRun|debloat|debloatUpdate|toolOpen|mineOpen|bitlocker))$/;
 let changing = 0, onlineBusy = null, retryAt = 0, benchApi = null;
-const autoOn = () => loadSettings().autoUpdate !== false;
+const autoOn = () => loadSettings().autoUpdate !== false, betaOn = () => loadSettings().beta === true;
 const patchSettings = (o) => { try { saveSettings({ ...loadSettings(), ...o }); } catch { /* read-only drive */ } };
 
 function onlineUpdate(asked) {
@@ -831,7 +831,7 @@ function onlineUpdate(asked) {
   let started = false;
   onlineBusy = (async () => {
     const fetcher = (u, o) => net.fetch(u, o);
-    const rel = await online.latest({ fetcher, current: app.getVersion(), electron: online.shellId(process.versions.electron, process.resourcesPath) });
+    const rel = await online.latest({ fetcher, current: app.getVersion(), electron: online.shellId(process.versions.electron, process.resourcesPath), beta: betaOn() });
     if (!rel.newer || (!asked && (rel.version === loadSettings().skipVersion || rel.version === lastOffered))) return { newer: false };
     started = true; send('update:online', { version: rel.version });
     let last = 0;
@@ -1029,6 +1029,16 @@ handle('update:check', async () => {
   return { ...(await checkUpdate(true, true)), offline };
 });
 handle('update:auto', (on) => { if (typeof on === 'boolean') patchSettings({ autoUpdate: on }); return autoOn(); });
+handle('update:beta', async (on) => {
+  if (typeof on === 'boolean' && on !== betaOn()) {
+    if (onlineBusy) await onlineBusy.catch(() => {});
+    // a beta that was downloaded but not installed isn't offered any more once betas are off
+    const s = loadSettings();
+    if (!on && s.downloaded && path.basename(s.downloaded) === s.downloaded) await fsp.rm(path.join(updateDir(), s.downloaded), { force: true }).catch(() => {});
+    patchSettings({ beta: on, downloaded: on ? s.downloaded : '' }); lastOffered = null; retryAt = 0;
+  }
+  return betaOn();
+});
 handle('update:install', (file) => installUpdate(file));
 handle('update:previous', previousVersion);
 handle('update:goBack', goBack);

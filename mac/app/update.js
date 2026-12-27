@@ -5,15 +5,16 @@ const casks = require('./casks');
 const { run } = require('./sh');
 
 const REPO = 'OrphanSlushies/pc-workbench';
-const API = `https://api.github.com/repos/${REPO}/releases?per_page=30`;
+const API = `https://api.github.com/repos/${REPO}/releases?per_page=100`;
 const dmg = (v) => `Mac-Workbench-v${v}.dmg`;
 // The Windows app has its own releases in the same place, so only "mac-v" tags count here
-function pick(releases, current) {
-  return releases.filter((r) => !r.draft && !r.prerelease).map((r) => ({ v: (String(r.tag_name).match(/^mac-v(\d+\.\d+\.\d+)$/) || [])[1], notes: String(r.body || '') })).filter((x) => x.v && cmpVer(x.v, current) > 0).sort((a, b) => cmpVer(b.v, a.v))[0] || null;
+// Betas are pre-releases, and only for copies that asked for them.
+function pick(releases, current, beta = false) {
+  return releases.filter((r) => !r.draft && (beta || !r.prerelease)).map((r) => ({ v: (String(r.tag_name).match(/^mac-v(\d+\.\d+\.\d+)$/) || [])[1], notes: String(r.body || '') })).filter((x) => x.v && cmpVer(x.v, current) > 0).sort((a, b) => cmpVer(b.v, a.v))[0] || null;
 }
-async function latest(fetcher, current) {
+async function latest(fetcher, current, beta) {
   const r = await fetcher(API, { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(`GitHub answered HTTP ${r.status}.`);
-  const n = pick(await r.json(), current); if (!n) return null;
+  const n = pick(await r.json(), current, beta); if (!n) return null;
   const base = `https://github.com/${REPO}/releases/download/mac-v${n.v}/`, j = await fetcher(base + 'mac-update.json', { signal: AbortSignal.timeout(12000) }); if (!j.ok) throw new Error('The new version is still being published. Try again in a few minutes.');
   const m = await j.json(); if (m.version !== n.v || !/^[0-9a-f]{64}$/.test(m.sha256 || '')) throw new Error("The new version's checksum is missing, so it wasn't downloaded.");
   return { version: n.v, notes: n.notes.split('**New here?**')[0].trim(), url: base + dmg(n.v), sha256: m.sha256 };

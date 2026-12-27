@@ -1,4 +1,4 @@
-# Builds the real package, opens it on real Windows, and checks that the release before it updates to it,
+# Builds the real package, opens it on real Windows, and checks that the regular release before it updates to it,
 # that a broken update is undone, and that going back works. The Release workflow runs this before it publishes.
 name: Windows package test
 on:
@@ -59,7 +59,7 @@ jobs:
       - run: |
           npm ci --prefix build/tools --no-audit --no-fund
           $info = Get-Content pkg/update.json | ConvertFrom-Json; $v = $info.version
-          $old = (gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=50" | ConvertFrom-Json) | Where-Object { $_.tag_name -match '^v\d+\.\d+\.\d+$' -and -not $_.draft -and [version]$_.tag_name.Substring(1) -lt [version]$v } | Sort-Object { [version]$_.tag_name.Substring(1) } -Descending | Select-Object -First 1 -ExpandProperty tag_name
+          $old = (gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=50" | ConvertFrom-Json) | Where-Object { $_.tag_name -match '^v\d+\.\d+\.\d+$' -and -not $_.draft -and -not $_.prerelease -and [version]$_.tag_name.Substring(1) -lt [version]$v } | Sort-Object { [version]$_.tag_name.Substring(1) } -Descending | Select-Object -First 1 -ExpandProperty tag_name
           Write-Host "from $old to $v"
           curl.exe -fsSLo "$env:RUNNER_TEMP/old.zip" "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$old/PC-Workbench-$old.zip"
           Expand-Archive "$env:RUNNER_TEMP/old.zip" C:\wb

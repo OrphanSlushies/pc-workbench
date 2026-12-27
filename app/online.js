@@ -7,6 +7,8 @@ const { cmpVer } = require('./lib');
 const REPO = 'OrphanSlushies/pc-workbench';
 // the newest release's own file. Unlike GitHub's API, it has no hourly limit, so the app can look often.
 const LATEST = `https://github.com/${REPO}/releases/latest/download/update.json`;
+// Betas are pre-releases, which GitHub never counts as the latest. The release "beta" always holds the newest one's file.
+const BETA = `https://github.com/${REPO}/releases/download/beta/update.json`;
 const ASSETS = `https://github.com/${REPO}/releases/download/`;
 
 const small = (v) => `pc-workbench-update-v${v}.zip`;
@@ -23,12 +25,20 @@ function pickFile(info, version, electron) {
   return /^[0-9a-f]{64}$/i.test(sum || '') ? { name, sum: sum.toLowerCase() } : null;
 }
 
-async function latest({ fetcher, current, electron }) {
-  const r = await fetcher(LATEST, { cache: 'no-store', signal: AbortSignal.timeout(12000) });
-  if (r.status === 404) return { newer: false };
+async function read(url, fetcher) {
+  const r = await fetcher(url, { cache: 'no-store', signal: AbortSignal.timeout(12000) });
+  if (r.status === 404) return null;
   if (!r.ok) throw new Error(`GitHub answered HTTP ${r.status}.`);
-  const info = await r.json(), v = String((info && info.version) || '');
-  if (!/^\d+\.\d+\.\d+$/.test(v) || cmpVer(v, current) <= 0) return { newer: false };
+  const info = await r.json();
+  return /^\d+\.\d+\.\d+$/.test(String((info && info.version) || '')) ? info : null;
+}
+
+// The regular release, or the newest beta if this copy asked for betas and that one is newer
+async function latest({ fetcher, current, electron, beta = false }) {
+  const [regular, test] = await Promise.all([read(LATEST, fetcher), beta ? read(BETA, fetcher).catch(() => null) : null]);
+  const info = test && (!regular || cmpVer(test.version, regular.version) > 0) ? test : regular;
+  if (!info || cmpVer(info.version, current) <= 0) return { newer: false };
+  const v = info.version;
   const f = pickFile(info, v, electron);
   if (!f) throw new Error("The new version's checksum is missing, so it wasn't downloaded.");
   return { newer: true, version: v, name: f.name, sum: f.sum, url: `${ASSETS}v${v}/${f.name}` };
@@ -54,4 +64,4 @@ async function download(rel, { fetcher, dir, onProgress = () => {} }) {
   } catch (e) { await fs.promises.rm(part, { force: true }).catch(() => {}); throw e; }
 }
 
-module.exports = { shellId, hashFile, REPO, LATEST, pickFile, latest, download, small, full };
+module.exports = { shellId, hashFile, REPO, LATEST, BETA, pickFile, latest, download, small, full };

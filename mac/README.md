@@ -41,4 +41,4 @@ cd mac/build && npm install && node build.js   # on a Mac: builds the .dmg
 
 A Mac release is tagged `mac-vX.Y.Z`, holds the `.dmg` and `mac-update.json`, and must not be marked as the latest release, because the Windows app looks there for its own updates.
 
-To publish: once the test run passes, put its version and checksum in `mac/release/mac-update.json`, update `mac/release/notes.md`, and push. `mac-release.yml` does the rest.
+To publish: once the test run passes, put its version and checksum in `mac/release/mac-update.json`, update `mac/release/notes.md`, and push. `mac-release.yml` publishes it as a beta (a GitHub pre-release), which only copies with **Get beta versions** on are offered. The **Make a beta the regular release** workflow then offers the same download to everyone.
