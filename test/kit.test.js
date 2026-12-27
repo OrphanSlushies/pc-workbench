@@ -53,9 +53,9 @@ test('Intel drivers: Windows versions', () => {
 });
 // the real handlers, with a stand-in for Windows
 test('driver handlers and report', async () => {
-  const kit = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-')), H = {}, ran = []; let missing = [{ name: 'Wi-Fi', code: 28, ids: [ID] }], exportOk = true, full = { pc: 'T', Computer: { maker: 'HP', model: 'M', mem: 8e9 }, 'Free space': { id: 'C:', size: 100e9, free: 5e9 }, 'Startup programs': ['a', 'b'], Restore: '', DNS: true, Reboot: false, unread: ['BIOS'] }, part = {};
+  const kit = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-')), H = {}, ran = []; let missing = [{ name: 'Wi-Fi', code: 28, ids: [ID] }], exportOk = true, full = { pc: 'T', Computer: { maker: 'HP', model: 'M', mem: 8e9 }, 'Free space': { id: 'C:', size: 100e9, free: 5e9 }, Restore: '', DNS: true, Reboot: false, unread: ['BIOS'] }, part = {};
   const api = b.register({ handle: (c, f) => (H[c] = f), send() {}, kit, version: '1', fetcher: async () => { throw new Error('offline'); }, dialog: {}, shell: { openPath: async () => '' },
-    runPs: async (s) => (s === d.DRIVER_INFO ? { pc: 'T', maker: 'HP', model: 'M 1', missing } : s.startsWith('$only') ? part : { ...full }),
+    runPs: async (s) => (s === d.DRIVER_INFO ? { pc: 'T', maker: 'HP', model: 'M 1', missing } : s === require('../app/startup').LIST ? { apps: [{ name: 'Steam', value: 'Steam', enabled: true, exe: 'steam.exe', command: 'steam.exe' }], running: [{ name: 'steam.exe', path: '' }] } : s.startsWith('$only') ? part : { ...full }),
     runProc: async (f, a) => { ran.push(a); if (a[0] === '/export-driver') { fs.mkdirSync(path.join(a[2], 'n')); fs.writeFileSync(path.join(a[2], 'n', 'net.inf'), INF('01/01/2026', ID)); return { code: exportOk ? 0 : 5, output: '' }; } missing = []; return { code: 3010, output: '' }; } });
   A.equal((await H['bench:drvState']()).fits.length, 0); await A.rejects(H['bench:drvFix'](), /No saved driver/);
   exportOk = false; await A.rejects(H['bench:drvSave']()); A.deepEqual(fs.readdirSync(path.join(kit, 'Drivers')), [], 'a failed copy leaves nothing');
@@ -64,7 +64,7 @@ test('driver handlers and report', async () => {
   let st = await H['bench:drvState'](); A.deepEqual(st.fits, ['Wi-Fi']); A.ok(st.mine && st.saved);
   const f = await H['bench:drvFix'](); A.deepEqual([f.ok, f.fixed, f.left, f.restart], [true, 1, 0, true]); A.equal(ran.at(-1)[2], '/install'); A.ok((await H['bench:drvBack']()).ok);
   await A.rejects(H['bench:recheck'](['Restore']), /health check first/);
-  let v = await H['bench:health'](); A.equal(v.job.log.length, 0);
+  let v = await H['bench:health'](); A.equal(v.job.log.length, 0); A.deepEqual(v.raw['Startup programs'], [{ name: 'Steam', on: true, running: true, missing: false }]);
   await api.note('junk:clean', [['x']], [{ id: 'x', freed: 5.5e9 }]); await api.note('bench:repair', ['restore'], { ok: true }); await api.note('bench:repair', ['network'], { ok: false }); await api.note('bench:bitlocker', [], []);
   part = { pc: 'T', DNS: true, Reboot: true, Restore: '2026-12-26T10:00:00', 'Free space': { id: 'C:', size: 100e9, free: 11e9 } };
   v = await H['bench:recheck'](['Restore', 'Free space', 'x; evil']); A.equal(v.raw.Restore.slice(0, 4), '2026'); A.equal(v.raw.Computer.model, 'M', 'the rest is kept'); A.deepEqual(v.unread, ['BIOS']);

@@ -55,7 +55,9 @@ jobs:
           curl.exe -fsSLo "$d\deps.zip" "$u/DesktopAppInstaller_Dependencies.zip"
           Expand-Archive "$d\deps.zip" "$d\deps"
           Add-AppxPackage "$d\wg.msixbundle" -DependencyPath (Get-ChildItem "$d\deps\x64" -File).FullName -ForceApplicationShutdown
-          winget --version
+          # right after it's replaced, winget can get its own path as a command and fail, so wait until it answers properly
+          for ($i = 0; $i -lt 12; $i++) { $v = "$(winget --version)"; if ($v -match '^v\d') { break }; Start-Sleep 5 }
+          $v; if ($v -notmatch '^v\d') { exit 1 }; exit 0
       - run: node test/windows-appupdate.js "$env:RUNNER_TEMP/el/electron.exe"
   # An old Discord, found and updated for real, open and closed
   discord:

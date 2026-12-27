@@ -1,4 +1,4 @@
-PC WORKBENCH v2.10.0
+PC WORKBENCH v2.12.0
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -42,6 +42,14 @@ To try new versions early, turn on Settings > Get beta versions.
 It keeps the version before. To return to it, use Settings, or open
 "Go back to the last version" in this folder if the app won't open.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+2.12.0
+- Backup no longer lists accounts that belong to Windows itself, such as WsiAccount, under "Whose files" and "Give to". Everyone else is still there, including people who aren't signed in and folders left from old accounts.
+- Both lists start on the person who is signed in.
+
+2.11.0
+- Startup apps show which ones are running now. Check > Health lists them in groups: running, turned on but not running, turned off, and program not found. Apps > Startup marks the running ones, and saved reports show the same groups.
+- Health check counts the same startup apps as Apps > Startup. Before, it also counted entries that belong to Windows' own accounts, such as OneDriveSetup.
 
 2.10.0
 - Health check on a Windows 10 PC says whether it can move to Windows 11, and what's in the way if it can't: the processor, TPM 2.0, UEFI startup, memory or drive size. It also points to the extra security updates for PCs that stay on Windows 10.

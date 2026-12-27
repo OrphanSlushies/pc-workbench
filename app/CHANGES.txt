@@ -1,3 +1,11 @@
+2.12.0
+- Backup no longer lists accounts that belong to Windows itself, such as WsiAccount, under "Whose files" and "Give to". Everyone else is still there, including people who aren't signed in and folders left from old accounts.
+- Both lists start on the person who is signed in.
+
+2.11.0
+- Startup apps show which ones are running now. Check > Health lists them in groups: running, turned on but not running, turned off, and program not found. Apps > Startup marks the running ones, and saved reports show the same groups.
+- Health check counts the same startup apps as Apps > Startup. Before, it also counted entries that belong to Windows' own accounts, such as OneDriveSetup.
+
 2.10.0
 - Health check on a Windows 10 PC says whether it can move to Windows 11, and what's in the way if it can't: the processor, TPM 2.0, UEFI startup, memory or drive size. It also points to the extra security updates for PCs that stay on Windows 10.
 - Health check shows whether the PC has the new Secure Boot certificates. The old ones ran out in 2026. A PC without the new ones still starts, but can't get new startup security fixes.
