@@ -5,8 +5,7 @@ const { cleanLine, parseWinget, appName } = require('./lib');
 
 const AGREE = ['--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'];
 const NEEDS = 0x8a150110 | 0; // another app this one asks for didn't install
-// installed for one user, an installer that refuses administrators, or an app that was listed but that winget can't find as administrator
-const NOT_AS_ADMIN = [0x8a15007d | 0, 0x8a150056 | 0, 0x8a150014 | 0];
+const NOT_AS_ADMIN = [0x8a15007d | 0, 0x8a150056 | 0]; // installed for one user, or an installer that refuses administrators
 const DONE = [0, 0x8a150109 | 0, 0x8a15010b | 0]; // the last two finish after a restart
 const httpError = (code) => ((code >>> 16) === 0x8019 ? code & 0xffff : 0);
 const noAnswer = (code) => (code >>> 16) === 0x8007 && (code & 0xffff) >= 12001 && (code & 0xffff) <= 12175; // Windows' own internet errors
