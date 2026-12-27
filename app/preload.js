@@ -27,7 +27,7 @@ contextBridge.exposeInMainWorld('hk', {
   },
   temp: { scan: (w) => call('temp:scan', w), clear: (w) => call('temp:clear', w), open: () => call('open:temp'), onProgress: (fn) => on('temp:progress', fn) },
   junk: { scan: () => call('junk:scan'), clean: (ids) => call('junk:clean', ids), onProgress: (fn) => on('junk:progress', fn) },
-  startup: { list: () => call('startup:list'), set: (it, on) => call('startup:set', it, on) },
+  startup: { list: () => call('startup:list'), icon: (id) => call('startup:icon', id), set: (it, on) => call('startup:set', it, on) },
   drv: { list: () => call('drv:list'), installIntel: () => call('drv:intel'), onProgress: (fn) => on('drv:progress', fn) },
   cache: {
     scan: () => call('cache:scan'), save: (ids, pick) => call('cache:save', ids, pick), del: (ids) => call('cache:delete', ids),

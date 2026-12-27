@@ -48,6 +48,11 @@ function startupName(name) {
   const n = String(name || '').replace(/^electron\.app\./, ''), cut = n.replace(/[-_][0-9A-F]{16,}$/i, '');
   return cut === n ? n : cut.replace(/AutoLaunch$/, '').replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim();
 }
+// What to call it on the Startup page. Without its id, two copies of Firefox look the same, so the program's own name is used.
+function startupLabel(x) {
+  const n = String(x.name || ''), short = startupName(n), product = String(x.product || '').trim();
+  return (/[-_][0-9A-F]{16,}$/i.test(n) && product) || short || n;
+}
 
 /* NVIDIA */
 function nvVersion(wmi) { // 32.0.15.6094 -> 560.94
@@ -156,4 +161,4 @@ function psError(text) {
   const msg = all.split(/\r?\nAt (?:line:|[A-Z]:\\)/)[0].replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').replace(/^[A-Z][a-z]+-\w+ : /, '').trim();
   return msg || 'Windows PowerShell reported an error.';
 }
-module.exports = { psError, cleanLine, parseWinget, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, appName, startupName, norm, roots, safeToDelete };
+module.exports = { psError, cleanLine, parseWinget, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, appName, startupName, startupLabel, norm, roots, safeToDelete };

@@ -46,6 +46,7 @@ No internet? Put a newer PC-Workbench zip in the Updates folder instead.
 - Updates that are installed but need a restart are listed under "Waiting for a restart", instead of looking like they weren't installed.
 - When a Windows update doesn't install, the reason is written under it.
 - Security updates are listed first.
+- Startup apps show their real icons and plainer names, and say when the program is no longer there. The on/off switches are no longer cut off by a long line.
 - Install, download and other buttons no longer spin their icon while they work. Only the round Check and Refresh arrows turn.
 
 2.5.1

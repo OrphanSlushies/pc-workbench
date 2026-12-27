@@ -15,7 +15,7 @@ const os = require('os');
 const { spawn } = require('child_process');
 
 const IS_WIN = process.platform === 'win32';
-const { psError, cleanLine, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, norm, roots: rootsFor, safeToDelete: safeFor } = require('./lib');
+const { psError, cleanLine, nvVersion, cleanGpuName, findPfid, cmpVer, startupLabel, splitCmd, uninstallMethod, cleanName, norm, roots: rootsFor, safeToDelete: safeFor } = require('./lib');
 const env = (k) => process.env[k] || '';
 const roots = () => rootsFor(process.env);
 const safeToDelete = (p, selfKey) => safeFor(p, process.env, appsCache.filter((a) => a.key !== selfKey).map((a) => a.location));
@@ -457,7 +457,9 @@ async function appIcon(key) {
   const a = appsCache.find((x) => x.key === key);
   if (!a) return null;
   const disp = a.icon && a.icon.split(',')[0].replace(/"/g, '').trim();
-  const tries = [disp, await locationExe(a), exeFrom(a.uninstall)].filter(Boolean);
+  return firstIcon([disp, await locationExe(a), exeFrom(a.uninstall)].filter(Boolean));
+}
+async function firstIcon(tries) {
   for (const p of tries) {
     if (/msiexec|rundll32/i.test(p)) continue;
     try {
@@ -633,6 +635,7 @@ function ExeOf($cmd) {
   if ($c -match '^(.+?\\.exe)') { return $Matches[1] }
   return ($c -split ' ')[0]
 }
+function Prod($exe) { try { return [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductName } catch { return '' } }
 function Pub($exe) { try { return [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).CompanyName } catch { return '' } }
 $out = @()
 $keys = @(
@@ -646,7 +649,7 @@ foreach ($k in $keys) {
   foreach ($n in $item.GetValueNames()) {
     if (-not $n) { continue }
     $cmd = [string]$item.GetValue($n); $exe = ExeOf $cmd
-    $out += [pscustomobject]@{ name = $n; command = $cmd; where = $k.where; hive = $k.hive; sub = $k.sub; value = $n; enabled = (Enabled $k.hive $k.sub $n); publisher = (Pub $exe); exe = $exe }
+    $out += [pscustomobject]@{ name = $n; command = $cmd; where = $k.where; hive = $k.hive; sub = $k.sub; value = $n; enabled = (Enabled $k.hive $k.sub $n); publisher = (Pub $exe); product = (Prod $exe); exe = $exe }
   }
 }
 $folders = @(
@@ -658,11 +661,30 @@ foreach ($f in $folders) {
   foreach ($file in Get-ChildItem -Path $f.dir -File | Where-Object { $_.Name -ne 'desktop.ini' }) {
     $target = $file.FullName
     if ($file.Extension -eq '.lnk') { $t = $sh.CreateShortcut($file.FullName).TargetPath; if ($t) { $target = $t } }
-    $out += [pscustomobject]@{ name = $file.BaseName; command = $target; where = $f.where; hive = $f.hive; sub = 'StartupFolder'; value = $file.Name; enabled = (Enabled $f.hive 'StartupFolder' $file.Name); publisher = (Pub $target); exe = $target }
+    $out += [pscustomobject]@{ name = $file.BaseName; command = $target; where = $f.where; hive = $f.hive; sub = 'StartupFolder'; value = $file.Name; enabled = (Enabled $f.hive 'StartupFolder' $file.Name); publisher = (Pub $target); product = (Prod $target); exe = $target }
   }
 }
 '@@R ' + (ConvertTo-Json -Compress -Depth 3 -InputObject @($out))
 `;
+
+let startupCache = [];
+const startupId = (x) => [x.hive, x.sub, x.value].join('|');
+async function startupList() {
+  startupCache = [].concat((await runPs(STARTUP_LIST)) || []).filter((x) => x && x.value);
+  return startupCache.map((x) => ({ ...x, id: startupId(x), name: startupLabel(x) }));
+}
+// Discord and similar start through an updater without an icon: "Update.exe --processStart Discord.exe" runs app-1.2.3\Discord.exe
+async function startupIcon(id) {
+  const a = startupCache.find((x) => startupId(x) === id), exe = a && String(a.exe || '');
+  if (!exe || !path.isAbsolute(exe)) return {};
+  const m = String(a.command).match(/--processStart(?:=|\s+)"?([^"\\/]+?\.exe)/i), tries = [exe];
+  if (m) {
+    const dir = path.dirname(exe), apps = (await fsp.readdir(dir).catch(() => [])).filter((n) => /^app-\d/.test(n)).sort((x, y) => cmpVer(y.slice(4), x.slice(4)));
+    tries.unshift(...apps.map((n) => path.join(dir, n, m[1])));
+  }
+  const missing = await fsp.access(exe).then(() => false, (e) => e.code === 'ENOENT');
+  return { missing, icon: missing ? null : await firstIcon(tries) };
+}
 
 function startupSetScript(hive, sub, value, enabled) {
   return `
@@ -930,7 +952,8 @@ handle('temp:scan', (w) => tempScan(w));
 handle('temp:clear', (w) => tempClear(w));
 handle('junk:scan', junkScan);
 handle('junk:clean', (ids) => junkClean(ids));
-handle('startup:list', () => runPs(STARTUP_LIST));
+handle('startup:list', startupList);
+handle('startup:icon', startupIcon);
 handle('startup:set', (it, on) => {
   if (!['HKCU', 'HKLM'].includes(it.hive) || !['Run', 'Run32', 'StartupFolder'].includes(it.sub)) throw new Error('Bad startup entry');
   return runPs(startupSetScript(it.hive, it.sub, it.value, !!on));

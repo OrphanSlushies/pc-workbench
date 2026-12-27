@@ -35,3 +35,7 @@ require('node:test')('powershell errors are readable', () => {
   A.equal(psError(`#< CLIXML\r\n<Objs Version="1.1.0.1"><S S="Error">Enable-ComputerRestore : This isn&apos;t supported &amp; won't_x000D__x000A_</S><S S="Error">work._x000D__x000A_</S><S S="Error">At line:2 char:1_x000D__x000A_</S><S S="Error">+ x</S></Objs>`), "This isn't supported & won't work.");
   A.equal(psError('plain\n'), 'plain'); A.equal(psError(''), ''); A.ok(psError('#< CLIXML <Objs></Objs>'));
 });
+assert.equal(L.startupLabel({ name: 'Mozilla-Firefox-CA9422711AE1A81C', product: 'Firefox Developer Edition' }), 'Firefox Developer Edition');
+assert.equal(L.startupLabel({ name: 'Mozilla-Firefox-308046B0AF4A39CB' }), 'Mozilla Firefox');
+assert.equal(L.startupLabel({ name: 'electron.app.CurseForge', product: 'x' }), 'CurseForge');
+assert.equal(L.startupLabel({ name: 'Steam', product: 'Steam Client' }), 'Steam');

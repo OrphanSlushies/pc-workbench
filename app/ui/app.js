@@ -347,8 +347,8 @@
   /* ── installed apps ── */
   const SYS_RX = /^(Microsoft (Visual C\+\+|\.NET|Windows Desktop Runtime|ASP\.NET|Edge WebView2|Update Health|GameInput|Windows SDK)|Windows (SDK|Software Development Kit|Driver Package)|NVIDIA (PhysX|Graphics Driver|HD Audio|FrameView|USBC|Install Application|Container|Display)|Realtek|Intel\(R\)|AMD (Chipset|Software)|Vulkan Run|DirectX)/i;
   const hue = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
-  function letterIco(name, key) {
-    if (key && state.apps.icons[key]) return `<span class="ico img"><img src="${state.apps.icons[key]}" alt=""></span>`;
+  function letterIco(name, key, src = key && state.apps.icons[key]) {
+    if (src) return `<span class="ico img"><img src="${src}" alt=""></span>`;
     const h = hue(name || '?');
     return `<span class="ico letter" style="--c1:hsl(${h} 75% 60%);--c2:hsl(${(h + 40) % 360} 70% 48%)">${esc((String(name || '?').match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase())}</span>`;
   }
@@ -797,16 +797,29 @@
   async function loadStartup() {
     const btn = $('#stRefresh'); busy(btn, true);
     $('#stList').innerHTML = loading('Reading startup apps…');
-    try { state.st.list = await hk.startup.list(); state.st.loaded = true; renderStartup(); }
+    try { state.st.list = await hk.startup.list(); state.st.loaded = true; renderStartup(); startupIcons(state.st.list); }
     catch (e) { $('#stList').innerHTML = errBox(e.message); }
     busy(btn, false);
   }
+  async function startupIcons(list) {
+    let i = 0;
+    const worker = async () => {
+      while (i < list.length) {
+        const n = i++, a = list[n], r = await hk.startup.icon(a.id).catch(() => null);
+        if (!r || state.st.list !== list) continue;
+        a.img = r.icon; a.missing = r.missing;
+        const cell = $(`#stList [data-app="${n}"]`); if (cell) cell.innerHTML = startupCell(a);
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+  }
+  const startupCell = (a) => `${letterIco(a.name, null, a.img)}<div class="txt"><div class="nm">${esc(a.name)}${a.missing ? ' <span class="badge">Program not found</span>' : ''}</div><div class="pub" title="${esc(a.command)}">${esc(a.publisher || a.command)}</div></div>`;
   function renderStartup() {
     const L = [...state.st.list].sort((a, b) => (b.enabled - a.enabled) || a.name.localeCompare(b.name));
     if (!L.length) { $('#stList').innerHTML = `<div class="empty">${icon('check')}<div class="big">Nothing starts with Windows</div></div>`; return; }
-    $('#stList').innerHTML = `<table class="tbl"><thead><tr><th>App</th><th>Where it's set</th><th class="num">Starts with Windows</th></tr></thead><tbody>${
-      L.map((a) => { const i = state.st.list.indexOf(a); return `<tr><td><div class="appcell">${letterIco(a.name)}<div class="txt"><div class="nm">${esc(a.name)}</div><div class="pub" title="${esc(a.command)}">${esc(a.publisher || a.command)}</div></div></div></td>
-        <td class="pub nowrap">${esc(a.where)}</td>
+    $('#stList').innerHTML = `<table class="tbl tbl-st"><thead><tr><th>App</th><th class="c-where">Where it's set</th><th class="num c-on">Starts with Windows</th></tr></thead><tbody>${
+      L.map((a) => { const i = state.st.list.indexOf(a); return `<tr><td><div class="appcell" data-app="${i}">${startupCell(a)}</div></td>
+        <td class="pub c-where">${esc(a.where)}</td>
         <td class="num"><label class="tog"><input type="checkbox" data-i="${i}" ${a.enabled ? 'checked' : ''}><span></span></label></td></tr>`; }).join('')}</tbody></table>`;
     $$('#stList input[data-i]').forEach((c) => c.addEventListener('change', async () => {
       const a = state.st.list[+c.dataset.i];
