@@ -16,6 +16,7 @@ const enc = require('./encrypt');
 const winkey = require('./winkey');
 const names = require('./names');
 const localacct = require('./localacct');
+const win11 = require('./win11');
 
 const psStr = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
@@ -55,6 +56,7 @@ Read-Part 'Microsoft Defender' { [bool](Get-MpComputerStatus).RealTimeProtection
 Read-Part 'BitLocker' { @(Get-BitLockerVolume | ForEach-Object { @{ drive = $_.MountPoint; on = ("$($_.ProtectionStatus)" -eq 'On') } }) }
 Read-Part 'Activation' { $a = Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL"; [bool](@($a) | Where-Object { $_.LicenseStatus -eq 1 }) }
 Read-Part 'Restore' { $r = Get-ComputerRestorePoint | Sort-Object SequenceNumber | Select-Object -Last 1; if ($r) { Format-Day ([Management.ManagementDateTimeConverter]::ToDateTime($r.CreationTime)) } else { '' } }
+${win11.READ.trim()}
 Read-Part 'Startup programs' { @(Get-CimInstance Win32_StartupCommand | ForEach-Object { [string]$_.Name }) }
 '@@P Testing the internet…'
 Read-Part 'Internet' { [bool](Test-Connection -ComputerName 1.1.1.1 -Count 2 -Quiet) }
@@ -93,7 +95,9 @@ function findings(h, now = Date.now()) {
   if (h.Activation === false) add('check', "Windows isn't activated.");
   if (h.Reboot) add('check', 'Windows is waiting for a restart. Restart before troubleshooting.');
   if (h.Windows && h.Windows.boot) { const days = Math.floor((now - new Date(h.Windows.boot)) / 864e5); if (days >= 14) add('check', `Not restarted for ${days} days.`); }
-  if (h.Windows && h.Windows.build && h.Windows.build < 22000) add('check', 'This is Windows 10 or older, which no longer gets normal free updates.');
+  const up = win11.upgradeText(h, +now), boot = win11.secureText(h);
+  if (up) add('check', up, 'wu');
+  if (boot) add('check', boot, 'wu');
   if (h.DNS === false) add('fix', h.Internet ? "Connected, but website names don't resolve (DNS). Try Reset network." : 'No internet connection.', 'repair');
   return f.sort((a, b) => (a.level === 'fix' ? 0 : 1) - (b.level === 'fix' ? 0 : 1));
 }
@@ -112,7 +116,7 @@ function healthTables(h) {
   const form = { 8: 'DIMM (desktop, replaceable)', 12: 'SODIMM (laptop, usually replaceable)' };
   const w = h.Windows || {}, c = h.Computer || {}, b = h.BIOS || {}, blue = crashes.list(h['Crash codes']);
   return [
-    { title: 'Computer', rows: [['Name', h.pc], ['Model', c.model && c.maker && !String(c.model).toLowerCase().startsWith(String(c.maker).toLowerCase()) ? `${c.maker} ${c.model}` : c.model], ['Processor', h.Processor], ['Graphics', arr(h.Graphics).join(', ')], ['Windows', w.caption ? `${w.caption} (build ${w.build})` : ''], ['BIOS', b.version ? `${b.version}${b.date ? `, ${b.date.slice(0, 10)}` : ''}` : ''], ['Last start', (w.boot || '').replace('T', ' ')]] },
+    { title: 'Computer', rows: [['Name', h.pc], ['Model', c.model && c.maker && !String(c.model).toLowerCase().startsWith(String(c.maker).toLowerCase()) ? `${c.maker} ${c.model}` : c.model], ['Processor', h.Processor], ['Graphics', arr(h.Graphics).join(', ')], ['Windows', w.caption ? `${w.caption} (build ${w.build})` : ''], ['BIOS', b.version ? `${b.version}${b.date ? `, ${b.date.slice(0, 10)}` : ''}` : ''], ...win11.rows(h), ['Last start', (w.boot || '').replace('T', ' ')]] },
     { title: 'Memory', rows: [['Slots', `${arr(h.Memory).length} used of ${h['Memory slots'] ?? '?'} reported`], ...arr(h.Memory).map((m) => [m.slot, `${gb(m.size)} GB, ${m.speed} MT/s, ${form[m.form] || 'may be built in, so check the model before buying'}`])] },
     { title: 'Drives', rows: [...arr(h.Drives).map((d) => [d.name, `${gb(d.size)} GB ${d.media}, health: ${d.health}${wearText(h, d)}`]), ...arr(h['Free space']).filter((v) => v.size > 0).map((v) => [v.id, `${gb(v.free)} GB free of ${gb(v.size)} GB`])] },
     ...(blue.length ? [{ title: 'Blue screens', rows: blue.map((x) => [x.at.replace('T', ' ').slice(0, 16), `${x.name} (${x.code}): ${x.why}.`]) }] : []),

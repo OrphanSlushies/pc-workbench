@@ -1,4 +1,4 @@
-PC WORKBENCH v2.9.0
+PC WORKBENCH v2.10.0
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -42,6 +42,10 @@ To try new versions early, turn on Settings > Get beta versions.
 It keeps the version before. To return to it, use Settings, or open
 "Go back to the last version" in this folder if the app won't open.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+2.10.0
+- Health check on a Windows 10 PC says whether it can move to Windows 11, and what's in the way if it can't: the processor, TPM 2.0, UEFI startup, memory or drive size. It also points to the extra security updates for PCs that stay on Windows 10.
+- Health check shows whether the PC has the new Secure Boot certificates. The old ones ran out in 2026. A PC without the new ones still starts, but can't get new startup security fixes.
 
 2.9.0
 - New versions now come out as a beta first, and become the regular release later. To get betas on your own PC, turn on Settings > Updates > Get beta versions. It's off unless you turn it on, and other copies are never offered a beta.
