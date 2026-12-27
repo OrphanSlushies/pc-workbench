@@ -5,7 +5,7 @@ const { arr, cleanLine, caskTag, parseInstallers, cmpVer } = require('./lib');
 const health = require('./health'), casks = require('./casks'), apps = require('./apps'), fixes = require('./fixes'), hw = require('./hwtest'), job = require('./job');
 
 const HOME = os.homedir();
-const PERSONAL = ['Desktop', 'Documents', 'Pictures', 'Movies', 'Music', 'Downloads'];
+const pb = require('./putback'), PERSONAL = pb.FOLDERS;
 const safeName = (n) => String(n).replace(/[^\w\- ]/g, '').trim();
 const pad = (n) => String(n).padStart(2, '0');
 const stamp = (d = new Date()) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
@@ -76,13 +76,38 @@ function register(ctx) {
     if (!target) throw new Error('Pick where the copy goes first.');
     const need = await measureAll(); if (need.blocked.length) throw new Error(`macOS blocked ${need.blocked.join(', ')}. Allow Mac Workbench under Privacy & Security > Files and Folders, then try again.`);
     const s = await fsp.statfs(target); if (need.size >= Number(s.bavail) * Number(s.bsize)) throw new Error('Not enough room on that drive.');
-    const list = await folders(), dest = path.join(target, `Mac-Backup-${pcName()}-${safeName(user)}-${stamp()}`), bad = [], why = []; await fsp.mkdir(dest);
+    const list = await folders(), dest = path.join(target, `Mac-Backup-${pcName()}-${safeName(user)}-${stamp()}`), bad = [], why = []; await fsp.mkdir(dest); await fsp.writeFile(path.join(dest, pb.INFO), JSON.stringify({ v: 1, user, pc: pcName(), at: Date.now() }));
     for (let k = 0; k < list.length; k++) {
       const name = path.basename(list[k]); send('bench:copy', { index: k, total: list.length, name });
       const r = await run('/usr/bin/ditto', [list[k], path.join(dest, name)], { timeout: 0 }); const errs = r.err.split('\n').filter((l) => /^ditto:/.test(l) && !/\.DS_Store|\.localized/.test(l));
       if (r.code !== 0 || errs.length) { const a = await measure(list[k]).catch(() => null), b = await measure(path.join(dest, name)).catch(() => null); if (!a || !b || b.files < a.files || b.size < a.size) { bad.push(name); why.push(...errs.slice(0, 3)); } }
     }
     const got = await measure(dest).catch(() => ({ size: 0, files: 0 })); return { user, dest, bad, why: why.slice(0, 6), files: got.files, size: got.size };
+  }));
+  /* putting a backup back, into the signed-in person's own folders */
+  let packs = [];
+  handle('bench:backups', async (pick) => {
+    if (!pick) return (packs = await pb.findAll());
+    const r = await dialog.showOpenDialog(getWin(), { title: 'Pick the backup folder. Its name starts with Mac-Backup.', defaultPath: '/Volumes', properties: ['openDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return packs;
+    const L = await pb.findIn(r.filePaths[0]); if (!L.length) throw new Error("That isn't a backup made with Mac Workbench.");
+    return (packs = [...L, ...packs.filter((x) => !L.some((y) => y.dir === x.dir))]);
+  });
+  const putPlan = async (from, names) => {
+    const b = packs.find((x) => x.dir === from); if (!b) throw new Error('Pick the backup again.'); const out = [];
+    for (const name of b.items.filter((x) => !names || names.includes(x))) { try { await fsp.readdir(path.join(HOME, name)); } catch (e) { if (e.code !== 'ENOENT') throw new Error(`macOS blocked ${name}. Allow Mac Workbench under Privacy & Security > Files and Folders, then try again.`, { cause: e }); } out.push({ name, from: path.join(from, name), to: path.join(HOME, name), ...(await pb.compare(path.join(from, name), path.join(HOME, name))) }); }
+    return out;
+  };
+  handle('bench:putLook', async (from) => (await putPlan(from)).map(({ todo, ...x }) => ({ ...x, pieces: todo.length })));
+  handle('bench:putBack', once('Putting files back', async (from, names) => {
+    const plan = await putPlan(from, arr(names)), bad = [], why = [], other = [], beside = []; let files = 0, size = 0, same = 0, differ = 0; if (!plan.length) throw new Error('Tick at least one folder.');
+    const need = plan.reduce((n, x) => n + x.size, 0), s = await fsp.statfs(HOME); if (need + 1e9 > Number(s.bavail) * Number(s.bsize)) throw new Error(`Not enough room on this Mac. It needs ${(need / 1e9).toFixed(1)} GB, plus 1 GB to spare.`);
+    for (let k = 0; k < plan.length; k++) {
+      const x = plan[k], tell = (d) => send('bench:copy', { index: k, total: plan.length, name: x.name, part: x.size ? d / x.size : 0 }); tell(0);
+      why.push(...(await pb.copy(x.todo, { step: tell }))); const now = await pb.compare(x.from, x.to);
+      files += x.fresh - now.fresh; size += x.size - now.size; same += x.same; differ += x.other; other.push(...x.names); beside.push(...x.beside); if (now.todo.length || now.unread) bad.push(x.name);
+    }
+    return { user, files, size, bad, why: why.slice(0, 6), same, other: differ, names: other.slice(0, 5), beside };
   }));
   handle('bench:reveal', (p) => { if (target && path.dirname(String(p)) === target) shell.openPath(p); return true; });
 
@@ -186,6 +211,6 @@ function register(ctx) {
   handle('bench:driveMine', (on) => { const h = pcName(), p = prefs.get(), rest = arr(p.myPCs).filter((x) => x !== h), asked = arr(p.askedPCs).filter((x) => x !== h); prefs.set({ myPCs: on ? [...rest, h] : rest, askedPCs: [...asked, h] }); return !!on; });
   handle('bench:appList', async (lines) => { const L = arr(lines).map((x) => String(x).replace(/[\r\n]+/g, ' ')).filter(Boolean); if (!L.length) throw new Error('No apps were found.'); const file = path.join(await ensure('Reports'), `${pcName()}-apps.txt`); await fsp.writeFile(file, `Apps on ${pcName()}, ${new Date().toLocaleDateString('en-US', { dateStyle: 'long' })}\n\n${L.join('\n')}\n`); return { file, count: L.length }; });
   const autoDrive = async () => { const s = await driveState(); if (s.mine && !s.busy && s.count && Date.now() - s.at > 20 * 3600e3) await updateDrive(); };
-  return { note, autoDrive, os: os_ };
+  return { note, autoDrive, os: os_, busy: () => Object.values(jobs).find(Boolean) || '' };
 }
 module.exports = { register, measure };

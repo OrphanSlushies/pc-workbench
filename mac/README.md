@@ -16,7 +16,7 @@ On a USB drive, everything it saves stays next to the app in `Mac Workbench Data
 - **Health check:** drive, free space, memory pressure, kernel panics, app crashes, sudden shutdowns, battery, FileVault, Gatekeeper, System Integrity Protection, Time Machine and whether a company still manages it, with a report you can save
 - **Hardware tests:** keyboard, mouse and trackpad, dead pixels, speakers, microphone and battery
 - **Repairs:** First Aid, DNS, Wi-Fi, Dock and Finder, Spotlight, sound, Bluetooth, printing, clock and Rosetta, plus steps for safe mode, Apple Diagnostics and Recovery
-- **Backup:** copies the signed-in person's files to another drive and checks the copy
+- **Backup:** copies the signed-in person's files to another drive, checks the copy, and puts it back after erasing or on a new Mac without replacing anything
 - **Tools:** downloads and opens 17 tools, and gets full macOS installers from Apple
 - **Updates:** macOS, and most apps from outside the App Store
 - **Set up and tidy:** installs the usual apps, removes apps with their leftovers, shows which apps are Intel only, manages startup items, cleans up junk and views app caches

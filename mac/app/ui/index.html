@@ -81,10 +81,10 @@
 
     <div class="main" id="main">
       <section id="updateBar" class="glass update-bar hidden" role="status">
-        <span class="msg">🎉 <span class="brand-name">Mac Workbench</span> <b id="updVer"></b> is ready to install. <a id="updNotesBtn">What's new</a></span>
+        <span class="msg">🎉 <span class="brand-name">Mac Workbench</span> <b id="updVer"></b> is ready. Update now? The app restarts. <a id="updNotesBtn">What's new</a></span>
         <span class="update-actions">
-          <button class="btn ghost sm" id="updLater" type="button">Later</button>
-          <button class="btn primary sm" id="updBtn" type="button">Install update</button>
+          <button class="btn ghost sm" id="updLater" type="button">Not now</button>
+          <button class="btn primary sm" id="updBtn" type="button">Update now</button>
         </span>
         <pre id="updNotes" class="notes hidden"></pre>
       </section>
@@ -178,7 +178,7 @@
 
       <!-- Backup -->
       <section class="view" id="v-backup">
-        <div class="glass head"><div class="titles"><h1>Backup</h1><span class="sub">Copy someone's files to another drive before a repair or wipe</span></div></div>
+        <div class="glass head"><div class="titles"><h1>Backup</h1><span class="sub">Copy someone's files to another drive before a repair or wipe, and put them back after</span></div></div>
         <div class="glass card wb-pad">
           <div class="wb-form"><span>Whose files</span><b id="bkUser"></b></div>
           <div class="wb-form"><span>Copy to</span><span class="grow muted" id="bkDir">Pick another drive</span><button class="btn sm" id="bkPick"><svg class="i"><use href="#i-folder"/></svg>Choose</button></div>
@@ -187,6 +187,11 @@
           <div class="wb-form"><button class="btn primary" id="bkGo" disabled><svg class="i"><use href="#i-save"/></svg>Copy files</button><span id="bkRes" class="muted"></span></div>
         </div>
         <div class="glass prog hidden" id="bkProg"><div class="top"><span class="lbl">Copying</span><span class="nums"></span></div><div class="bar"><div class="fill"></div></div><div class="line"></div></div>
+        <div class="glass card wb-pad" id="pbCard">
+          <div class="wb-form"><div class="grow"><b>Put files back</b><div class="muted small">After erasing, or on a new Mac. Copies a backup into the folders of the person who's signed in. Files already on this Mac are never replaced.</div></div><button class="btn sm ghost" id="pbPick">Look elsewhere</button><button class="btn" id="pbFind">Find backups</button></div>
+          <div id="pbBox"></div>
+        </div>
+        <div class="glass prog hidden" id="pbProg"><div class="top"><span class="lbl">Putting files back</span><span class="nums"></span></div><div class="bar"><div class="fill"></div></div><div class="line"></div></div>
         <div class="glass card wb-pad">
           <div class="wb-row"><div class="grow"><b>Time Machine</b><div class="muted small">Backs up the whole Mac by itself, including apps and settings. Best for everyday use.</div></div><button class="btn" data-url="x-apple.systempreferences:com.apple.Time-Machine-Settings.extension">Open settings</button></div>
           <div class="wb-row"><div class="grow"><b>FileVault recovery key</b><div class="muted small">macOS never shows an existing key again. If the owner can't find it, turn FileVault off and on to get a new one, and write it down.</div></div><button class="btn" data-url="x-apple.systempreferences:com.apple.preference.security?FileVault">Open settings</button></div>
@@ -354,10 +359,11 @@
     <h3>Startup</h3>
     <label class="row"><span>Check everything when the app opens</span><label class="tog"><input type="checkbox" id="optAuto"><span></span></label></label>
     <h3>Updates</h3>
-    <label class="row" style="cursor:pointer"><span>Update by itself when online<br><span class="muted small">Checks GitHub each time the app opens.</span></span><span class="tog"><input type="checkbox" id="updAuto" checked><span></span></span></label>
+    <label class="row" style="cursor:pointer"><span>Look for new versions<br><span class="muted small">Checks GitHub when the app opens and every 10 minutes after, and asks before updating.</span></span><span class="tog"><input type="checkbox" id="updAuto" checked><span></span></span></label>
     <label class="row" style="cursor:pointer"><span>Get beta versions<br><span class="muted small">New versions come here first, before the regular release. Leave this off on other people's Macs.</span></span><span class="tog"><input type="checkbox" id="updBeta"><span></span></span></label>
     <label class="row" style="cursor:pointer"><span>This is my Mac<br><span class="muted small">When the app opens here online, it updates every saved tool and installer, at most once a day. Leave this off on other people's Macs.</span></span><span class="tog"><input type="checkbox" id="drMine"><span></span></span></label>
     <div class="row"><span id="updState" class="muted small">Up to date</span><span style="display:flex;gap:6px"><button class="btn sm" id="updCheck">Check now</button></span></div>
+    <div class="row hidden" id="updBackRow"><span>Go back to <span id="updBackVer"></span><br><span class="muted small">If something in this version doesn't work for you.</span></span><button class="btn sm" id="updBack">Go back</button></div>
     <h3>About</h3>
     <div class="row"><span>Version</span><span class="muted" id="aboutVer"></span></div>
     <div class="row"><span>Full Disk Access</span><span><span id="aboutFull" class="muted"></span> <button class="btn sm ghost" id="aboutFullBtn">How to</button></span></div>

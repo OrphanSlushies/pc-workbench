@@ -122,7 +122,8 @@ async function withFile(c, file, fn) {
   } finally { await fsp.rm(work, { recursive: true, force: true }).catch(() => {}); }
 }
 // Copies next to the old one first, then swaps, so a failed copy never leaves a broken app
-async function putApp(from, to) {
+// keep: a place for the version it replaces, so the app can go back to it
+async function putApp(from, to, keep) {
   const next = `${to}.mw-new`, prev = `${to}.mw-old`;
   for (const x of [next, prev]) await fsp.rm(x, { recursive: true, force: true });
   await fsp.mkdir(path.dirname(to), { recursive: true });
@@ -131,6 +132,10 @@ async function putApp(from, to) {
   let had = false;
   try { await fsp.rename(to, prev); had = true; } catch (e) { if (e.code !== 'ENOENT') { await fsp.rm(next, { recursive: true, force: true }).catch(() => {}); throw new Error('macOS blocked the change. Turn on Mac Workbench under Privacy & Security > App Management, then try again.'); } }
   try { await fsp.rename(next, to); } catch (e) { if (had) await fsp.rename(prev, to); throw e; }
+  if (keep && had) {
+    try { await fsp.rm(keep, { recursive: true, force: true }); await fsp.mkdir(path.dirname(keep), { recursive: true }); await fsp.rename(prev, keep); }
+    catch { if ((await run('/usr/bin/ditto', [prev, keep], { timeout: 600000 })).code !== 0) await fsp.rm(keep, { recursive: true, force: true }).catch(() => {}); } // on another drive, so it's copied
+  }
   await fsp.rm(prev, { recursive: true, force: true }).catch(() => {});
 }
 // 1.1.2 and older couldn't delete the old copy after an update, and the next update of that app then failed. Old copies are only

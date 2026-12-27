@@ -77,6 +77,42 @@
     } catch (e) { out.className = 'bad'; out.textContent = e.message; } finally { copying = false; busy($('#bkGo'), false); $('#bkPick').disabled = false; bkReady(); }
   });
 
+  /* ── put files back ── */
+  let packs = [], plan = null;
+  const day = (t) => new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }), volume = (p) => (p.match(/^\/Volumes\/([^/]+)/) || ['', 'this Mac'])[1];
+  async function findPacks(pick) {
+    const b = pick ? $('#pbPick') : $('#pbFind'); busy(b, true); if (!pick) $('#pbBox').innerHTML = loading('Looking on every drive… macOS may ask to allow it.');
+    try { packs = await B.backups(!!pick); await loadBackup(); paintPacks(); } catch (e) { if (pick) toast(e.message); else $('#pbBox').innerHTML = errBox(e.message); } busy(b, false);
+  }
+  function paintPacks() {
+    if (!packs.length) { $('#pbBox').innerHTML = '<p class="muted small">No backups found. Plug in the drive that has the Mac-Backup folder, then try again. In a folder of its own? Choose Look elsewhere.</p>'; return; }
+    $('#pbBox').innerHTML = `<div class="wb-form"><span>Backup</span><select id="pbSel">${packs.map((p, i) => `<option value="${i}">${esc(p.label)}, ${esc(day(p.at))} (${esc(volume(p.dir))})</option>`).join('')}</select></div>
+      <div class="wb-form"><span>Give to</span><b>${esc(who ? who.name : '')}</b><span class="muted small">For someone else, sign in as them first.</span></div><div id="pbPlan"></div>`;
+    $('#pbSel').addEventListener('change', lookPack); window.WB.enhanceSelect($('#pbSel')); lookPack();
+  }
+  async function lookPack() {
+    const { dir } = packs[$('#pbSel').value], box = $('#pbPlan'); plan = null; box.innerHTML = loading('Comparing with this Mac…');
+    const still = () => $('#pbPlan') === box && packs[$('#pbSel').value].dir === dir; let rows; try { rows = await B.putLook(dir); } catch (e) { if (still()) box.innerHTML = errBox(e.message); return; } if (!still()) return;
+    plan = { dir, rows };
+    box.innerHTML = rows.map((x) => `<label class="wb-pick"><input type="checkbox" value="${esc(x.name)}" ${x.pieces ? 'checked' : 'disabled'}><span class="grow">${esc(x.name)}<span class="muted small wb-desc">${
+      x.fresh ? `${plural(x.fresh, 'file')} (${fmtBytes(x.size)}) to put back` : x.pieces ? 'Only empty folders to put back' : 'Nothing to put back'}${x.same ? `, ${x.same.toLocaleString()} already here` : ''}${x.other ? `, ${x.other.toLocaleString()} different on this Mac and left alone` : ''}${x.beside.length ? `. This Mac already has a photo library, so the old one goes next to it as "${esc(x.beside[0])}"` : ''}${x.unread ? `. ${plural(x.unread, 'item')} couldn't be read` : ''}</span></span></label>`).join('')
+      + '<div class="wb-form"><button class="btn primary" id="pbGo">Put files back</button><span id="pbRes" class="muted"></span></div>';
+    const ready = () => { $('#pbGo').disabled = !$$('#pbPlan input:checked').length; }; $$('#pbPlan input').forEach((i) => i.addEventListener('change', ready)); ready();
+    $('#pbGo').addEventListener('click', putBack);
+  }
+  async function putBack() {
+    const { dir, rows } = plan, names = $$('#pbPlan input:checked').map((i) => i.value), L = rows.filter((x) => names.includes(x.name)), out = $('#pbRes'), p = $('#pbProg');
+    if (!confirm(`Put ${plural(L.reduce((a, x) => a + x.fresh, 0), 'file')} (${fmtBytes(L.reduce((a, x) => a + x.size, 0))}) back into ${who ? who.name : 'this person'}'s folders? Nothing on this Mac is replaced.`)) return;
+    const lock = (on) => { $$('#pbBox select, #pbBox .dd, #pbPlan input, #pbFind, #pbPick').forEach((x) => (x.disabled = on)); busy($('#pbGo'), on); }; lock(true); out.textContent = '';
+    const off = B.onCopy((x) => { bar(p, true, `Copying ${x.name}…`); $('.fill', p).style.width = `${((x.index + Math.min(1, x.part || 0)) / x.total) * 100}%`; $('.nums', p).textContent = `${x.index + 1} of ${plural(x.total, 'folder')}`; });
+    let done = [];
+    try {
+      const r = await B.putBack(dir, names); done = names.filter((n) => !r.bad.includes(n)); out.className = r.bad.length ? 'bad' : 'good';
+      out.innerHTML = `Put back ${plural(r.files, 'file')} (${fmtBytes(r.size)}).${r.other ? ` ${plural(r.other, 'file')} already on this Mac with the same name but different contents, such as ${esc(r.names[0])}, left as they were. The backup still has its copies.` : ''}${r.beside.length ? ` To see the old photos, hold Option while opening Photos and pick "${esc(r.beside[0])}".` : ''}${r.bad.length ? ` Some did NOT copy to: ${esc(r.bad.join(', '))}. Keep the backup and try again.${r.why.length ? `<pre class="notes">${esc(r.why.join('\n'))}</pre>` : ''}` : ' Keep the backup until the owner has checked.'}`;
+    } catch (e) { out.className = 'bad'; out.textContent = e.message; } finally { off(); bar(p, false); lock(false); $$('#pbPlan input').forEach((i) => { const x = rows.find((y) => y.name === i.value); if (!x.pieces || done.includes(x.name)) { i.checked = false; i.disabled = true; } }); $('#pbGo').disabled = !$$('#pbPlan input:checked').length; }
+  }
+  $('#pbFind').addEventListener('click', () => findPacks()); $('#pbPick').addEventListener('click', () => findPacks(true));
+
   /* ── tools ── */
   let tools = null;
   async function loadTools() {

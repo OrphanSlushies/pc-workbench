@@ -110,3 +110,20 @@ test('health report: readable names', () => {
   A.deepEqual(names(['OneDriveSetup', 'OneDriveSetup', 'GoogleChromeAutoLaunch_79FD1DA02E2DEFED414F2179C888AED9', 'electron.app.CurseForge', 'Mozilla-Firefox-308046B0AF4A39CB', 'Mozilla-Firefox-CA9422711AE1A81C', 'Stream Deck']),
     [['Count', '7'], ['Names', 'OneDriveSetup (2 entries), Google Chrome, CurseForge, Mozilla Firefox (2 entries), Stream Deck']]);
 });
+
+test('Windows 11 and Secure Boot checks', () => {
+  const w = require('../app/win11'), cpu = (maker, f, m, s, more) => w.cpuOk({ maker, id: `X64 Family ${f} Model ${m} Stepping ${s}`, cores: 4, arch: 9, ...more });
+  A.equal(cpu('GenuineIntel', 6, 94, 3), false, '6th Gen'); A.equal(cpu('GenuineIntel', 6, 158, 10), true, '8th Gen'); A.equal(cpu('GenuineIntel', 6, 85, 4), true, 'Skylake-X');
+  A.equal(cpu('GenuineIntel', 6, 142, 9, { platform: 128 }), false, 'i5-7200U'); A.equal(cpu('GenuineIntel', 6, 142, 9, { platform: 16 }), true); A.equal(cpu('GenuineIntel', 6, 158, 9), null, 'not read');
+  A.equal(cpu('AuthenticAMD', 23, 1, 1), false, 'first Ryzen'); A.equal(cpu('AuthenticAMD', 23, 8, 2), true); A.equal(cpu('AuthenticAMD', 25, 80, 0), true); A.equal(cpu('Other', 6, 200, 1), null); A.equal(w.cpuOk(null), null); A.equal(cpu('GenuineIntel', 6, 158, 10, { arch: 12 }), null);
+  const now = Date.UTC(2026, 11, 27), ten = (o) => ({ Windows: { build: 19045 }, 'Processor type': { maker: 'GenuineIntel', id: 'Intel64 Family 6 Model 158 Stepping 10', cores: 6, arch: 9 }, 'Security chip': '2.0, 0, 1.38', 'Secure Boot': { uefi: true, on: false }, Computer: { mem: 8 * 2 ** 30 }, 'Free space': { id: 'C:', size: 250e9 }, ...o });
+  A.equal(w.upgrade(ten({ Windows: { build: 26200 } })), null, 'only for Windows 10'); A.equal(w.upgradeText({}), '');
+  A.equal(w.upgrade(ten()).state, 'ready'); A.match(w.upgradeText(ten(), now), /can move to Windows 11.*October 12, 2027/); A.ok(!/2027/.test(w.upgradeText(ten(), Date.UTC(2027, 9, 14))));
+  A.match(w.upgradeText(ten({ 'Security chip': '' }), now), /TPM 2\.0, which is often just turned off/); A.match(w.upgradeText(ten({ 'Security chip': '1.2, 2, 3' }), now), /version 1\.2/); A.match(w.upgradeText(ten({ 'Secure Boot': { uefi: false, on: false } }), now), /UEFI/);
+  const old = ten({ 'Processor type': { maker: 'GenuineIntel', id: 'Intel64 Family 6 Model 60 Stepping 3', cores: 4, arch: 9 } }); A.equal(w.upgrade(old).state, 'no'); A.match(w.upgradeText(old, now), /can't move to Windows 11, because the processor is too old\. Make sure/);
+  A.equal(w.upgrade(ten({ 'Security chip': undefined })).state, 'unknown', 'not read is never called ready'); A.match(w.upgradeText(ten({ Windows: { build: 19041 } }), now), /22H2/); A.match(w.upgradeText(ten({ Windows: { build: 7601 } }), now), /too old/);
+  const s = (o) => { const r = w.secureBoot({ 'Secure Boot': { uefi: true, on: true, ...o } }); return r && r.state; };
+  A.equal(s({ on: false }), 'off'); A.equal(s({ cert: true, status: 'NotStarted' }), 'new'); A.equal(s({ status: 'Updated' }), 'new'); A.equal(s({ cert: false }), 'old'); A.equal(s({ status: 'InProgress', cert: false }), 'waiting'); A.equal(s({ status: 'InProgress', error: true, cert: false }), 'stuck'); A.equal(s({}), null, 'nothing known, nothing claimed'); A.equal(w.secureBoot({}), null);
+  A.equal(b.findings({ 'Secure Boot': { uefi: true, on: false } }).length, 0); A.match(b.findings({ 'Secure Boot': { uefi: true, on: true, cert: false } })[0].text, /new certificates/);
+  A.match(JSON.stringify(b.healthTables(ten())[0].rows), /This PC can run it/); A.ok(!/undefined/.test(JSON.stringify(b.healthTables({}))));
+});
