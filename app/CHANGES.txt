@@ -1,3 +1,6 @@
+2.5.2
+- Windows updates no longer show a made-up size, such as 90 GB for a monthly update. Windows counts files for every language and feature, and only downloads the ones your PC needs. A size is shown only when Windows gives a real one, as for drivers.
+
 2.5.1
 - App updates get past more problems: apps installed for one user only (such as FFmpeg), apps that ask for another app you already have in a different form (AltServer and iTunes), and sites that turn winget's downloader away (Blender).
 - "Updated" is only shown once Windows lists the new version. Before, an installer that quietly failed still counted, as with Proton Mail.

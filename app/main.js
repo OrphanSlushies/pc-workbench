@@ -102,6 +102,8 @@ const WU_FIND = `$find = $s.CreateUpdateSearcher(); $base = 'IsInstalled=0 and I
 try { $r = $find.Search("($base and DeploymentAction='Installation') or ($base and DeploymentAction='OptionalInstallation')") }
 catch { $optional = $false; $r = $find.Search($base) }`;
 
+// MaxDownloadSize counts every file for every language and feature (90 GB for a monthly update), so a size is only given
+// for drivers, or when the smallest and largest download are the same.
 const WU_LIST = `
 $s = New-Object -ComObject Microsoft.Update.Session
 $s.ClientApplicationID = 'PC Workbench'
@@ -110,7 +112,7 @@ $list = @(foreach ($u in $r.Updates) {
   $cat = $null; foreach ($c in $u.Categories) { $cat = $c.Name; break }
   [pscustomobject]@{
     id = $u.Identity.UpdateID; title = $u.Title; kb = (@($u.KBArticleIDs) -join ', ')
-    size = [double]$u.MaxDownloadSize; severity = $u.MsrcSeverity; driver = ($u.Type -eq 2); optional = ([int]$u.DeploymentAction -eq 4)
+    size = $(if ($u.Type -eq 2 -or $u.MinDownloadSize -eq $u.MaxDownloadSize) { [double]$u.MaxDownloadSize } else { 0 }); severity = $u.MsrcSeverity; driver = ($u.Type -eq 2); optional = ([int]$u.DeploymentAction -eq 4)
     downloaded = $u.IsDownloaded; category = $cat
     date = $(try { $u.LastDeploymentChangeTime.ToString('yyyy-MM-dd') } catch { '' })
   }

@@ -1,4 +1,4 @@
-PC WORKBENCH v2.5.1
+PC WORKBENCH v2.5.2
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -40,6 +40,9 @@ updates itself. You can turn that off in Settings.
 It keeps the version before. To return to it, use Settings, or open
 "Go back to the last version" in this folder if the app won't open.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+2.5.2
+- Windows updates no longer show a made-up size, such as 90 GB for a monthly update. Windows counts files for every language and feature, and only downloads the ones your PC needs. A size is shown only when Windows gives a real one, as for drivers.
 
 2.5.1
 - App updates get past more problems: apps installed for one user only (such as FFmpeg), apps that ask for another app you already have in a different form (AltServer and iTunes), and sites that turn winget's downloader away (Blender).

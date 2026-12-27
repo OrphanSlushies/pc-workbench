@@ -203,7 +203,7 @@
       state.wu.sel = new Set(main.map((u) => u.id)); // optional ones are only installed when someone picks them
       $('#wuReboot').classList.toggle('hidden', !r.rebootPending);
       renderWu();
-      setTile('Wu', n ? plural(n, 'update') : 'Up to date', n ? fmtBytes(main.reduce((a, u) => a + (u.size || 0), 0)) + ' to download' + (r.rebootPending ? ' · restart pending' : '') + extra : r.rebootPending ? 'Restart pending to finish updates' + extra : opt ? `${plural(opt, 'optional update')} available` : 'Nothing to install', n ? 'warn' : 'good');
+      setTile('Wu', n ? plural(n, 'update') : 'Up to date', n ? (main.every((u) => u.size) ? fmtBytes(main.reduce((a, u) => a + u.size, 0)) + ' to download' : 'Ready to install') + (r.rebootPending ? ' · restart pending' : '') + extra : r.rebootPending ? 'Restart pending to finish updates' + extra : opt ? `${plural(opt, 'optional update')} available` : 'Nothing to install', n ? 'warn' : 'good');
       setBadge('Wu', n);
       renderDrvUpdates();
     } catch (e) {
@@ -218,11 +218,12 @@
     $('#wuInstall').disabled = !state.wu.sel.size;
     L.sort((a, b) => (b.size || 0) - (a.size || 0));
     const main = wuMain(), opt = L.filter((u) => u.optional), all = (rows) => rows.every((u) => state.wu.sel.has(u.id));
-    const table = (rows) => `<table class="tbl"><thead><tr><th class="ck"><input type="checkbox" aria-label="Select all" ${all(rows) ? 'checked' : ''}></th><th>Update</th><th>Type</th><th class="num">Size</th></tr></thead><tbody>${
+    const sized = L.some((u) => u.size); // Windows often has no real size to give
+    const table = (rows) => `<table class="tbl"><thead><tr><th class="ck"><input type="checkbox" aria-label="Select all" ${all(rows) ? 'checked' : ''}></th><th>Update</th><th>Type</th>${sized ? '<th class="num">Size</th>' : ''}</tr></thead><tbody>${
       rows.map((u) => `<tr data-id="${esc(u.id)}" class="${state.wu.sel.has(u.id) ? 'sel' : ''}"><td class="ck"><input type="checkbox" ${state.wu.sel.has(u.id) ? 'checked' : ''}></td>
         <td><div class="nm">${esc(u.title)}</div><div class="pub">${u.kb ? 'KB' + esc(u.kb) + ' · ' : ''}${esc(u.date || '')}${u.downloaded ? ' · downloaded' : ''}</div></td>
         <td class="nowrap">${u.optional ? '<span class="badge">Optional</span> ' : ''}${u.driver ? '<span class="badge acc">Driver</span>' : u.optional ? '' : `<span class="badge">${esc(u.category || 'Update')}</span>`} ${u.severity ? `<span class="badge ${u.severity === 'Critical' ? 'bad' : 'warn'}">${esc(u.severity)}</span>` : ''}</td>
-        <td class="num">${u.size ? fmtBytes(u.size) : ''}</td></tr>`).join('')}</tbody></table>`;
+        ${sized ? `<td class="num">${u.size ? fmtBytes(u.size) : ''}</td>` : ''}</tr>`).join('')}</tbody></table>`;
     const none = `<div class="empty">${icon('check')}<div class="big">Windows is up to date</div><div>${opt.length ? 'Nothing you need to install.' : state.wu.noOpt ? "No updates waiting. Optional updates couldn't be checked." : 'No updates waiting.'}</div></div>`;
     $('#wuList').innerHTML = (main.length ? table(main) : none) + (opt.length ? `<div class="wu-opt"><h2>Optional updates</h2><div class="muted small">Windows doesn't install these by itself. Tick any you want.</div></div>${table(opt)}` : '');
     $$('#wuList table').forEach((t, i) => $('thead input', t).addEventListener('change', (e) => {
