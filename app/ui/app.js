@@ -184,22 +184,34 @@
   optAuto.addEventListener('change', () => localStorage.setItem('hk-auto', optAuto.checked ? '1' : '0'));
 
   const state = {
-    wu: { list: [], sel: new Set() },
+    wu: { list: [], sel: new Set(), fail: {}, done: new Set() },
     wg: { list: [], sel: new Set(), status: {} },
     apps: { list: [], sel: new Set(), sizes: {}, icons: {}, sort: { key: 'name', dir: 1 }, loaded: false, loading: false, running: false },
     clean: { scanned: false },
   };
 
   /* ── Windows Update ── */
-  const wuMain = () => state.wu.list.filter((u) => !u.optional);
+  // u.restart: installed, and Windows keeps listing it until the PC restarts
+  const wuMain = () => state.wu.list.filter((u) => !u.optional && !u.restart);
+  const WU_ERR = { '0x80070070': 'The drive is full.', '0x800F081F': 'Windows is missing files it needs. Try Repair Windows files on the Fix page.', '0x80240016': 'Windows is busy with another install, or needs a restart first.' };
+  // installs, and remembers what happened to each update so the lists can say so
+  async function wuApply(ids) {
+    for (const id of ids) delete state.wu.fail[id];
+    const r = await hk.wu.install(ids), got = r.results || [];
+    for (const x of got) if (!x.ok) state.wu.fail[x.id] = `${WU_ERR[x.error] || 'Try Open Windows Update.'} (error ${x.error})`; else if (x.reboot) state.wu.done.add(x.id);
+    for (const id of ids) if (!got.some((x) => x.id === id)) state.wu.fail[id] = 'Windows stopped offering it. Press Check and try again.';
+    const ok = got.filter((x) => x.ok).length;
+    return { ok, bad: ids.length - ok, reboot: r.reboot };
+  }
   async function checkWu() {
     const btn = $('#wuCheck'); busy(btn, true);
     $('#wuList').innerHTML = loading('Asking Windows Update… this can take a minute.');
     setTile('Wu', '…', 'Checking…');
     try {
       const r = await hk.wu.list();
-      state.wu.list = r.updates || []; state.wu.checked = true; state.wu.noOpt = r.optionalChecked === false;
-      const main = wuMain(), n = main.length, opt = state.wu.list.length - n, extra = opt ? ` · ${opt} optional` : '';
+      state.wu.list = r.updates || []; for (const u of state.wu.list) u.restart = u.restart || state.wu.done.has(u.id);
+      state.wu.checked = true; state.wu.noOpt = r.optionalChecked === false;
+      const main = wuMain(), n = main.length, opt = state.wu.list.filter((u) => u.optional && !u.restart).length, extra = opt ? ` · ${opt} optional` : '';
       state.wu.sel = new Set(main.map((u) => u.id)); // optional ones are only installed when someone picks them
       $('#wuReboot').classList.toggle('hidden', !r.rebootPending);
       renderWu();
@@ -217,15 +229,16 @@
     const L = state.wu.list;
     $('#wuInstall').disabled = !state.wu.sel.size;
     L.sort((a, b) => !!b.severity - !!a.severity || !!a.driver - !!b.driver || String(b.date).localeCompare(String(a.date))); // security first, drivers last
-    const main = wuMain(), opt = L.filter((u) => u.optional), all = (rows) => rows.every((u) => state.wu.sel.has(u.id));
+    const main = wuMain(), opt = L.filter((u) => u.optional && !u.restart), wait = L.filter((u) => u.restart), all = (rows) => rows.every((u) => state.wu.sel.has(u.id));
     const sized = L.some((u) => u.size); // Windows often has no real size to give
     const table = (rows) => `<table class="tbl"><thead><tr><th class="ck"><input type="checkbox" aria-label="Select all" ${all(rows) ? 'checked' : ''}></th><th>Update</th><th>Type</th>${sized ? '<th class="num">Size</th>' : ''}</tr></thead><tbody>${
       rows.map((u) => `<tr data-id="${esc(u.id)}" class="${state.wu.sel.has(u.id) ? 'sel' : ''}"><td class="ck"><input type="checkbox" ${state.wu.sel.has(u.id) ? 'checked' : ''}></td>
-        <td><div class="nm">${esc(u.title)}</div><div class="pub">${u.kb ? 'KB' + esc(u.kb) + ' · ' : ''}${esc(u.date || '')}${u.downloaded ? ' · downloaded' : ''}</div></td>
+        <td><div class="nm">${esc(u.title)}</div><div class="pub">${u.kb ? 'KB' + esc(u.kb) + ' · ' : ''}${esc(u.date || '')}${u.downloaded ? ' · downloaded' : ''}</div>${state.wu.fail[u.id] ? `<div class="small bad">Didn't install. ${esc(state.wu.fail[u.id])}</div>` : ''}</td>
         <td class="nowrap">${u.optional ? '<span class="badge">Optional</span> ' : ''}${u.driver ? '<span class="badge acc">Driver</span>' : u.optional ? '' : `<span class="badge">${esc(u.category || 'Update')}</span>`} ${u.severity ? `<span class="badge ${u.severity === 'Critical' ? 'bad' : 'warn'}">${esc(u.severity)}</span>` : ''}</td>
         ${sized ? `<td class="num">${u.size ? fmtBytes(u.size) : ''}</td>` : ''}</tr>`).join('')}</tbody></table>`;
     const none = `<div class="empty">${icon('check')}<div class="big">Windows is up to date</div><div>${opt.length ? 'Nothing you need to install.' : state.wu.noOpt ? "No updates waiting. Optional updates couldn't be checked." : 'No updates waiting.'}</div></div>`;
-    $('#wuList').innerHTML = (main.length ? table(main) : none) + (opt.length ? `<div class="wu-opt"><h2>Optional updates</h2><div class="muted small">Windows doesn't install these by itself. Tick any you want.</div></div>${table(opt)}` : '');
+    $('#wuList').innerHTML = (main.length ? table(main) : none) + (opt.length ? `<div class="wu-opt"><h2>Optional updates</h2><div class="muted small">Windows doesn't install these by itself. Tick any you want.</div></div>${table(opt)}` : '')
+      + (wait.length ? `<div class="wu-opt wu-wait"><h2>Waiting for a restart</h2><div class="muted small">Installed. Restart the PC to finish.</div>${wait.map((u) => `<div class="nm">${esc(u.title)}</div>`).join('')}</div>` : '');
     $$('#wuList table').forEach((t, i) => $('thead input', t).addEventListener('change', (e) => {
       for (const u of main.length && !i ? main : opt) state.wu.sel[e.target.checked ? 'add' : 'delete'](u.id);
       renderWu();
@@ -244,8 +257,7 @@
     busy($('#wuInstall'), true); $('#wuCheck').disabled = true;
     const off = hk.wu.onProgress((line) => { $('.line', prog).textContent = line; });
     try {
-      const r = await hk.wu.install(ids);
-      const ok = (r.results || []).filter((x) => x.ok).length, bad = (r.results || []).length - ok;
+      const r = await wuApply(ids), { ok, bad } = r;
       end = { ok: !bad, text: `${plural(ok, 'update')} installed${bad ? `, ${bad} failed` : ''}${r.reboot ? '. Restart to finish.' : '.'}` }; toast(end.text);
     } catch (e) { end = { ok: false, text: 'Install failed: ' + e.message }; toast(end.text); }
     window.WB.jobEnd('wu', end); off(); prog.classList.add('hidden'); busy($('#wuInstall'), false); busy($('#wuCheck'), false);
@@ -848,15 +860,15 @@
   }
   function renderDrvUpdates() {
     const D = state.wu.list.filter((u) => u.driver);
-    setBadge('Drv', D.filter((u) => !u.optional).length);
+    setBadge('Drv', D.filter((u) => !u.optional && !u.restart).length);
     $('#drvUpd').innerHTML = !state.wu.checked ? loading('Asking Windows Update for driver updates…') : !D.length
       ? `<div class="empty" style="padding:22px">${icon('check')}<div class="big">No driver updates waiting</div><div>Windows Update has nothing newer for your hardware.</div></div>`
       : `<table class="tbl"><thead><tr><th>Driver update from Windows Update</th><th class="num">Size</th><th class="num"></th></tr></thead><tbody>${
-        D.map((u) => `<tr><td><div class="nm">${esc(u.title)}</div><div class="pub">${u.optional ? 'Optional' + (u.date ? ' · ' : '') : ''}${esc(u.date || '')}</div></td><td class="num">${u.size ? fmtBytes(u.size) : ''}</td>
-          <td class="num"><button class="btn sm primary" data-wid="${esc(u.id)}">Install</button></td></tr>`).join('')}</tbody></table>`;
+        D.map((u) => `<tr><td><div class="nm">${esc(u.title)}</div><div class="pub">${u.optional ? 'Optional' + (u.date ? ' · ' : '') : ''}${esc(u.date || '')}</div>${state.wu.fail[u.id] ? `<div class="small bad">Didn't install. ${esc(state.wu.fail[u.id])}</div>` : ''}</td><td class="num">${u.size ? fmtBytes(u.size) : ''}</td>
+          <td class="num">${u.restart ? '<span class="badge warn">Restart to finish</span>' : `<button class="btn sm primary" data-wid="${esc(u.id)}">Install</button>`}</td></tr>`).join('')}</tbody></table>`;
     $$('#drvUpd [data-wid]').forEach((b) => b.addEventListener('click', async () => {
       busy(b, true); b.textContent = 'Installing…'; const id = 'drv-' + b.dataset.wid; window.WB.job(id, { label: 'Installing a driver update', view: 'drv' });
-      try { const r = await hk.wu.install([b.dataset.wid]); toast((r.results || []).some((x) => x.ok) ? `Driver installed${r.reboot ? '. Restart to finish.' : '.'}` : 'The driver didn\'t install.'); }
+      try { const r = await wuApply([b.dataset.wid]); toast(r.ok ? `Driver installed${r.reboot ? '. Restart to finish.' : '.'}` : 'The driver didn\'t install.'); }
       catch (e) { toast('Install failed: ' + e.message); }
       window.WB.jobEnd(id); checkWu();
     }));

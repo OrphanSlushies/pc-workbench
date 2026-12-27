@@ -113,7 +113,7 @@ $list = @(foreach ($u in $r.Updates) {
   [pscustomobject]@{
     id = $u.Identity.UpdateID; title = $u.Title; kb = (@($u.KBArticleIDs) -join ', ')
     size = $(if ($u.Type -eq 2 -or $u.MinDownloadSize -eq $u.MaxDownloadSize) { [double]$u.MaxDownloadSize } else { 0 }); severity = $u.MsrcSeverity; driver = ($u.Type -eq 2); optional = ([int]$u.DeploymentAction -eq 4)
-    downloaded = $u.IsDownloaded; category = $cat
+    downloaded = $u.IsDownloaded; category = $cat; restart = [bool]$u.RebootRequired
     date = $(try { $u.LastDeploymentChangeTime.ToString('yyyy-MM-dd') } catch { '' })
   }
 })
@@ -128,6 +128,7 @@ $s = New-Object -ComObject Microsoft.Update.Session
 $s.ClientApplicationID = 'PC Workbench'
 '@@P Finding the selected updates…'
 ${WU_FIND}
+$why = @{}
 $coll = New-Object -ComObject Microsoft.Update.UpdateColl
 foreach ($u in $r.Updates) { if ($ids -contains $u.Identity.UpdateID) { if (-not $u.EulaAccepted) { $u.AcceptEula() }; [void]$coll.Add($u) } }
 if ($coll.Count -eq 0) { '@@R ' + (ConvertTo-Json -Compress -InputObject @{ results = @(); reboot = $false }); return }
@@ -135,7 +136,7 @@ for ($k = 0; $k -lt $coll.Count; $k++) {
   $one = New-Object -ComObject Microsoft.Update.UpdateColl; [void]$one.Add($coll.Item($k))
   if (-not $coll.Item($k).IsDownloaded) {
     '@@P Downloading ' + ($k + 1) + ' of ' + $coll.Count + ': ' + $coll.Item($k).Title
-    $d = $s.CreateUpdateDownloader(); $d.Updates = $one; [void]$d.Download()
+    try { $d = $s.CreateUpdateDownloader(); $d.Updates = $one; $got = $d.Download(); if ($got.ResultCode -notin 2,3) { $why[$k] = $got.GetUpdateResult(0).HResult } } catch { $why[$k] = $_.Exception.HResult }
   }
 }
 $results = @(); $reboot = $false
@@ -144,8 +145,9 @@ for ($k = 0; $k -lt $coll.Count; $k++) {
   '@@P Installing ' + ($k + 1) + ' of ' + $coll.Count + ': ' + $u.Title
   $one = New-Object -ComObject Microsoft.Update.UpdateColl; [void]$one.Add($u)
   $i = $s.CreateUpdateInstaller(); $i.Updates = $one
-  try { $res = $i.Install(); $code = $res.ResultCode; if ($res.RebootRequired) { $reboot = $true } } catch { $code = 4 }
-  $results += [pscustomobject]@{ id = $u.Identity.UpdateID; title = $u.Title; ok = ($code -eq 2 -or $code -eq 3); code = $code }
+  $code = 4; $again = $false; $err = $why[$k]
+  if ($null -eq $err) { try { $res = $i.Install(); $code = $res.ResultCode; $err = $res.GetUpdateResult(0).HResult; if ($res.RebootRequired) { $again = $true; $reboot = $true } } catch { $err = $_.Exception.HResult } }
+  $results += [pscustomobject]@{ id = $u.Identity.UpdateID; title = $u.Title; ok = ($code -eq 2 -or $code -eq 3); code = $code; reboot = $again; error = ('0x{0:X8}' -f [int]$err) }
 }
 '@@R ' + (ConvertTo-Json -Compress -Depth 4 -InputObject @{ results = $results; reboot = $reboot })
 `;
