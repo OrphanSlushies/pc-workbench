@@ -3,7 +3,12 @@
 const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path');
 if (!process.env.MW_THROWAWAY) { console.error('Only for a throwaway Mac. Set MW_THROWAWAY=1 to go ahead.'); process.exit(2); }
 const A = require('assert/strict'), sh = require('../app/sh'), health = require('../app/health'), casks = require('../app/casks'), apps = require('../app/apps'), clean = require('../app/clean'), startup = require('../app/startup'), fixes = require('../app/fixes'), bench = require('../app/bench'), lib = require('../app/lib'), update = require('../app/update'), cache = require('../app/cache'), disk = require('../app/disk');
-const HOME = os.homedir(), kit = fs.mkdtempSync(path.join(os.tmpdir(), 'mw-kit-')), H = {}, shell = { trashItem: async () => { throw new Error('not here'); }, openPath: async () => '' };
+// Intel: the same system call Electron makes. Apple silicon: refuses, so the Finder way is tried too.
+async function trashItem(p) {
+  const r = process.arch === 'x64' ? await sh.run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', `ObjC.import('Foundation'); $.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError($.NSURL.fileURLWithPath(${JSON.stringify(p)}), null, null)`], { timeout: 60000 }) : { out: '' };
+  if (r.out.trim() !== 'true') throw new Error(r.err || 'not here');
+}
+const HOME = os.homedir(), kit = fs.mkdtempSync(path.join(os.tmpdir(), 'mw-kit-')), H = {}, shell = { trashItem, openPath: async () => '' };
 let failed = 0; const step = async (name, fn) => { const t = Date.now(); try { const r = await fn(); console.log(`PASS ${name} (${((Date.now() - t) / 1000).toFixed(1)}s) ${r === undefined ? '' : typeof r === 'string' ? r : JSON.stringify(r)}`); } catch (e) { failed++; console.log(`FAIL ${name}: ${e.stack.split('\n').slice(0, 3).join(' | ')} ${e.cause || ''}`); } };
 const H1 = (h) => h['Free space'].find((v) => v.main); let target = ''; bench.register({ handle: (c, f) => (H[c] = f), send() {}, kit, version: '1.0.0', fetcher: fetch, shell, dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [target] }) }, getWin: () => null });
 
