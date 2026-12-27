@@ -5,7 +5,7 @@ let bad = 0; const ok = (name, pass, info = '') => { if (!pass) bad++; console.l
 const wg = (...a) => { const r = spawnSync('winget.exe', [...a, '--accept-source-agreements', '--disable-interactivity'], { encoding: 'utf8' }); const out = (r.stdout || '').split(/\r?\n/).map((l) => l.split('\r').pop().trim()).filter((l) => l && !/[█▒]/.test(l)); console.log(`      winget ${a.join(' ')} -> ${(r.status >>> 0).toString(16)}  ${out.slice(-3).join(' / ')}`); return r.status | 0; };
 const old = (id, v, ...a) => wg('install', '--id', id, '--exact', '--version', v, '--silent', '--source', 'winget', '--accept-package-agreements', ...a);
 (async () => {
-  spawnSync('whoami', ['/groups'], { stdio: 'inherit' });
+  wg('--version');
   old('Gyan.FFmpeg.Essentials', '9.0.1', '--scope', 'user'); wg('list', '--id', 'Gyan.FFmpeg.Essentials'); spawnSync('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall', '/s', '/f', 'ffmpeg'], { stdio: 'inherit' }); old('RileyTestut.AltServer', '1.8.00', '--skip-dependencies');
   const blender = old('BlenderFoundation.Blender', '5.1.2');
   // Proton Mail opens after installing and updates itself within a minute, so it is closed right away
@@ -29,6 +29,7 @@ const old = (id, v, ...a) => wg('install', '--id', id, '--exact', '--version', v
   let r = await update('Proton.ProtonMail'); ok('Proton Mail in use: left alone', !r.ok && /in use/.test(r.message) && count() === before, { r, before, after: count() });
   hold.kill(); await sleep(2000);
   r = await update('Proton.ProtonMail'); ok('Proton Mail updates', r.ok && fs.existsSync(path.join(mail, 'app-1.17.0')), { r, has: fs.readdirSync(mail) });
+  wg('upgrade', '--id', 'Gyan.FFmpeg.Essentials', '--exact', '--silent', '--accept-package-agreements'); wg('list', '--id', 'Gyan.FFmpeg.Essentials');
   r = await update('Gyan.FFmpeg.Essentials'); ok('FFmpeg, installed for one user, updates', r.ok, r);
   r = await update('RileyTestut.AltServer'); ok('AltServer updates', r.ok, r);
   if (blender === 0) { r = await update('BlenderFoundation.Blender'); ok('Blender updates', r.ok, r); } else console.log('      Blender: the old version could not be installed here');
