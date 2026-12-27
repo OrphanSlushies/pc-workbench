@@ -69,18 +69,3 @@ jobs:
           Write-Host "installing $zip"; New-Item -ItemType Directory -Force "$kit\Updates" | Out-Null; Copy-Item "pkg/$zip" "$kit\Updates\"
           Start-Process "$kit\PC Workbench.exe" -ArgumentList '--remote-debugging-port=9333'
           node test/windows-update.js $kit $v $env:TEMP pkg
-  probe:
-    runs-on: windows-latest
-    timeout-minutes: 5
-    steps:
-      - shell: powershell
-        run: |
-          $f = "$env:RUNNER_TEMP\p.log"; Set-Content $f 'x'
-          @'
-          const fs=require('fs');const f=process.argv[2];const end=Date.now()+60000;(async()=>{while(Date.now()<end){await fs.promises.readFile(f,'utf8').catch(()=>{});}})();
-          '@ | Set-Content "$env:RUNNER_TEMP\r.js"
-          Start-Process node -ArgumentList "$env:RUNNER_TEMP\r.js",$f -NoNewWindow
-          Start-Sleep 2; $bad = 0; $bad2 = 0; $msg = ''
-          1..500 | % { try { Add-Content -Path $f -Value 'y' -ErrorAction Stop } catch { $bad++; $msg = $_.Exception.Message } }
-          1..500 | % { try { $s = [IO.File]::Open($f, 'Append', 'Write', 'ReadWrite'); $s.WriteByte(65); $s.Close() } catch { $bad2++ } }
-          Write-Host "PROBE Add-Content failed $bad of 500 ($msg), shared open failed $bad2 of 500"
