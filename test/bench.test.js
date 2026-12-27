@@ -94,3 +94,11 @@ test('blue screens and drive wear', () => {
   const wear = (o) => b.findings({ 'Drive wear': { name: 'X', media: 'SSD', ...o } }); A.equal(wear({ wear: 5, temp: 40 }).length, 0); A.equal(wear({ wear: 85 })[0].level, 'check'); A.equal(wear({ wear: 100 })[0].level, 'fix'); A.equal(wear({ bad: 3 })[0].level, 'fix'); A.match(wear({ temp: 75 })[0].text, /75/); A.equal(wear({ temp: 0, wear: null }).length, 0);
   const t = b.healthTables({ Drives: { name: 'X', size: 1e12, media: 'SSD', health: 'Healthy' }, 'Drive wear': { name: 'X', wear: 5, temp: 41, hours: 8123 }, 'Crash codes': raw('0000001a') }); A.match(t.find((x) => x.title === 'Drives').rows[0][1], /5% of its life used, 41 °C, 8,123 hours on/); A.equal(t.find((x) => x.title === 'Blue screens').rows.length, 1);
 });
+
+test('health report: dark mode, and nothing made up on a healthy PC', () => {
+  const well = { pc: 'T', Devices: [], Drives: [{ name: 'X', size: 1e12, media: 'SSD', health: 'Healthy' }], DNS: true, 'Microsoft Defender': true, Activation: true }, h = b.reportHtml(well, '1.0.0');
+  A.match(h, /No problems found/); A.ok(!/undefined/.test(h)); A.match(h, /id="mode"/); A.match(h, /@media screen\{:root\[data-mode=dark\]/);
+  const J = require('../app/job'), now = J.snapshot(well); A.equal(now.badDevices, 0);
+  A.ok(!J.compare({ devices: 1 }, now).some((r) => /Devices/.test(r.what)), 'counts from 2.2.1 and earlier are left out');
+  A.equal(J.compare({ badDevices: 1 }, now)[0].good, true);
+});
