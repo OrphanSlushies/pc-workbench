@@ -41,6 +41,7 @@ function actionText(ch, args, r) {
     case 'startup:set': return `Turned ${args[1] ? 'on' : 'off'} ${(args[0] && args[0].name) || 'an app'} at startup`;
     case 'bench:install': { const x = good.filter((y) => !y.already); return x.length ? `Installed ${names(x.map((y) => y.name))}` : ''; }
     case 'bench:backup': return r && r.files ? `Copied ${r.user}'s files to another drive: ${r.files} files, ${gb(r.size)}${arr(r.bad).length ? `. Some didn't copy from ${r.bad.join(', ')}` : ''}` : '';
+    case 'bench:putBack': return r && r.files ? `Put back ${r.user}'s files: ${r.files} files, ${gb(r.size)}${arr(r.bad).length ? `. Some didn't copy to ${r.bad.join(', ')}` : ''}` : '';
     default: return '';
   }
 }

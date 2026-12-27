@@ -8,6 +8,18 @@ let failed = 0; const step = async (name, fn) => { try { console.log('PASS', nam
   const b = fs.readFileSync(process.env.MW_DMG), sha256 = require('crypto').createHash('sha256').update(b).digest('hex'), fetcher = async () => new Response(b);
   fs.mkdirSync(at, { recursive: true });
   for (const n of [1, 2, 3]) await step(`update ${n} of 3 installs and leaves nothing behind`, async () => { await update.install({ url: 'https://x/', sha256 }, at, { fetcher }); A.deepEqual(fs.readdirSync(apps), ['Mac Workbench.app']); });
+  const kept = path.join(dir, 'Data/Previous'), data = path.join(dir, 'Data'), exe = path.join(at, 'Contents/MacOS/Mac Workbench'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  await step('an update keeps the version it replaces, and going back works', async () => {
+    fs.writeFileSync(path.join(at, 'old.txt'), 'old'); await update.install({ url: 'https://x/', sha256 }, at, { fetcher, kept, from: '0.9.0' }); A.ok(!fs.existsSync(path.join(at, 'old.txt'))); A.equal(await update.previous(kept, '1.0.0'), '0.9.0'); A.ok(fs.existsSync(path.join(kept, 'app/old.txt')));
+    await A.rejects(update.goBack(kept, '1.0.0', at), /damaged/); fs.rmSync(path.join(kept, 'app/old.txt')); fs.writeFileSync(path.join(at, 'new.txt'), 'new'); A.equal(await update.goBack(kept, '1.0.0', at), '0.9.0'); A.ok(!fs.existsSync(path.join(at, 'new.txt'))); cp.execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', at]); A.deepEqual(fs.readdirSync(apps), ['Mac Workbench.app']);
+  });
+  await step('a new version that never opens is replaced by the kept one', async () => {
+    fs.renameSync(exe, exe + '.off'); fs.writeFileSync(exe, '#!/bin/sh\nexit 1\n', { mode: 0o755 }); const p = await update.watch(data, kept, at, '1.0.0', 5); for (let i = 0; i < 90 && !fs.existsSync(update.marks(data).failed); i++) await sleep(1000);
+    A.equal(fs.readFileSync(update.marks(data).failed, 'utf8'), '1.0.0'); A.ok(!fs.existsSync(exe + '.off')); cp.execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', at]); await sleep(8000); const up = cp.spawnSync('/usr/bin/pgrep', ['-f', at]).status === 0; cp.spawnSync('/usr/bin/pkill', ['-f', at]); A.ok(up, 'the kept version was opened'); return p.pid > 0;
+  });
+  await step('a new version that opens is left alone', async () => {
+    fs.writeFileSync(path.join(at, 'new.txt'), 'new'); const p = await update.watch(data, kept, at, '1.0.0', 60), end = new Promise((r) => p.on('exit', r)); await sleep(2500); fs.writeFileSync(update.marks(data).opened, '1.0.0'); A.equal(await Promise.race([end, sleep(15000)]), 0); A.ok(fs.existsSync(path.join(at, 'new.txt'))); A.ok(!fs.existsSync(update.marks(data).failed)); fs.rmSync(path.join(at, 'new.txt'));
+  });
   await step('old copies left by 1.1.2 are cleaned up', async () => {
     cp.execFileSync('/usr/bin/ditto', [at, at + '.mw-old']); cp.execFileSync('/usr/bin/ditto', [at, path.join(apps, 'Lost.app.mw-old')]);
     A.equal(await casks.sweep([apps]), 1); A.deepEqual(fs.readdirSync(apps).sort(), ['Lost.app.mw-old', 'Mac Workbench.app']); // Lost.app isn't there, so its old copy is kept

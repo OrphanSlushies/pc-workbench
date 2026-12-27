@@ -17,19 +17,19 @@ const KIT = kitDir();
 fs.mkdirSync(path.join(KIT, 'Data'), { recursive: true });
 app.setPath('userData', path.join(KIT, 'Data'));
 
-let win = null, touched = false, api = null;
+let win = null, changing = 0, api = null;
 const send = (ch, p) => { if (win && !win.isDestroyed()) win.webContents.send(ch, p); };
 const settingsFile = path.join(KIT, 'Data', 'settings.json');
 const load = () => { try { return JSON.parse(fs.readFileSync(settingsFile, 'utf8')); } catch { return {}; } };
 const patch = (o) => { try { fs.writeFileSync(settingsFile, JSON.stringify({ ...load(), ...o }, null, 2)); } catch { /* read-only drive */ } };
 const fetcher = (u, o) => net.fetch(u, o);
 
-// once one of these has run, the app doesn't restart itself for an update
-const CHANGES = /^(su:install|au:upgrade|apps:uninstall|junk:clean|startup:set|trash:empty|cache:(delete|clear|save)|disk:trash|bench:(repair|backup|target|toolsGet|install|appsSave|driveUpdate|macosGet|toolOpen|mineOpen))$/;
+// while one of these is running, the app won't restart for an update
+const CHANGES = /^(su:install|au:upgrade|apps:uninstall|junk:clean|startup:set|trash:empty|cache:(delete|clear|save)|disk:trash|bench:(repair|backup|putBack|target|toolsGet|install|appsSave|driveUpdate|macosGet|toolOpen|mineOpen))$/;
 const handle = (ch, fn) => ipcMain.handle(ch, async (e, ...args) => {
   if (!win || e.sender !== win.webContents) return { ok: false, error: 'Not allowed' };
-  if (CHANGES.test(ch)) touched = true;
-  try { const data = await fn(...args); if (api && CHANGES.test(ch)) api.note(ch, args, data).catch(() => {}); return { ok: true, data }; } catch (x) { return { ok: false, error: String((x && x.message) || x) }; }
+  const work = CHANGES.test(ch); if (work) changing++;
+  try { const data = await fn(...args); if (api && work) api.note(ch, args, data).catch(() => {}); return { ok: true, data }; } catch (x) { return { ok: false, error: String((x && x.message) || x) }; } finally { if (work) changing--; }
 });
 
 async function fullAccess() { try { const f = await fsp.open(path.join(os.homedir(), 'Library/Application Support/com.apple.TCC/TCC.db'), 'r'); await f.close(); return true; } catch { return false; } }
@@ -96,25 +96,53 @@ handle('disk:trash', async (p) => {
   disk.forget(p); return { size: it.size };
 });
 
-/* self-update */
+/* self-update. It looks by itself, but only installs when someone presses Update now. */
+const DATA = path.join(KIT, 'Data'), KEPT = path.join(DATA, 'Previous');
 const autoOn = () => load().autoUpdate !== false, betaOn = () => load().beta === true;
-let found = null;
-async function checkUpdate() { found = await update.latest(fetcher, app.getVersion(), betaOn()); if (found) send('update:available', found); return found ? { found: true, ...found } : { found: false }; }
-async function installUpdate() {
-  if (!found) throw new Error('Check for updates first.'); if (!app.isPackaged) throw new Error('Only the finished app can update itself.');
-  if (BUNDLE.includes('/AppTranslocation/')) throw new Error('Move Mac Workbench to the Applications folder first, then try again.');
-  await update.install(found, BUNDLE, { fetcher, say: (l) => send('update:progress', l) }); app.relaunch(); app.exit(0);
+let found = null, offered = '', updating = false;
+// A version this copy went back from is only offered again when someone presses Check now
+async function checkUpdate(asked) {
+  const r = await update.latest(fetcher, app.getVersion(), betaOn()); if (updating) return { found: false };
+  found = r; if (!r) return { found: false };
+  if (asked || (r.version !== offered && r.version !== load().skipVersion)) { offered = r.version; send('update:available', r); }
+  return { found: true, ...r };
 }
-handle('update:check', checkUpdate); handle('update:install', installUpdate);
+function canSwap() {
+  if (!app.isPackaged) throw new Error('Only the finished app can update itself.');
+  if (updating) throw new Error('It is already updating.');
+  if (changing || api.busy()) throw new Error('Something is still running. Update once it has finished, because the app has to restart.');
+  if (BUNDLE.includes('/AppTranslocation/')) throw new Error('Move Mac Workbench to the Applications folder first, then try again.');
+}
+async function installUpdate() {
+  if (!found) throw new Error('Check for updates first.'); canSwap(); updating = true;
+  try {
+    const rel = found; await update.install(rel, BUNDLE, { fetcher, say: (l) => send('update:progress', l), kept: KEPT, from: app.getVersion() });
+    if (await update.previous(KEPT, rel.version)) await update.watch(DATA, KEPT, BUNDLE, rel.version).catch(() => {});
+    app.relaunch(); app.exit(0);
+  } finally { updating = false; }
+}
+async function goBack() {
+  canSwap(); updating = true;
+  // autoTried stops 1.1.3 and older, which update by themselves, from going straight back to this version
+  try { await update.goBack(KEPT, app.getVersion(), BUNDLE); patch({ skipVersion: app.getVersion(), autoTried: app.getVersion() }); app.relaunch(); app.exit(0); } finally { updating = false; }
+}
+handle('update:check', () => checkUpdate(true)); handle('update:install', installUpdate);
+handle('update:previous', () => update.previous(KEPT, app.getVersion())); handle('update:goBack', goBack);
+// the page is up, so this version works
+handle('update:opened', async () => {
+  const m = update.marks(DATA); await fsp.writeFile(m.opened, app.getVersion()).catch(() => {});
+  const bad = (await fsp.readFile(m.failed, 'utf8').catch(() => '')).trim(); await fsp.rm(m.failed, { force: true }).catch(() => {});
+  if (/^\d+\.\d+\.\d+$/.test(bad) && bad !== app.getVersion()) { patch({ skipVersion: bad, autoTried: bad }); send('update:back', { version: bad, now: app.getVersion() }); }
+  return true;
+});
 handle('update:auto', (on) => { if (typeof on === 'boolean') patch({ autoUpdate: on }); return autoOn(); });
 handle('update:beta', (on) => { if (typeof on === 'boolean') { patch({ beta: on }); found = null; } return betaOn(); });
 handle('kit:open', () => shell.openPath(KIT));
 async function startUp() {
   if (app.isPackaged) await casks.sweep([path.dirname(BUNDLE), '/Applications', path.join(os.homedir(), 'Applications')]).catch(() => {});
-  if (autoOn()) try {
-    const r = await checkUpdate();
-    if (r.found && !touched && load().autoTried !== r.version) { patch({ autoTried: r.version }); if (load().autoTried === r.version) { send('update:installing', r); await new Promise((x) => setTimeout(x, 2500)); if (!touched) await installUpdate(); } }
-  } catch { /* offline, or GitHub is busy: next time */ }
+  if (!(await update.previous(KEPT, app.getVersion()))) await fsp.rm(KEPT, { recursive: true, force: true }).catch(() => {}); // left over after going back
+  const look = async () => { if (autoOn() && win) await checkUpdate(false).catch(() => { /* offline, or GitHub is busy: next time */ }); };
+  setInterval(look, 10 * 60e3); await look(); // GitHub allows 60 of these an hour from one address
   await api.autoDrive().catch(() => {});
 }
 

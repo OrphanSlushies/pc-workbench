@@ -1,6 +1,7 @@
 # Builds the Mac app and tries it on real Apple silicon and Intel Macs. Results go in a draft release that only the owner can see.
 name: mac
 on:
+  workflow_dispatch: # tests any branch. It never publishes
   push:
     branches: [mac-app]
     paths-ignore: ['mac/release/**', '.github/workflows/**', '**.md']

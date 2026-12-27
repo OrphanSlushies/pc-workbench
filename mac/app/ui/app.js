@@ -21,7 +21,7 @@
     return isNaN(dt) ? '' : dt.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   };
   let toastT;
-  const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 4000); };
+  const toast = (msg, ms = 4000) => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); };
   const busy = (btn, on) => { if (!btn) return; btn.disabled = on; btn.classList.toggle('busy', on); };
   const loading = (msg) => `<div class="loading"><div class="spinner"></div>${esc(msg)}</div>`;
   const errBox = (msg) => `<div class="empty"><div class="big bad">Something went wrong</div><div>${esc(msg)}</div></div>`;
@@ -716,14 +716,20 @@
   hk.update.auto().then((v) => ($('#updAuto').checked = v)).catch(() => {});
   $('#updAuto').addEventListener('change', (e) => hk.update.auto(e.target.checked));
   hk.update.onProgress((l) => { $('#updState').textContent = l; });
-  hk.update.onInstalling(({ version }) => { toast(`Updating to ${version}. The app will restart in a moment.`); $('#updBtn').disabled = true; });
+  hk.update.previous().then((v) => { $('#updBackRow').classList.toggle('hidden', !v); $('#updBackVer').textContent = v; }).catch(() => {});
+  $('#updBack').addEventListener('click', async () => {
+    if (!confirm(`Go back to version ${$('#updBackVer').textContent}? The app will restart. Your settings, reports and tools stay.`)) return;
+    busy($('#updBack'), true);
+    try { await hk.update.goBack(); } catch (e) { toast(e.message); busy($('#updBack'), false); }
+  });
+  hk.update.onBack(({ version, now }) => { const text = `Version ${version} didn't open, so ${now} was put back. You'll be asked again when there is a newer one.`; $('#updState').textContent = text; toast(text, 12000); });
   $('#updNotesBtn').addEventListener('click', () => $('#updNotes').classList.toggle('hidden'));
   $('#updLater').addEventListener('click', () => updBar.classList.add('hidden'));
   $('#updBtn').addEventListener('click', async () => {
     if (!upd) return;
     busy($('#updBtn'), true);
     $('#updBtn').textContent = 'Installing… the app will restart';
-    try { await hk.update.install(); } catch (e) { toast(e.message); busy($('#updBtn'), false); $('#updBtn').textContent = 'Install update'; }
+    try { await hk.update.install(); } catch (e) { toast(e.message); busy($('#updBtn'), false); $('#updBtn').textContent = 'Update now'; }
   });
   hk.update.beta().then((v) => ($('#updBeta').checked = v)).catch(() => {});
   $('#updBeta').addEventListener('change', async (e) => { e.target.checked = await hk.update.beta(e.target.checked); upd = null; updBar.classList.add('hidden'); $('#updCheck').click(); });
@@ -737,7 +743,7 @@
     busy($('#updCheck'), false);
   });
 
-  window.WB = { $, $$, esc, icon, fmtBytes, plural, toast, busy, loading, errBox, setTile, setBadge, show, state, openPanel };
+  window.WB = { $, $$, esc, icon, fmtBytes, plural, toast, busy, loading, errBox, setTile, setBadge, show, state, openPanel, enhanceSelect };
   // a check that's already running is shared, not started twice
   const inflight = {}, share = (k, f) => () => inflight[k] || (inflight[k] = Promise.resolve(f()).finally(() => { inflight[k] = null; }));
   window.WB.checkSu = share('su', checkSu); window.WB.loadApps = share('apps', loadApps);
@@ -758,6 +764,7 @@
       const h = new Date().getHours();
       $('#ovTitle').textContent = `${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}${info.user ? ', ' + info.user : ''}`;
     } catch {}
+    hk.update.opened().catch(() => {});
     if (optAuto.checked) checkAll();
   })();
 })();

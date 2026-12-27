@@ -85,7 +85,7 @@ test('guide', () => {
   for (const [k, v] of Object.entries(G.S)) {
     A.ok(v.how.length && v.why && v.title, k); for (const x of [c(), c({}, { apps: null }), { h: { pc: 'x' }, now }, { now }]) A.ok(['ok', 'todo', 'fix', 'ask', 'wait'].includes(v.status(x).s) && v.status(x).text, k);
     for (const p of v.parts || []) A.ok(H.PARTS[p], p);
-    if (v.act) { A.ok(v.act.go || v.act.open || v.act.run, k); if (v.act.go) A.ok(html.includes(`id="v-${v.act.go}"`), v.act.go); if (v.act.find) A.ok((v.act.go === 'tools' ? TOOLS.map((t) => t.name) : F.REPAIRS.map((r) => r.id)).includes(v.act.find), v.act.find); }
+    if (v.act) { A.ok(v.act.go || v.act.open || v.act.run, k); if (v.act.go) A.ok(html.includes(`id="v-${v.act.go}"`), v.act.go); if (/^#/.test(v.act.find)) A.ok(html.includes(`id="${v.act.find.slice(1)}"`), v.act.find); else if (v.act.find) A.ok((v.act.go === 'tools' ? TOOLS.map((t) => t.name) : F.REPAIRS.map((r) => r.id)).includes(v.act.find), v.act.find); }
   }
   TOOLS.forEach((t) => A.ok(G.HOW[t.name], t.name)); A.equal(Object.keys(G.HOW).length, TOOLS.length);
   const p = G.plan('existing', ['crash', 'slow']); A.equal(new Set(p).size, p.length); A.equal(p.at(-1), 'report'); A.equal(G.plan('existing', ['lost'])[0], 'lost');
@@ -103,4 +103,28 @@ test('the page, the bridge and the main process agree', () => {
 test('saved copies and backup folders', async () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mw-')); fs.mkdirSync(path.join(d, 'a')); fs.writeFileSync(path.join(d, 'a/x'), 'hello'); fs.writeFileSync(path.join(d, '.DS_Store'), 'x'); const m = await B.measure(d); A.deepEqual([m.size, m.files], [5, 1]); await A.rejects(B.measure(path.join(d, 'none')));
   A.equal(new Set(TOOLS.map((t) => t.token)).size, TOOLS.length); A.equal(new Set(APPS.map((a) => a.id)).size, APPS.length); A.equal(new Set(APPS.map((a) => a.id.replace(/[^\w\- ]/g, ''))).size, APPS.length);
+});
+
+test('putting a backup back never replaces anything', async () => {
+  // cp stands in for Apple's ditto away from a Mac
+  const sh = require('../app/sh'), run = sh.run, cp = require('child_process'), at = require.resolve('../app/putback'); let cut = '';
+  sh.run = async (f, a) => { if (!/ditto$/.test(f)) return { code: 0, out: '', err: '' }; if (cut && a.some((x) => x.endsWith(cut))) { fs.mkdirSync(a.at(-1), { recursive: true }); return { code: 1, out: '', err: `ditto: ${cut}: Input/output error\n` }; } const r = cp.spawnSync('cp', ['-a', ...a], { encoding: 'utf8' }); return { code: r.status, out: '', err: r.stderr }; };
+  delete require.cache[at]; const P = require('../app/putback'); sh.run = run;
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mw-put-')), home = path.join(d, 'home'), vol = path.join(d, 'Volumes/USB'), pack = path.join(vol, 'Old backups/Mac-Backup-Moms-Mac-ann-20261220-141500'), w = (p, t) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, t); }, rd = (p) => fs.readFileSync(path.join(home, p), 'utf8');
+  w(pack + '/Documents/new.txt', 'from backup'); w(pack + '/Documents/both.txt', 'old words'); w(pack + '/Documents/same.txt', 'same'); w(pack + '/Documents/._junk', 'x'); w(pack + '/Documents/Trip/ü/a b.txt', 'trip'); w(pack + '/Documents/Shared/in.txt', 'in'); w(pack + '/Documents/Book.pages/index', 'one'); fs.symlinkSync('new.txt', pack + '/Documents/link');
+  w(pack + '/Pictures/Photos Library.photoslibrary/db', 'old photos'); w(pack + '/Pictures/cat.jpg', 'cat'); w(pack + '/Other/x', 'not a personal folder');
+  w(home + '/Documents/both.txt', 'NEW WORDS HERE'); fs.copyFileSync(pack + '/Documents/same.txt', home + '/Documents/same.txt'); fs.utimesSync(home + '/Documents/same.txt', fs.statSync(pack + '/Documents/same.txt').atime, fs.statSync(pack + '/Documents/same.txt').mtime); w(home + '/Documents/Shared/mine.txt', 'mine'); w(home + '/Documents/Book.pages/index', 'two!'); w(home + '/Pictures/Photos Library.photoslibrary/db', ''); w(home + '/Documents/.mw-part-1-1/half', 'x');
+  const L = await P.findAll(path.join(d, 'Volumes')); A.equal(L.length, 1); A.deepEqual([L[0].label, L[0].items], ['Moms-Mac-ann', ['Documents', 'Pictures']]); A.equal((await P.findIn(pack)).length, 1); A.equal((await P.findIn(home)).length, 0);
+  const doc = [pack + '/Documents', home + '/Documents'], pic = [pack + '/Pictures', home + '/Pictures'];
+  let r = await P.compare(...doc); A.deepEqual([r.fresh, r.same, r.other, r.unread], [3, 1, 2, 0]); A.deepEqual(r.names.sort(), ['Book.pages', 'both.txt']);
+  A.deepEqual(await P.copy(r.todo), []); A.equal(rd('Documents/both.txt'), 'NEW WORDS HERE'); A.equal(rd('Documents/Book.pages/index'), 'two!'); A.equal(rd('Documents/Shared/mine.txt') + rd('Documents/Shared/in.txt'), 'minein'); A.equal(rd('Documents/Trip/ü/a b.txt'), 'trip'); A.equal(fs.readlinkSync(home + '/Documents/link'), 'new.txt');
+  A.deepEqual(fs.readdirSync(home + '/Documents').filter((n) => n.startsWith('.mw-part')), []); r = await P.compare(...doc); A.deepEqual([r.todo.length, r.other], [0, 2], 'a second time finds nothing to do');
+  r = await P.compare(...pic); A.deepEqual(r.beside, ['Photos Library (from backup).photoslibrary']); cut = '.photoslibrary'; const why = await P.copy(r.todo); A.match(why[0], /Input\/output/); A.equal(rd('Pictures/cat.jpg'), 'cat'); A.ok(!fs.existsSync(home + '/Pictures/Photos Library (from backup).photoslibrary'), 'half a library is not left behind');
+  cut = ''; A.deepEqual(await P.copy((await P.compare(...pic)).todo), []); A.equal(rd('Pictures/Photos Library (from backup).photoslibrary/db'), 'old photos'); A.equal(rd('Pictures/Photos Library.photoslibrary/db'), ''); A.equal((await P.compare(...pic)).todo.length, 0);
+  A.equal((await P.compare(pack + '/Documents', home + '/Movies')).todo.length > 0, true, 'a folder that is not there yet'); fs.rmSync(d, { recursive: true });
+});
+test('the kept version', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mw-kept-')); A.equal(await U.previous(d, '1.2.0'), ''); fs.mkdirSync(d + '/app/Contents/MacOS', { recursive: true }); fs.writeFileSync(d + '/version.txt', '1.1.3');
+  A.equal(await U.previous(d, '1.2.0'), '1.1.3'); A.equal(await U.previous(d, '1.1.3'), '', 'only an older one'); await A.rejects(U.goBack(d, '1.1.0', '/x'), /no earlier/); A.equal(require('child_process').spawnSync('sh', ['-n', '-c', U.WATCH]).status, 0); fs.rmSync(d, { recursive: true });
+  const main = fs.readFileSync(path.join(app, 'main.js'), 'utf8'), start = main.slice(main.indexOf('async function startUp'), main.indexOf('function createWindow')); A.ok(!/installUpdate|update\.install/.test(start), 'never installs by itself');
 });

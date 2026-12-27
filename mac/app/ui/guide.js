@@ -67,7 +67,7 @@
   }
   // scroll to the thing the step talks about, and flash it
   function find(what, tries = 0) {
-    const el = $(`#rpList [data-id="${CSS.escape(what)}"]`) || ($(`#tlList [data-g="${CSS.escape(what)}"]`) || {}).parentElement;
+    const el = what[0] === '#' ? $(what) : $(`#rpList [data-id="${CSS.escape(what)}"]`) || ($(`#tlList [data-g="${CSS.escape(what)}"]`) || {}).parentElement;
     if (!el) { if (tries < 25) setTimeout(() => find(what, tries + 1), 200); return; }
     el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('wb-flash'); setTimeout(() => el.classList.remove('wb-flash'), 2600);
   }
