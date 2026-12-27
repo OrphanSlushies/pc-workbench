@@ -45,7 +45,7 @@
     { t: 'App updates', v: 'wg', k: 'upgrade winget programs software update' },
     { t: 'Graphics drivers', v: 'nv', k: 'gpu video card nvidia geforce amd radeon intel arc display update' },
     { t: 'Clean graphics driver install', v: 'nv', f: '#ddCard', k: 'ddu flicker flickers screen display driver uninstaller safe mode' },
-    { t: 'Other drivers', v: 'drv', k: 'device chipset wifi wi-fi bluetooth audio network missing update' },
+    { t: 'Other drivers', v: 'drv', k: 'device intel chipset wifi wi-fi bluetooth audio network missing update' },
     { t: 'Save or put back drivers', v: 'drv', f: '#dkCard', k: 'backup restore offline wifi wi-fi reinstall' },
     { t: 'New PC setup', v: 'setup', k: 'install usual apps programs software' },
     { t: 'Remove Windows clutter', v: 'setup', f: 'clutter', k: 'debloat bloatware bloat win11debloat ads trial' },

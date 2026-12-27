@@ -2,6 +2,10 @@
 - Finds Discord updates. winget can miss them, so Workbench now asks Discord's own update service, and also notices when an update is downloaded but the old version is still open.
 - Updating Discord closes it, opens it again and waits until the new version is running. That ends a call, and the list says so before you start.
 
+2.6.0
+- Intel driver updates show up in Workbench. Updates > Other drivers compares your Intel Wi-Fi, Bluetooth, network and NPU drivers with the list Intel's own Driver & Support Assistant uses, and Home has a tile for it. You don't need Intel's tool installed.
+- Press Download & install to get the driver from Intel. Workbench checks that Intel signed it, then opens Intel's installer.
+
 2.5.2
 - Windows updates no longer show a made-up size, such as 90 GB for a monthly update. Windows counts files for every language and feature, and only downloads the ones your PC needs. A size is shown only when Windows gives a real one, as for drivers.
 - Updates that are installed but need a restart are listed under "Waiting for a restart", instead of looking like they weren't installed.
