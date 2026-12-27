@@ -1,4 +1,4 @@
-PC WORKBENCH v2.7.0
+PC WORKBENCH v2.9.0
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -38,9 +38,13 @@ UPDATES
 The app checks github.com/OrphanSlushies/pc-workbench when it opens and
 every 2 minutes after, and asks before updating. You can turn that off in
 Settings.
+To try new versions early, turn on Settings > Get beta versions.
 It keeps the version before. To return to it, use Settings, or open
 "Go back to the last version" in this folder if the app won't open.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+2.9.0
+- New versions now come out as a beta first, and become the regular release later. To get betas on your own PC, turn on Settings > Updates > Get beta versions. It's off unless you turn it on, and other copies are never offered a beta.
 
 2.8.0
 - Workbench asks before it updates itself. When there's a new version, it shows "Update now?" at the top, and nothing changes until you press it. Before, it updated by itself when it opened.

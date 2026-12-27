@@ -1,0 +1,28 @@
+# Started by hand: makes a beta the regular release, so every copy is offered it. Nothing is built again.
+name: Make a beta the regular release
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Which app
+        type: choice
+        options: [windows, mac]
+        default: windows
+      version:
+        description: Version, such as 2.9.0. Leave empty for the newest beta.
+        required: false
+permissions:
+  contents: write
+concurrency: promote
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          APP: ${{ inputs.app }}
+          VERSION: ${{ inputs.version }}
+        run: bash build/promote.sh "$APP" "$VERSION"

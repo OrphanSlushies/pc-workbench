@@ -70,6 +70,7 @@ test('downloads are checked', async () => {
 });
 test('self-update ignores the Windows releases', () => {
   const R = [{ tag_name: 'v9.9.9' }, { tag_name: 'mac-v1.1.0', body: 'n' }, { tag_name: 'mac-v1.10.0' }, { tag_name: 'mac-v2.0.0', draft: true }, { tag_name: 'mac-ci' }]; A.equal(U.pick(R, '1.0.0').v, '1.10.0'); A.equal(U.pick(R, '1.10.0'), null);
+  const B = [...R, { tag_name: 'mac-v1.11.0', prerelease: true }, { tag_name: 'v3.0.0', prerelease: true }]; A.equal(U.pick(B, '1.10.0'), null, 'betas are only for copies that asked'); A.equal(U.pick(B, '1.10.0', true).v, '1.11.0');
 });
 test('before and after', () => {
   const a = J.snapshot(M()), b = J.snapshot(M({ 'Startup programs': [], 'Free space': [{ id: 'Macintosh HD', main: true, size: 1e12, free: 5e11 }] })), r = J.compare(a, b); A.equal(r.find((x) => x.what === 'Startup items').good, true); A.equal(r.find((x) => x.what === 'FileVault').good, null);

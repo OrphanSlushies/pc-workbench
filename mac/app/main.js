@@ -97,9 +97,9 @@ handle('disk:trash', async (p) => {
 });
 
 /* self-update */
-const autoOn = () => load().autoUpdate !== false;
+const autoOn = () => load().autoUpdate !== false, betaOn = () => load().beta === true;
 let found = null;
-async function checkUpdate() { found = await update.latest(fetcher, app.getVersion()); if (found) send('update:available', found); return found ? { found: true, ...found } : { found: false }; }
+async function checkUpdate() { found = await update.latest(fetcher, app.getVersion(), betaOn()); if (found) send('update:available', found); return found ? { found: true, ...found } : { found: false }; }
 async function installUpdate() {
   if (!found) throw new Error('Check for updates first.'); if (!app.isPackaged) throw new Error('Only the finished app can update itself.');
   if (BUNDLE.includes('/AppTranslocation/')) throw new Error('Move Mac Workbench to the Applications folder first, then try again.');
@@ -107,6 +107,7 @@ async function installUpdate() {
 }
 handle('update:check', checkUpdate); handle('update:install', installUpdate);
 handle('update:auto', (on) => { if (typeof on === 'boolean') patch({ autoUpdate: on }); return autoOn(); });
+handle('update:beta', (on) => { if (typeof on === 'boolean') { patch({ beta: on }); found = null; } return betaOn(); });
 handle('kit:open', () => shell.openPath(KIT));
 async function startUp() {
   if (app.isPackaged) await casks.sweep([path.dirname(BUNDLE), '/Applications', path.join(os.homedir(), 'Applications')]).catch(() => {});

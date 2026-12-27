@@ -12,6 +12,14 @@ test('finding a version', async () => {
   A.deepEqual(f.seen, [o.LATEST], 'one small request, so it can look often');
   A.equal((await L(web(info('1.3.0', '46')))).name, 'PC-Workbench-v1.3.0.zip'); await A.rejects(L(web(info('1.3.0', '45', 'junk'))), /checksum/);
 });
+test('betas', async () => {
+  const from = (regular, beta) => async (u) => { const v = u === o.BETA ? beta : regular; if (v instanceof Error) throw v; return v ? res(info(v)) : res({}, 404); };
+  const at = async (regular, beta, on = true) => { const r = await o.latest({ fetcher: from(regular, beta), current: '1.2.0', electron: '45', beta: on }); return r.newer ? r.version : ''; };
+  A.equal(await at('1.2.0', '1.3.0', false), '', 'a regular copy is never offered a beta'); A.equal(await at('1.3.0', '1.4.0', false), '1.3.0');
+  A.equal(await at('1.2.0', '1.3.0'), '1.3.0'); A.equal(await at('1.4.0', '1.3.0'), '1.4.0', 'the regular release has overtaken it');
+  A.equal(await at('1.3.0', null), '1.3.0'); A.equal(await at('1.3.0', new Error('offline')), '1.3.0'); A.equal(await at(null, '1.3.0'), '1.3.0');
+  const f = web(info('1.2.0')); await L(f); A.deepEqual(f.seen, [o.LATEST], 'not even looked for');
+});
 test('downloading', async () => {
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'on-')), 'Updates'), f = web(info('1.3.0')), rel = await L(f);
   const file = await o.download(rel, { fetcher: f, dir }); A.equal(fs.readFileSync(file, 'utf8'), 'new app');
