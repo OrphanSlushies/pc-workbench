@@ -1,5 +1,5 @@
 // Mac Workbench — what starts with the Mac: background items and the older login items.
-const fsp = require('fs').promises, os = require('os'), path = require('path');
+const fsp = require('./diskfs').promises, os = require('os'), path = require('path');
 const { run, osa, plistFile, must, denied, shStr, asStr } = require('./sh');
 const { parseDisabled } = require('./lib');
 

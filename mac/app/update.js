@@ -1,5 +1,5 @@
 // Mac Workbench — updates itself from its own GitHub releases (tags "mac-v1.2.3"), checked against the release's checksum.
-const fsp = require('fs').promises, os = require('os'), path = require('path');
+const fsp = require('./diskfs').promises, os = require('os'), path = require('path');
 const { cmpVer } = require('./lib');
 const casks = require('./casks');
 const { run } = require('./sh');

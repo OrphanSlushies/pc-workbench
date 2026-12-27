@@ -1,7 +1,7 @@
 // Mac Workbench — main process: the window, settings and the bridge to everything that touches the Mac.
 const { app, BrowserWindow, ipcMain, shell, protocol, dialog, net, Menu, systemPreferences } = require('electron');
-const path = require('path'), fs = require('fs'), fsp = fs.promises, os = require('os');
-const cache = require('./cache'), disk = require('./disk'), health = require('./health'), bench = require('./bench'), apps = require('./apps'), clean = require('./clean'), startup = require('./startup'), update = require('./update'), lib = require('./lib');
+const path = require('path'), fs = require('./diskfs'), fsp = fs.promises, os = require('os');
+const cache = require('./cache'), disk = require('./disk'), health = require('./health'), bench = require('./bench'), apps = require('./apps'), clean = require('./clean'), startup = require('./startup'), update = require('./update'), casks = require('./casks'), lib = require('./lib');
 const { run, must, shStr } = require('./sh');
 
 const NAME = 'Mac Workbench';
@@ -109,6 +109,7 @@ handle('update:check', checkUpdate); handle('update:install', installUpdate);
 handle('update:auto', (on) => { if (typeof on === 'boolean') patch({ autoUpdate: on }); return autoOn(); });
 handle('kit:open', () => shell.openPath(KIT));
 async function startUp() {
+  if (app.isPackaged) await casks.sweep([path.dirname(BUNDLE), '/Applications', path.join(os.homedir(), 'Applications')]).catch(() => {});
   if (autoOn()) try {
     const r = await checkUpdate();
     if (r.found && !touched && load().autoTried !== r.version) { patch({ autoTried: r.version }); if (load().autoTried === r.version) { send('update:installing', r); await new Promise((x) => setTimeout(x, 2500)); if (!touched) await installUpdate(); } }
