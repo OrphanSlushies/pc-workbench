@@ -290,7 +290,7 @@
     const L = state.wg.list, S = state.wg.sel, st = state.wg.status;
     $('#wgUpdate').disabled = !S.size || state.wg.running;
     $('#wgAll').disabled = !L.length || state.wg.running;
-    if (!L.length) { $('#wgList').innerHTML = `<div class="empty">${icon('check')}<div class="big">All your apps are up to date</div><div>Nothing for winget to update.</div></div>`; return; }
+    if (!L.length) { $('#wgList').innerHTML = `<div class="empty">${icon('check')}<div class="big">All your apps are up to date</div><div>Nothing to update.</div></div>`; return; }
     const stCell = (id) => {
       const s = st[id];
       if (!s) return '';
@@ -303,7 +303,7 @@
     };
     $('#wgList').innerHTML = `<table class="tbl"><thead><tr><th class="ck"><input type="checkbox" id="wgAllCk" ${S.size === L.length ? 'checked' : ''}></th><th>App</th><th>Version</th><th></th></tr></thead><tbody>${
       L.map((a) => `<tr data-id="${esc(a.id)}" class="${S.has(a.id) ? 'sel' : ''}"><td class="ck"><input type="checkbox" ${S.has(a.id) ? 'checked' : ''}></td>
-        <td><div class="appcell">${letterIco(a.name, wgAppKey(a))}<div class="txt"><div class="nm">${esc(a.name)}</div><div class="pub mono">${esc(a.id)}${a.explicit ? ' · pinned, only updates when picked' : ''}</div>${st[a.id] && st[a.id].message ? `<div class="why">${esc(st[a.id].message)}</div>` : ''}</div></div></td>
+        <td><div class="appcell">${letterIco(a.name, wgAppKey(a))}<div class="txt"><div class="nm">${esc(a.name)}</div><div class="pub mono">${esc(a.id)}${a.explicit ? ' · pinned, only updates when picked' : ''}</div>${a.note && !(st[a.id] && st[a.id].message) ? `<div class="pub">${esc(a.note)}</div>` : ''}${st[a.id] && st[a.id].message ? `<div class="why">${esc(st[a.id].message)}</div>` : ''}</div></div></td>
         <td class="ver">${esc(a.version)} → <b>${esc(a.available)}</b></td><td class="num">${stCell(a.id)}</td></tr>`).join('')}</tbody></table>`;
     $('#wgAllCk').addEventListener('change', (e) => { state.wg.sel = new Set(e.target.checked ? L.map((a) => a.id) : []); renderWg(); });
     $$('#wgList tbody tr').forEach((tr) => tr.addEventListener('click', () => {

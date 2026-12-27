@@ -10,7 +10,6 @@ permissions:
   contents: read
 jobs:
   windows:
-    if: false
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -23,7 +22,6 @@ jobs:
           Expand-Archive "$env:RUNNER_TEMP/el.zip" "$env:RUNNER_TEMP/el"
       - run: node test/windows-smoke.js "$env:RUNNER_TEMP/el/electron.exe"
   backup:
-    if: false
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -58,4 +56,18 @@ jobs:
           Expand-Archive "$d\deps.zip" "$d\deps"
           Add-AppxPackage "$d\wg.msixbundle" -DependencyPath (Get-ChildItem "$d\deps\x64" -File).FullName -ForceApplicationShutdown
           winget --version
-      - run: node test/probe.js
+      - run: node test/windows-appupdate.js "$env:RUNNER_TEMP/el/electron.exe"
+  # An old Discord, found and updated for real, open and closed
+  discord:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          curl.exe -fsSLo "$env:RUNNER_TEMP/el.zip" https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-win32-x64.zip
+          Expand-Archive "$env:RUNNER_TEMP/el.zip" "$env:RUNNER_TEMP/el"
+      - run: node test/windows-discord.js "$env:RUNNER_TEMP/el/electron.exe"

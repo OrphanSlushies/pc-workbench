@@ -1,4 +1,4 @@
-PC WORKBENCH v2.5.2
+PC WORKBENCH v2.7.0
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -40,6 +40,10 @@ updates itself. You can turn that off in Settings.
 It keeps the version before. To return to it, use Settings, or open
 "Go back to the last version" in this folder if the app won't open.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+2.7.0
+- Finds Discord updates. winget misses most of them, so Workbench now asks Discord's own update service, and also notices when an update is downloaded but the old version is still open.
+- Updating Discord closes it, opens it again and waits until the new version is running. That ends a call, and the list says so before you start.
 
 2.5.2
 - Windows updates no longer show a made-up size, such as 90 GB for a monthly update. Windows counts files for every language and feature, and only downloads the ones your PC needs. A size is shown only when Windows gives a real one, as for drivers.
