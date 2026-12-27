@@ -9,9 +9,9 @@ INSTALL (Windows 11)
 3. Open "PC Workbench.exe" and choose Yes.
    If Windows shows a blue warning, click More info, then Run anyway.
 4. On your own PC, open Fix > Tools and choose Download all.
+   Already have them? Copy the Tools folder from PC Toolkit instead.
    After that they work with no internet: Open runs a tool from this
    drive, and Install on this PC installs it from this drive.
-   Already have them? Copy the Tools folder from PC Toolkit instead.
 
 ON SOMEONE ELSE'S PC
 On Home, choose Fix a problem, Set up a new PC or Before you erase and follow

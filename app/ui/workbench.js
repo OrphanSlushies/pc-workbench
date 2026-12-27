@@ -286,7 +286,7 @@
   /* ── tools ── */
   let tools = null; const STICK = window.WBPages.STICK;
   const toolRow = (t) => `<div class="wb-row"><div class="grow"><b>${esc(t.name)}</b><div class="muted small">${esc(t.use)}</div>${t.only ? `<div class="muted small">${esc(t.only)}</div>` : ''}${t.half ? `<div class="muted small">${t.files.length ? 'Can only be opened from this drive for now. Update it to get its installer too.' : 'Can only be installed for now. Update it to also open it from this drive.'}</div>` : ''}</div>${
-    t.files.map((f) => `<button class="btn sm" data-t="${esc(t.name)}" data-f="${esc(f)}" title="Runs from this drive, without installing">${t.files.length > 1 ? esc(f.replace(/64?\.exe$|\.exe$/i, '')) : 'Open'}</button>`).join('')}${t.install ? `<button class="btn sm" data-in="${esc(t.name)}">Install on this PC</button>` : ''}<button class="btn sm ghost" data-how="${esc(t.name)}">How to</button><button class="btn sm ghost" data-g="${esc(t.name)}">${icon('down')}${t.files.length ? 'Update' : 'Download'}</button></div>`;
+    t.files.map((f) => `<button class="btn sm" data-t="${esc(t.name)}" data-f="${esc(f)}" title="Runs from this drive, without installing">${t.files.length > 1 ? esc(f.replace(/64?\.exe$|\.exe$/i, '')) : 'Open'}</button>`).join('')}${t.install ? `<button class="btn sm" data-in="${esc(t.name)}">Install on this PC</button>` : ''}<button class="btn sm ghost" data-how="${esc(t.name)}">How to</button><button class="btn sm ghost" data-g="${esc(t.name)}">${icon('down')}${t.files.length || t.install ? 'Update' : 'Download'}</button></div>`;
   const inLists = (q) => $$(q, $('#tlList')).concat($$(q, $('#ubList')));
   async function loadTools() {
     try {

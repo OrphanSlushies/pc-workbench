@@ -155,7 +155,7 @@ test('tools: opened from the drive or installed, with no internet', async () => 
     ran.push([file, ...a].join(' '));
     if (file === 'winget.exe') { if (!winget) return { code: 1, output: 'Installer hash does not match' }; const d = after(a, '--download-directory'), id = after(a, '--id'), type = after(a, '--installer-type');
       put(d, 'x.yaml', 'PackageVersion: 9.9.6\n'); if (a.includes('--installer-type') && type === 'zip') put(d, id.includes('Everything') ? 'Everything.exe' : 'BlueScreenView.exe'); else if (/Snappy/.test(id)) put(d, 'SDIO_x64_R9.exe'); else if (type === 'wix') put(d, 'setup.msi'); else put(d, 'setup.exe'); return { code: 0, output: '' }; }
-    if (file === 'curl.exe') { if (!urls) return { code: 22, output: '' }; put(path.dirname(after(a, '-o')), path.basename(after(a, '-o'))); put(path.dirname(after(a, '-o')), 'DiskInfo64.exe'); put(path.dirname(after(a, '-o')), 'sub/BCUninstaller.exe'); put(path.dirname(after(a, '-o')), 'autoruns64.exe'); put(path.dirname(after(a, '-o')), 'big.exe'); return { code: 0, output: '' }; }
+    if (file === 'curl.exe') { if (!urls) return { code: 22, output: '' }; put(path.dirname(after(a, '-o')), path.basename(after(a, '-o'))); put(path.dirname(after(a, '-o')), 'DiskInfo64.exe'); put(path.dirname(after(a, '-o')), 'win-x64/BCUninstaller.exe'); put(path.dirname(after(a, '-o')), 'win-x86/BCUninstaller.exe'); put(path.dirname(after(a, '-o')), 'autoruns64.exe'); put(path.dirname(after(a, '-o')), 'big.exe'); return { code: 0, output: '' }; }
     if (file === 'msiexec.exe' && a[0] === '/a') { const d = a[3].match(/TARGETDIR="(.+)"/)[1]; put(d, 'setup.msi'); put(d, 'Files/7-Zip/7zFM.exe'); put(d, 'Files/7-Zip/7z.exe'); put(d, 'Everything.exe'); return { code: 0, output: '' }; }
     if (/7z\.exe$/.test(file)) { put(a[2].slice(2), 'ipscan.exe'); return { code: 0, output: '' }; }
     return { code, output: '' };
@@ -180,7 +180,7 @@ test('tools: opened from the drive or installed, with no internet', async () => 
     // unpacking an installer fetches 7-Zip first
     ran = []; A.equal((await get('Angry IP Scanner')).part, ''); A.ok(ran.some((x) => /7zip\.7zip/.test(x))); A.deepEqual((await one('Angry IP Scanner')).files, ['ipscan.exe']); A.deepEqual((await one('7-Zip')).files, ['7zFM.exe']); A.ok(!fs.existsSync(at('7-Zip', 'Run', 'setup.msi')));
     // copies: whole folder, or only the programs listed
-    await get('Bulk Crap Uninstaller'); ps = []; A.equal((await H['bench:toolInstall']('Bulk Crap Uninstaller')).how, 'copy'); A.ok(fs.existsSync(path.join(PF, 'PC Workbench Tools', 'Bulk Crap Uninstaller', 'sub', 'BCUninstaller.exe'))); A.ok(ps[0].includes("DisplayName = 'Bulk Crap Uninstaller'") && ps[0].includes("DisplayVersion = '9.9.6'"));
+    await get('Bulk Crap Uninstaller'); ps = []; A.equal((await H['bench:toolInstall']('Bulk Crap Uninstaller')).how, 'copy'); A.ok(fs.existsSync(path.join(PF, 'PC Workbench Tools', 'Bulk Crap Uninstaller', 'win-x64', 'BCUninstaller.exe'))); A.ok(ps[0].includes("DisplayName = 'Bulk Crap Uninstaller'") && ps[0].includes("DisplayVersion = '9.9.6'"));
     winget = false; A.equal((await get('Sysinternals Suite')).ok, true, 'from Microsoft when winget refuses'); await H['bench:toolInstall']('Sysinternals Suite'); A.deepEqual(fs.readdirSync(path.join(PF, 'PC Workbench Tools', 'Sysinternals Suite')), ['autoruns64.exe']); winget = true;
     // driver packs survive an update, and a failed one
     const S = 'Snappy Driver Installer Origin'; await get(S); put(at(S), 'drivers/DP.7z'); await get(S); A.ok(fs.existsSync(at(S, 'drivers', 'DP.7z'))); winget = false; A.equal((await get(S)).ok, false); A.ok(fs.existsSync(at(S, 'drivers', 'DP.7z')));
@@ -190,5 +190,6 @@ test('tools: opened from the drive or installed, with no internet', async () => 
   } finally { process.env.ProgramFiles = pf; if (pf === undefined) delete process.env.ProgramFiles; }
 });
 test('every tool can be opened from the drive, and installed unless it says why not', () => {
+  const s = b.copiedScript({ name: 'Rufus' }, 'C:\\P\\Rufus', '4', ['C:\\P\\Rufus\\r.exe'], 1); A.ok(s.includes('Microsoft\\Windows\\Start Menu\\Programs\\PC Workbench Tools') && s.includes('HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PCWorkbenchTool-Rufus') && s.includes("$d + ''\\''"));
   for (const t of require('../app/data/tools.json')) { if (t.kind === 'installer') A.ok(t.run && t.run.exe.length && (t.args || t.type === 'wix'), t.name); else A.ok(t.exe.length, t.name); if (t.only) A.match(t.only, /this drive only/); }
 });

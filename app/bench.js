@@ -314,7 +314,7 @@ async function walk(dir, depth = 5, out = []) {
 }
 function pickExes(tool, files) {
   const out = [];
-  for (const pat of tool.exe || (tool.run && tool.run.exe) || []) for (const f of files) if (glob(pat).test(path.basename(f)) && !out.includes(f)) out.push(f);
+  for (const pat of tool.exe || (tool.run && tool.run.exe) || []) for (const f of files) if (glob(pat).test(pat.includes('/') ? f.split(/[\\/]/).slice(-pat.split('/').length).join('/') : path.basename(f)) && !out.includes(f)) out.push(f);
   return out;
 }
 function wingetDownloadArgs(t, dest, useType) {
@@ -333,20 +333,20 @@ function copiedScript(t, dest, version, exes, size) {
   const key = `PCWorkbenchTool-${safeName(t.name).replace(/ /g, '-')}`, names = exes.map((f) => (exes.length > 1 ? path.win32.basename(f).replace(/64?\.exe$|\.exe$/i, '') : t.name));
   const remover = `if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(544)) { Start-Process powershell.exe -Verb RunAs -Wait -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $PSCommandPath + '"'); exit }
 $d = ${psStr(dest)}; Set-Location $env:SystemRoot
-Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($d + '\', 'OrdinalIgnoreCase') } | Stop-Process -Force; Start-Sleep -Milliseconds 500
+Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($d + '\\', 'OrdinalIgnoreCase') } | Stop-Process -Force; Start-Sleep -Milliseconds 500
 Remove-Item -LiteralPath $d -Recurse -Force
 if (Test-Path -LiteralPath $d) { exit 1 }
-$m = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\${COPIED}'
+$m = Join-Path $env:ProgramData 'Microsoft\\Windows\\Start Menu\\Programs\\${COPIED}'
 foreach ($n in ${names.map(psStr).join(', ')}) { Remove-Item -LiteralPath (Join-Path $m "$n.lnk") -Force -ErrorAction SilentlyContinue }
 foreach ($p in $m, (Split-Path $d)) { if ((Test-Path -LiteralPath $p) -and -not (Get-ChildItem -LiteralPath $p -Force)) { Remove-Item -LiteralPath $p -Force } }
-Remove-Item -LiteralPath 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\${key}' -Recurse -Force
+Remove-Item -LiteralPath 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${key}' -Recurse -Force
 `;
   return `$d = ${psStr(dest)}
-$m = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\${COPIED}'; New-Item -ItemType Directory -Force $m | Out-Null
+$m = Join-Path $env:ProgramData 'Microsoft\\Windows\\Start Menu\\Programs\\${COPIED}'; New-Item -ItemType Directory -Force $m | Out-Null
 $w = New-Object -ComObject WScript.Shell
 ${exes.map((f, i) => `$l = $w.CreateShortcut((Join-Path $m ${psStr(names[i] + '.lnk')})); $l.TargetPath = ${psStr(f)}; $l.WorkingDirectory = ${psStr(path.win32.dirname(f))}; $l.Save()`).join('\n')}
 $r = Join-Path $d 'Remove from this PC.ps1'; Set-Content -LiteralPath $r -Encoding UTF8 -Value ${psStr(remover)}
-$k = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\${key}'; New-Item -Force $k | Out-Null
+$k = 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${key}'; New-Item -Force $k | Out-Null
 $v = @{ DisplayName = ${psStr(t.name)}; DisplayVersion = ${psStr(version)}; Publisher = 'Added by PC Workbench'; InstallLocation = $d; DisplayIcon = ${psStr(exes[0])}; UninstallString = 'powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $r + '"' }
 foreach ($n in $v.Keys) { Set-ItemProperty -LiteralPath $k -Name $n -Value ([string]$v[$n]) }
 foreach ($n in 'NoModify', 'NoRepair') { Set-ItemProperty -LiteralPath $k -Name $n -Value 1 -Type DWord }
@@ -679,7 +679,7 @@ function register(ctx) {
       try { rec.version = await fromWinget(t, tmp, t.type, line); }
       catch (e) { // winget turns a download away until its list catches up with a new version
         if (!t.other || /winget is missing/.test(e.message)) throw e;
-        await fsp.rm(tmp, { recursive: true, force: true }); await fsp.mkdir(tmp); line('Downloading from its maker…'); await fromUrl(t.other.url, tmp, t.other.signer, t.exe); rec.version = '';
+        await fsp.rm(tmp, { recursive: true, force: true }); await fsp.mkdir(tmp); line('Downloading from its maker…'); await fromUrl(t.other.url, tmp, t.other.signer, t.exe); rec.version = await latestVersion(t.id);
       }
       if (t.kind === 'installer') {
         const setup = (await walk(tmp, 0)).find((f) => /\.(exe|msi)$/i.test(f)); if (!setup) throw new Error('The download had no program in it.');
