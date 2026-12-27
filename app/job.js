@@ -51,6 +51,7 @@ function actionText(ch, args, r) {
     case 'disk:trash': return r && r.name ? `Moved ${r.name} to the Recycle Bin (${r.size > 1e8 ? gb(r.size) : `${Math.max(1, Math.round(r.size / 1048576))} MB`})` : '';
     case 'rb:empty': return 'Emptied the Recycle Bin';
     case 'startup:set': return `Turned ${args[1] ? 'on' : 'off'} ${(args[0] && args[0].name) || 'an app'} at startup`;
+    case 'bench:toolInstall': return r && r.ok ? `Installed ${r.name}` : '';
     case 'bench:install': { const x = good.filter((y) => !y.already); return x.length ? `Installed ${names(x.map((y) => y.name))}` : ''; }
     case 'bench:backup': return r && r.files ? `Copied ${args[0]}'s files to another drive: ${r.files} files, ${gb(r.size)}${missed(r).length ? `. Some didn't copy from ${missed(r).join(', ')}` : ''}` : '';
     case 'bench:putBack': return r && r.files ? `Put back ${args[1]}'s files: ${r.files} files, ${gb(r.size)}${arr(r.bad).length ? `. Some didn't copy from ${r.bad.join(', ')}` : ''}` : '';

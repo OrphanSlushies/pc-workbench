@@ -1,4 +1,4 @@
-PC WORKBENCH v2.12.0
+PC WORKBENCH v2.13.0
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -9,6 +9,8 @@ INSTALL (Windows 11)
 3. Open "PC Workbench.exe" and choose Yes.
    If Windows shows a blue warning, click More info, then Run anyway.
 4. On your own PC, open Fix > Tools and choose Download all.
+   After that they work with no internet: Open runs a tool from this
+   drive, and Install on this PC installs it from this drive.
    Already have them? Copy the Tools folder from PC Toolkit instead.
 
 ON SOMEONE ELSE'S PC
@@ -42,6 +44,13 @@ To try new versions early, turn on Settings > Get beta versions.
 It keeps the version before. To return to it, use Settings, or open
 "Go back to the last version" in this folder if the app won't open.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+2.13.0
+- Tools work with no internet, two ways. "Open" runs a tool from this drive without installing it, and "Install on this PC" installs it from the copy on this drive. 17 of the 20 tools now do both. The other three only run from the drive, and their row says why.
+- Tools saved by an older version need one update on your own PC to get the missing half: use Download all in Fix > Tools, or Update all on Home.
+- Installed tools are in the Start menu, and Apps > Installed removes them.
+- Updating Snappy Driver Installer Origin keeps the driver packs you downloaded with it. Before, they were deleted.
+- Sysinternals downloads from Microsoft directly when winget turns it away.
 
 2.12.0
 - Backup no longer lists accounts that belong to Windows itself, such as WsiAccount, under "Whose files" and "Give to". Everyone else is still there, including people who aren't signed in and folders left from old accounts.

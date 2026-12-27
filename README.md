@@ -32,7 +32,7 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 - **BitLocker key:** shows the recovery key so the owner can write it down
 - **Windows key:** shows the activation key and whether Windows should reactivate by itself after a wipe
 - **Drive encryption:** see what's encrypted, and turn it off for a home desktop or a child's PC
-- **Tools:** downloads and opens 20 free tools, such as CrystalDiskInfo, Sysinternals, BlueScreenView, TestDisk, Rufus and Ventoy
+- **Tools:** keeps 20 free tools on your drive, such as CrystalDiskInfo, Sysinternals, BlueScreenView, TestDisk, Rufus and Ventoy. With no internet, open them from the drive or install them on the PC
 - **Drivers:** save a PC's drivers and put them back after a fresh install, offline
 - **Windows 11 ISO:** checks for a newer one, downloads it from Microsoft and verifies it
 - **Local account setup:** adds a shortcut to a Windows USB stick, so typing `local` during setup skips the Microsoft account

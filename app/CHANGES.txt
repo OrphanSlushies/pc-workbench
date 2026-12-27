@@ -1,3 +1,10 @@
+2.13.0
+- Tools work with no internet, two ways. "Open" runs a tool from this drive without installing it, and "Install on this PC" installs it from the copy on this drive. 17 of the 20 tools now do both. The other three only run from the drive, and their row says why.
+- Tools saved by an older version need one update on your own PC to get the missing half: use Download all in Fix > Tools, or Update all on Home.
+- Installed tools are in the Start menu, and Apps > Installed removes them.
+- Updating Snappy Driver Installer Origin keeps the driver packs you downloaded with it. Before, they were deleted.
+- Sysinternals downloads from Microsoft directly when winget turns it away.
+
 2.12.0
 - Backup no longer lists accounts that belong to Windows itself, such as WsiAccount, under "Whose files" and "Give to". Everyone else is still there, including people who aren't signed in and folders left from old accounts.
 - Both lists start on the person who is signed in.
