@@ -38,6 +38,17 @@ function parseWinget(text) {
   return rows;
 }
 
+// "CrystalDiskMark 9.0.1" -> "CrystalDiskMark". winget cuts long names short with …, so those come from the id instead.
+function appName(name, id) {
+  const n = String(name || '').trim();
+  return (n && !n.endsWith('…') && cleanName(n)) || String(id || '').split('.').slice(1).join(' ') || String(id || '');
+}
+// Browsers and some apps add an id to their startup entry: "Mozilla-Firefox-308046B0AF4A39CB" -> "Mozilla Firefox"
+function startupName(name) {
+  const n = String(name || '').replace(/^electron\.app\./, ''), cut = n.replace(/[-_][0-9A-F]{16,}$/i, '');
+  return cut === n ? n : cut.replace(/AutoLaunch$/, '').replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim();
+}
+
 /* NVIDIA */
 function nvVersion(wmi) { // 32.0.15.6094 -> 560.94
   const d = String(wmi || '').replace(/\./g, '');
@@ -145,4 +156,4 @@ function psError(text) {
   const msg = all.split(/\r?\nAt (?:line:|[A-Z]:\\)/)[0].replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').replace(/^[A-Z][a-z]+-\w+ : /, '').trim();
   return msg || 'Windows PowerShell reported an error.';
 }
-module.exports = { psError, cleanLine, parseWinget, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, norm, roots, safeToDelete };
+module.exports = { psError, cleanLine, parseWinget, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, appName, startupName, norm, roots, safeToDelete };
