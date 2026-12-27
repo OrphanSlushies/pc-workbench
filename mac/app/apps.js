@@ -50,8 +50,8 @@ async function quit(app) {
   if (!(await running(app.path))) return true;
   // a normal Quit, so an app with unsaved work can still ask about it. This way needs no Automation permission.
   await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', `ObjC.import('AppKit'); const L = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(${JSON.stringify(app.id)}); for (let i = 0; i < L.count; i++) L.objectAtIndex(i).terminate;`], { timeout: 12000 });
-  // some apps take 20 seconds or more to close on a slow Mac
-  for (const end = Date.now() + 40000; Date.now() < end;) { if (!(await running(app.path))) return true; await new Promise((r) => setTimeout(r, 700)); }
+  // an app that is still opening only closes once it has finished, which can take most of a minute on a slow Mac
+  for (const end = Date.now() + 60000; Date.now() < end;) { if (!(await running(app.path))) return true; await new Promise((r) => setTimeout(r, 700)); }
   return false;
 }
 // Electron's own way first. Finder can also ask for a password, and has permission to remove other makers' apps.
