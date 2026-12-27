@@ -47,7 +47,7 @@ No internet? Put a newer PC-Workbench zip in the Updates folder instead.
 - New versions show up within about 2 minutes while the app is open, instead of up to half an hour.
 
 2.7.0
-- Finds Discord updates. winget can miss them, so Workbench now asks Discord's own update service, and also notices when an update is downloaded but the old version is still open.
+- Finds Discord updates. winget misses them, above all for Discord's newer edition (version 2.0), so Workbench now asks Discord's own update service. It also notices when an update is downloaded but the old version is still open.
 - Updating Discord closes it, opens it again and waits until the new version is running. That ends a call, and the list says so before you start.
 
 2.6.0

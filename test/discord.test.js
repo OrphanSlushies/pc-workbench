@@ -8,7 +8,7 @@ function disk(files) {
   return { F, promises: { readdir: async (d) => { const k = kids(d); return k.length ? k : no(); }, access: async (f) => (F.has(f) ? undefined : no()), readFile: async (f) => (F.has(f) ? Buffer.from(F.get(f)) : no()), stat: async (f) => (F.has(f) ? { size: F.get(f).length, isDirectory: () => false } : kids(f).length ? { size: 0, isDirectory: () => true } : no()) } };
 }
 const app = (v, parts = {}, kind = 'Discord') => ({ [`${L}\\${kind}\\app-${v}\\${kind}.exe`]: 'x', ...Object.fromEntries(Object.entries(parts).map(([n, p]) => [`${L}\\${kind}\\app-${v}\\modules\\${n}-${p}\\i.js`, 'x'])) });
-const answer = (v, parts = {}) => Response.json({ full: { host_version: v.split('.').map(Number) }, modules: Object.fromEntries(Object.entries(parts).map(([n, p]) => [n, { full: { module_version: p } }])) });
+const answer = (v, parts = {}, more = {}) => Response.json({ ...more, full: { host_version: v.split('.').map(Number) }, modules: Object.fromEntries(Object.entries(parts).map(([n, p]) => [n, { full: { module_version: p } }])) });
 const at = (v, kind = 'Discord') => `${L}\\${kind}\\app-${v}\\${kind}.exe`;
 function setup({ files, latest, open = [], onStart = () => {}, closed = true, up = true }) {
   const fs = disk(files), s = { fs, open, asked: [], ran: [] };
@@ -18,7 +18,7 @@ function setup({ files, latest, open = [], onStart = () => {}, closed = true, up
     if (/Stop-Process/.test(x)) { if (closed) s.open = []; return { closed }; }
     if (up) onStart(s); return { up };
   };
-  s.d = D.make({ runPs, fs, env: { LOCALAPPDATA: L }, fetcher: async (u) => { s.asked.push(u); if (!latest) throw new Error('offline'); return latest(); }, sleep: async () => {}, every: 0, quiet: 30, limit: 200 });
+  s.d = D.make({ runPs, fs, env: { LOCALAPPDATA: L }, fetcher: async (u) => { s.asked.push(u); if (!latest) throw new Error('offline'); return latest(/\/phoenix\//.test(u)); }, sleep: async () => {}, every: 0, settle: 5, quiet: 30, limit: 200 });
   return s;
 }
 const row = async (s) => (await s.d.check())[0].row;
@@ -61,5 +61,23 @@ test("the app list: Discord's word replaces winget's, and winget isn't used to u
   let x = await run(true, mine); A.deepEqual(x.apps.filter((a) => a.id === 'Discord.Discord'), [mine]); A.equal(x.apps.length, 2);
   const [r] = await x.u.upgrade(['Discord.Discord'], () => {}); A.equal(r.ok, true); A.equal(r.name, 'Discord'); A.equal(r.version, '1.0.9275'); A.equal(x.ran.length, 1);
   A.equal((await run(true, null)).apps.length, 1); A.equal((await run(false, null)).apps.length, 2);
+});
+// the newer edition, next to the usual one
+const ph = (v) => ({ [`${L}\\Discord\\phoenix-${v}\\Discord.exe`]: 'x' }), phAt = (v) => `${L}\\Discord\\phoenix-${v}\\Discord.exe`;
+const both = { ...app('1.0.9275'), ...ph('2.0.101989'), [`${L}\\Discord\\Discord.exe`]: 'x', [`${L}\\Discord\\Update.exe`]: 'x', [`${L}\\Discord\\launcher_settings.toml`]: 'distribution = "phoenix"\n' };
+const two = (p, more) => (isP) => (isP ? answer(p, {}, more) : answer('1.0.9275'));
+test('newer edition: found, and an optional one that Discord skips is not offered', async () => {
+  const r = await row(setup({ files: both, latest: two('2.0.102170'), open: [phAt('2.0.101989')] })); A.equal(r.version, '2.0.101989'); A.equal(r.available, '2.0.102170');
+  A.equal(await row(setup({ files: both, latest: two('2.0.102170', { required_update: false }) })), null);
+  A.equal(await row(setup({ files: both, latest: two('2.0.101989') , open: [phAt('2.0.101989')] })), null);
+  A.match((await row(setup({ files: { ...both, ...ph('2.0.102170') }, latest: two('2.0.102170'), open: [phAt('2.0.101989')] }))).note, /Already downloaded/);
+});
+test('newer edition: opened again a second time once its update is in place', async () => {
+  let n = 0; const s = setup({ files: both, latest: two('2.0.102170'), open: [phAt('2.0.101989')], onStart: (x) => { if (n++) x.open = [phAt('2.0.102170')]; else { x.fs.F.set(phAt('2.0.102170'), 'x'); x.open = [phAt('2.0.101989')]; } } });
+  const r = await s.d.update('Discord.Discord'); A.equal(r.ok, true); A.equal(r.version, '2.0.102170'); A.equal(n, 2); A.doesNotMatch(s.ran.join(), /Update\.exe/);
+});
+test('the usual edition opens again as itself when the newer one is the chosen one', async () => {
+  const s = setup({ files: both, latest: two('2.0.102170'), open: [at('1.0.9275')], onStart: (x) => { x.fs.F.set(phAt('2.0.102170'), 'x'); x.open = [at('1.0.9275')]; } });
+  A.equal((await s.d.update('Discord.Discord')).ok, true); A.match(s.ran[1], /Update\.exe/);
 });
 test('scripts quote folder names', () => { A.match(D.closeScript("C:\\A'b"), /'C:\\A''b\\'/); A.equal(W.basename(at('1')), 'Discord.exe'); });
