@@ -67,5 +67,5 @@ jobs:
           $kit = 'C:\wb\PC Workbench'; $shell = "$((Get-Content "$kit\version" -Raw).Trim().TrimStart('v'))+$((Get-Content "$kit\resources\shell.txt" -Raw).Trim())"
           $zip = if ($shell -eq $info.electron) { "pc-workbench-update-v$v.zip" } else { "PC-Workbench-v$v.zip" }
           Write-Host "installing $zip"; New-Item -ItemType Directory -Force "$kit\Updates" | Out-Null; Copy-Item "pkg/$zip" "$kit\Updates\"
-          Start-Process "$kit\PC Workbench.exe"
+          Start-Process "$kit\PC Workbench.exe" -ArgumentList '--remote-debugging-port=9333'
           node test/windows-update.js $kit $v $env:TEMP pkg

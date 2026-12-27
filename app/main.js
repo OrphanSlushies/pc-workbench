@@ -758,7 +758,7 @@ function saveSettings(s) { fs.mkdirSync(path.dirname(settingsFile()), { recursiv
 const defaultUpdateDir = () => path.join(KIT, 'Updates');
 const updateDir = () => loadSettings().updateDir || defaultUpdateDir();
 
-let updWatcher = null, updWatchDir = null, updTimer = null, lastOffered = null;
+let updWatcher = null, updWatchDir = null, updTimer = null, lastOffered = null, notesOf = {};
 
 function readZipText(zip, name) {
   const script = `Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -792,7 +792,9 @@ async function findUpdate() {
     if (s === size && s > 0) break;
     size = s; await sleep(700);
   }
-  best.notes = (await readZipText(best.file, 'CHANGES.txt')) || '';
+  const key = `${best.file}|${size}`; // read once, because this runs every two minutes
+  if (notesOf.key !== key) notesOf = { key, text: (await readZipText(best.file, 'CHANGES.txt')) || '' };
+  best.notes = notesOf.text;
   return { dir, found: true, ...best };
 }
 
@@ -816,10 +818,10 @@ function watchUpdates() {
   } catch { updWatcher = null; }
 }
 
-/* Online updates. On start: look on GitHub, download, and install by itself. While open, it looks again every half hour
- * and only offers what it finds, on the button at the top. It never restarts the app once a repair, install, backup or clean-up has been started. */
+/* Online updates. On start, and every two minutes while open: look on GitHub, download a new version and ask. Nothing installs until
+ * someone presses Update, and not while a repair, install, backup or clean-up is still running. */
 const CHANGES_PC = /^(disk:trash|wu:install|nv:download|wg:upgrade|apps:uninstall|temp:clear|junk:clean|startup:set|drv:intel|rb:empty|cache:(del|clear|save)|bench:(intelGet|intelDrvGet|repair|backup|putBack|target|toolsGet|install|appsSave|driveUpdate|isoGet|encOff|encAllow|drvSave|drvFix|drvBack|wifiRun|debloat|debloatUpdate|toolOpen|mineOpen|bitlocker))$/;
-let touched = false, changing = 0, onlineBusy = null, benchApi = null;
+let changing = 0, onlineBusy = null, retryAt = 0, benchApi = null;
 const autoOn = () => loadSettings().autoUpdate !== false;
 const patchSettings = (o) => { try { saveSettings({ ...loadSettings(), ...o }); } catch { /* read-only drive */ } };
 
@@ -833,13 +835,16 @@ function onlineUpdate(asked) {
     started = true; send('update:online', { version: rel.version });
     let last = 0;
     const file = await online.download(rel, { fetcher, dir: updateDir(), onProgress: (got, total) => { const now = Date.now(); if (now - last > 400) { last = now; send('update:online', { version: rel.version, got, total }); } } });
+    // one that was never installed is replaced by the newer one
+    const before = loadSettings().downloaded;
+    if (before && before !== path.basename(file) && path.basename(before) === before) await fsp.rm(path.join(updateDir(), before), { force: true }).catch(() => {});
     patchSettings({ downloaded: path.basename(file) });
     return { newer: true, version: rel.version, file };
-  })().catch((e) => { if (started) send('update:online', { failed: true }); throw e; }).finally(() => { onlineBusy = null; });
+  })().catch((e) => { if (started) { retryAt = Date.now() + 30 * 60 * 1000; send('update:online', { failed: true }); } throw e; }).finally(() => { onlineBusy = null; });
   return onlineBusy;
 }
 async function liveCheck() {
-  if (!autoOn()) return;
+  if (!autoOn() || Date.now() < retryAt) return; // a download that failed, as on a full drive, isn't repeated every two minutes
   try { if ((await onlineUpdate()).newer) await checkUpdate(false); } catch { /* offline, or GitHub is busy: next time */ }
 }
 
@@ -868,12 +873,7 @@ async function startUp() {
   const s = loadSettings(), m = String(s.downloaded || '').match(/-v(\d+\.\d+\.\d+)\.zip$/i);
   if (m && path.basename(s.downloaded) === s.downloaded && cmpVer(m[1], app.getVersion()) <= 0) { await fsp.rm(path.join(updateDir(), s.downloaded), { force: true }).catch(() => {}); patchSettings({ downloaded: '' }); }
   if (autoOn()) { try { await onlineUpdate(); } catch { /* offline, or GitHub is busy: next time */ } }
-  const r = await checkUpdate(true).catch(() => ({ found: false }));
-  // each version is only tried by itself once, so a failed update can't restart the app over and over
-  if (r.found && autoOn() && !touched && loadSettings().autoTried !== r.version) {
-    patchSettings({ autoTried: r.version });
-    if (loadSettings().autoTried === r.version) { send('update:installing', { version: r.version }); await sleep(2500); if (!touched) { try { await installUpdate(r.file); return; } catch { /* offered on the button instead */ } } await checkUpdate(true).catch(() => {}); }
-  }
+  await checkUpdate(true).catch(() => {});
   // keep the offline Win11Debloat copy fresh, at most once a day
   if (autoOn() && benchApi && Date.now() - (loadSettings().debloatCheck || 0) > 864e5) {
     const u = await benchApi.updateDebloat().catch(() => null);
@@ -928,7 +928,7 @@ function updaterBody(text, o) {
 /* ───────────────────────── IPC ───────────────────────── */
 
 const handle = (ch, fn) => ipcMain.handle(ch, async (_e, ...args) => {
-  const works = CHANGES_PC.test(ch); if (works) { touched = true; changing++; }
+  const works = CHANGES_PC.test(ch); if (works) changing++;
   try { const data = await fn(...args); if (benchApi && works) benchApi.note(ch, args, data).catch(() => {}); return { ok: true, data }; }
   catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   finally { if (works) changing--; }
@@ -1098,8 +1098,7 @@ function createWindow() {
     watchUpdates();
     setTimeout(() => startUp().catch(() => {}), 2000);
     clearInterval(updTimer);
-    let round = 0;
-    updTimer = setInterval(() => { watchUpdates(); (++round % 6 ? checkUpdate(false) : liveCheck()).catch(() => {}); }, 5 * 60 * 1000); // the folder every 5 minutes, GitHub every 30
+    updTimer = setInterval(() => { watchUpdates(); checkUpdate(false).then(liveCheck).catch(() => {}); }, 2 * 60 * 1000);
   });
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });

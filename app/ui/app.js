@@ -965,14 +965,13 @@
     if (failed) { $('#updState').textContent = "Couldn't get the new version. It tries again later."; setLive(''); return; }
     setLive(total ? `Downloading ${Math.round((got / total) * 100)}%` : 'Downloading…'); $('#updState').textContent = `Downloading ${version}${total ? ` · ${Math.round((got / total) * 100)}%` : '…'}`;
   });
-  hk.update.onInstalling(({ version }) => { toast(`Updating to ${version}. The app will restart in a moment.`); $('#updBtn').disabled = true; setLive('Updating…'); });
   $('#updNotesBtn').addEventListener('click', () => $('#updNotes').classList.toggle('hidden'));
   $('#updLater').addEventListener('click', () => updBar.classList.add('hidden'));
   async function installNow() {
     if (!upd) return;
     busy($('#updBtn'), true); setLive('Updating…');
     $('#updBtn').textContent = 'Installing… the app will restart';
-    try { await hk.update.install(upd.file); } catch (e) { toast(e.message); busy($('#updBtn'), false); $('#updBtn').textContent = 'Install update'; setLive(''); }
+    try { await hk.update.install(upd.file); } catch (e) { toast(e.message); busy($('#updBtn'), false); $('#updBtn').textContent = 'Update now'; setLive(''); }
   }
   $('#updBtn').addEventListener('click', installNow);
   async function paintUpdFolder() { try { const f = await hk.update.folder(); $('#updDir').textContent = f.dir; } catch {} }
@@ -999,7 +998,7 @@
     try { await hk.update.goBack(); } catch (e) { toast(e.message); busy($('#updBack'), false); }
   });
   hk.update.onBack(({ version, failed, now }) => {
-    const text = failed ? `Version ${version} didn't open, so ${now} was put back. The next version will install as usual.` : `You're back on ${now}. Version ${version} won't install by itself again.`;
+    const text = failed ? `Version ${version} didn't open, so ${now} was put back. You'll be asked again when there is a newer one.` : `You're back on ${now}. Version ${version} won't be offered again, unless you press Check now.`;
     $('#updState').textContent = text; toast(text, 12000);
   });
 

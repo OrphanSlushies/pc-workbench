@@ -1,5 +1,6 @@
 # Publishes a release when the version in app/package.json is new, once the tests pass on real Windows.
-# Started by hand on another branch, it runs the same tests and publishes nothing.
+# Started by hand on another branch, it runs the same tests and publishes nothing. If main then gets exactly the files that passed
+# there, the package from that run is published right away instead of testing the same thing twice.
 name: Release
 on:
   push:
@@ -11,11 +12,15 @@ concurrency: release-${{ github.ref }}
 jobs:
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
     outputs:
       ver: ${{ steps.v.outputs.ver }}
       new: ${{ steps.v.outputs.new }}
+      tested: ${{ steps.t.outputs.run }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,20 +37,35 @@ jobs:
           node --test test/bench.test.js test/lib.test.js test/online.test.js test/guide.test.js test/kit.test.js test/hwtest.test.js test/encrypt.test.js test/names.test.js test/disk.test.js test/pages.test.js test/backup.test.js test/live-update.test.js test/appupdate.test.js
           node test/ps.test.js
           pwsh -NoProfile -File test/parse.ps1
+      # A tree id covers every file in the repository, so the same id means the same app, tests and workflows.
+      - name: Did these exact files already pass?
+        id: t
+        if: github.ref == 'refs/heads/main' && steps.v.outputs.new == 'yes'
+        run: |
+          TREE=$(git rev-parse 'HEAD^{tree}'); API="repos/$GITHUB_REPOSITORY/actions"
+          for RUN in $(gh api "$API/workflows/release.yml/runs?event=workflow_dispatch&status=success&per_page=30" -q ".workflow_runs[] | select(.head_commit.tree_id == \"$TREE\") | .id"); do
+            PASSED=$(gh api "$API/runs/$RUN/jobs?per_page=100" -q '[.jobs[] | select(.conclusion == "success") | .name] | [("windows / windows", "windows / backup", "package / build", "package / open", "package / update") as $n | select(index($n))] | length')
+            PACKAGE=$(gh api "$API/runs/$RUN/artifacts" -q '[.artifacts[] | select(.name == "package" and (.expired | not))] | length')
+            echo "run $RUN: $PASSED of 5 tests passed, $PACKAGE package"
+            if [ "$PASSED" = 5 ] && [ "$PACKAGE" = 1 ]; then echo "run=$RUN" >> "$GITHUB_OUTPUT"; break; fi
+          done
   windows:
     needs: check
-    if: needs.check.outputs.new == 'yes'
+    if: needs.check.outputs.new == 'yes' && needs.check.outputs.tested == ''
     uses: ./.github/workflows/windows.yml
   package:
     needs: check
-    if: needs.check.outputs.new == 'yes'
+    if: needs.check.outputs.new == 'yes' && needs.check.outputs.tested == ''
     uses: ./.github/workflows/windows-update.yml
   publish:
     needs: [check, windows, package]
-    if: github.ref == 'refs/heads/main' && needs.check.outputs.new == 'yes'
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && needs.check.result == 'success' && needs.check.outputs.new == 'yes' &&
+      (needs.check.outputs.tested != '' || (needs.windows.result == 'success' && needs.package.result == 'success'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       VER: ${{ needs.check.outputs.ver }}
@@ -56,9 +76,12 @@ jobs:
         with:
           name: package
           path: out
+          run-id: ${{ needs.check.outputs.tested || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Publish
         run: |
           (cd out && sha256sum -c SHA256SUMS.txt)
+          test "$(jq -r .version out/update.json)" = "$VER"
           awk 'NR>1 && /^[0-9]+\.[0-9]+\.[0-9]+$/ {exit} NR>1' app/CHANGES.txt > notes.md
           printf '\n**New here?** Download **PC-Workbench-v%s.zip**. The other files are for the app'"'"'s own updater.\n' "$VER" >> notes.md
           gh release create "v$VER" --target "$GITHUB_SHA" --title "PC Workbench $VER" --notes-file notes.md \

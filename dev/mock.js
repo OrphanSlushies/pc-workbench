@@ -81,7 +81,7 @@
     },
     rb: { query: async () => { await wait(300); return { size: 1.27e9, items: 214 }; }, empty: async () => ({ freed: 1.27e9, items: 214 }) },
     open: async () => true,
-    update: { previous: async () => '2.0.1', goBack: async () => true, opened: async () => true, onBack: () => () => {}, auto: async () => true, onOnline: () => () => {}, onInstalling: () => () => {}, check: async () => ({ found: false }), install: async () => true, folder: async () => ({ dir: 'C:\\Users\\User\\PC Workbench\\Updates' }), pick: async () => ({}), openFolder: async () => true,
+    update: { previous: async () => '2.0.1', goBack: async () => true, opened: async () => true, onBack: () => () => {}, auto: async () => true, onOnline: () => () => {}, check: async () => ({ found: false }), install: async () => true, folder: async () => ({ dir: 'C:\\Users\\User\\PC Workbench\\Updates' }), pick: async () => ({}), openFolder: async () => true,
       onAvailable: (fn) => { setTimeout(() => fn({ version: '1.2.0', file: 'x', notes: '- Example change' }), 800); return () => {}; } },
   };
 })();
