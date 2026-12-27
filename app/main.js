@@ -776,7 +776,7 @@ function watchUpdates() {
 
 /* Online updates. On start, and every two minutes while open: look on GitHub, download a new version and ask. Nothing installs until
  * someone presses Update, and not while a repair, install, backup or clean-up is still running. */
-const CHANGES_PC = /^(disk:trash|wu:install|nv:download|wg:upgrade|apps:uninstall|temp:clear|junk:clean|startup:set|drv:intel|rb:empty|cache:(del|clear|save)|bench:(intelGet|intelDrvGet|repair|backup|putBack|target|toolsGet|install|appsSave|driveUpdate|isoGet|encOff|encAllow|drvSave|drvFix|drvBack|wifiRun|debloat|debloatUpdate|toolOpen|mineOpen|bitlocker))$/;
+const CHANGES_PC = /^(disk:trash|wu:install|nv:download|wg:upgrade|apps:uninstall|temp:clear|junk:clean|startup:set|drv:intel|rb:empty|cache:(del|clear|save)|bench:(intelGet|intelDrvGet|repair|backup|putBack|target|toolsGet|install|appsSave|driveUpdate|isoGet|encOff|encAllow|drvSave|drvFix|drvBack|wifiRun|debloat|debloatUpdate|toolOpen|toolInstall|mineOpen|bitlocker))$/;
 let changing = 0, onlineBusy = null, retryAt = 0, benchApi = null;
 const autoOn = () => loadSettings().autoUpdate !== false, betaOn = () => loadSettings().beta === true;
 const patchSettings = (o) => { try { saveSettings({ ...loadSettings(), ...o }); } catch { /* read-only drive */ } };

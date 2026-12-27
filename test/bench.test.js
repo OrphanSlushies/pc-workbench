@@ -145,3 +145,51 @@ test('Windows 11 and Secure Boot checks', () => {
   A.equal(b.findings({ 'Secure Boot': { uefi: true, on: false } }).length, 0); A.match(b.findings({ 'Secure Boot': { uefi: true, on: true, cert: false } })[0].text, /new certificates/);
   A.match(JSON.stringify(b.healthTables(ten())[0].rows), /This PC can run it/); A.ok(!/undefined/.test(JSON.stringify(b.healthTables({}))));
 });
+
+test('tools: opened from the drive or installed, with no internet', async () => {
+  A.equal(b.fillUrl('a/{v}/b{_}.zip', '9.9.6'), 'a/9.9.6/b9_9_6.zip'); A.equal(b.fillUrl('v{2}/p_{3}.7z', '6.3.0.0'), 'v6.3/p_6.3.0.7z');
+  const T = fs.mkdtempSync(path.join(os.tmpdir(), 'tl-')), PF = path.join(T, 'PF'), H = {}, pf = process.env.ProgramFiles; let ran = [], ps = [], urls = true, signed = true, winget = true, opened = [], code = 0;
+  process.env.ProgramFiles = PF;
+  const put = (d, f, t = f) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), t); }, after = (a, k) => a[a.indexOf(k) + 1];
+  const runProc = async (file, a) => {
+    ran.push([file, ...a].join(' '));
+    if (file === 'winget.exe') { if (!winget) return { code: 1, output: 'Installer hash does not match' }; const d = after(a, '--download-directory'), id = after(a, '--id'), type = after(a, '--installer-type');
+      put(d, 'x.yaml', 'PackageVersion: 9.9.6\n'); if (a.includes('--installer-type') && type === 'zip') put(d, id.includes('Everything') ? 'Everything.exe' : 'BlueScreenView.exe'); else if (/Snappy/.test(id)) put(d, 'SDIO_x64_R9.exe'); else if (type === 'wix') put(d, 'setup.msi'); else put(d, 'setup.exe'); return { code: 0, output: '' }; }
+    if (file === 'curl.exe') { if (!urls) return { code: 22, output: '' }; put(path.dirname(after(a, '-o')), path.basename(after(a, '-o'))); put(path.dirname(after(a, '-o')), 'DiskInfo64.exe'); put(path.dirname(after(a, '-o')), 'win-x64/BCUninstaller.exe'); put(path.dirname(after(a, '-o')), 'win-x86/BCUninstaller.exe'); put(path.dirname(after(a, '-o')), 'autoruns64.exe'); put(path.dirname(after(a, '-o')), 'big.exe'); return { code: 0, output: '' }; }
+    if (file === 'msiexec.exe' && a[0] === '/a') { const d = a[3].match(/TARGETDIR="(.+)"/)[1]; put(d, 'setup.msi'); put(d, 'Files/7-Zip/7zFM.exe'); put(d, 'Files/7-Zip/7z.exe'); put(d, 'Everything.exe'); return { code: 0, output: '' }; }
+    if (/7z\.exe$/.test(file)) { put(a[2].slice(2), 'ipscan.exe'); return { code: 0, output: '' }; }
+    return { code, output: '' };
+  };
+  b.register({ handle: (n, f) => (H[n] = f), send() {}, runPs: async (s) => (ps.push(s), /AuthenticodeSignature/.test(s) ? { ok: signed, who: 'CN=CrystalMark Inc., Microsoft Corporation' } : true), runProc, shell: { openPath: async (p) => (opened.push(p), '') }, dialog: {}, fetcher: async () => ({ ok: true }), kit: T, version: '1' });
+  const get = async (n) => (await H['bench:toolsGet']([n]))[0], one = async (n) => (await H['bench:tools']()).find((x) => x.name === n), at = (...p) => path.join(T, 'Tools', ...p);
+  try {
+    // an installer and a zip from the maker
+    A.deepEqual(await get('CrystalDiskInfo'), { name: 'CrystalDiskInfo', ok: true, part: '' }); let t = await one('CrystalDiskInfo'); A.deepEqual([t.files, t.install, t.half], [['DiskInfo64.exe'], true, false]); A.ok(ran.some((x) => /crystaldiskinfo\/9\.9\.6\/CrystalDiskInfo9_9_6\.zip$/.test(x)));
+    await H['bench:toolOpen']('CrystalDiskInfo', 'DiskInfo64.exe'); A.equal(opened[0], at('CrystalDiskInfo', 'Run', 'DiskInfo64.exe'), 'opens the copy that needs no installing, not the installer');
+    ran = []; A.equal((await H['bench:toolInstall']('CrystalDiskInfo')).how, 'setup'); A.match(ran[0], /CrystalDiskInfo.setup\.exe \/SP- \/VERYSILENT/); A.equal(ran.length, 1);
+    code = 5; await A.rejects(H['bench:toolInstall']('CrystalDiskInfo'), /code 5/); code = 0;
+    fs.appendFileSync(at('CrystalDiskInfo', 'setup.exe'), 'x'); await A.rejects(H['bench:toolInstall']('CrystalDiskInfo'), /damaged/);
+    // one part missing: kept when there was nothing, but never swapped in for a complete copy
+    urls = false; A.equal((await get('CrystalDiskInfo')).ok, false); A.equal((await one('CrystalDiskInfo')).files.length, 1);
+    fs.rmSync(at('CrystalDiskInfo'), { recursive: true }); A.match((await get('CrystalDiskInfo')).part, /didn't download/); t = await one('CrystalDiskInfo'); A.deepEqual([t.files, t.install, t.half], [[], true, true]);
+    urls = true; signed = false; A.match((await get('CrystalDiskInfo')).part, /isn't signed/); signed = true;
+    // saved by an older version
+    put(at('CPU-Z'), 'old.exe'); t = await one('CPU-Z'); A.deepEqual([t.files, t.install, t.half], [[], true, true]);
+    put(at('Everything'), 'Everything.exe'); t = await one('Everything'); A.deepEqual([t.files, t.install, t.half], [['Everything.exe'], true, true]); ran = []; A.equal((await H['bench:toolInstall']('Everything')).how, 'copy', 'the program itself is never run as an installer'); A.equal(ran.length, 0);
+    A.equal((await get('Everything')).part, ''); t = await one('Everything'); A.equal(t.half, false); A.equal((await H['bench:toolInstall']('Everything')).how, 'setup'); A.match(ran.at(-1), /^msiexec\.exe \/i .*setup\.msi \/qn/);
+    // unpacking an installer fetches 7-Zip first
+    ran = []; A.equal((await get('Angry IP Scanner')).part, ''); A.ok(ran.some((x) => /7zip\.7zip/.test(x))); A.deepEqual((await one('Angry IP Scanner')).files, ['ipscan.exe']); A.deepEqual((await one('7-Zip')).files, ['7zFM.exe']); A.ok(!fs.existsSync(at('7-Zip', 'Run', 'setup.msi')));
+    // copies: whole folder, or only the programs listed
+    await get('Bulk Crap Uninstaller'); ps = []; A.equal((await H['bench:toolInstall']('Bulk Crap Uninstaller')).how, 'copy'); A.ok(fs.existsSync(path.join(PF, 'PC Workbench Tools', 'Bulk Crap Uninstaller', 'win-x64', 'BCUninstaller.exe'))); A.ok(ps[0].includes("DisplayName = 'Bulk Crap Uninstaller'") && ps[0].includes("DisplayVersion = '9.9.6'"));
+    winget = false; A.equal((await get('Sysinternals Suite')).ok, true, 'from Microsoft when winget refuses'); await H['bench:toolInstall']('Sysinternals Suite'); A.deepEqual(fs.readdirSync(path.join(PF, 'PC Workbench Tools', 'Sysinternals Suite')), ['autoruns64.exe']); winget = true;
+    // driver packs survive an update, and a failed one
+    const S = 'Snappy Driver Installer Origin'; await get(S); put(at(S), 'drivers/DP.7z'); await get(S); A.ok(fs.existsSync(at(S, 'drivers', 'DP.7z'))); winget = false; A.equal((await get(S)).ok, false); A.ok(fs.existsSync(at(S, 'drivers', 'DP.7z')));
+    fs.renameSync(at(S), at(S + '.old')); fs.mkdirSync(at(S + '.new')); fs.renameSync(at(S + '.old', 'drivers'), at(S + '.new', 'drivers')); await get(S); A.ok(fs.existsSync(at(S, 'drivers', 'DP.7z')), 'unplugged halfway'); A.ok((await one(S)).files.length);
+    await A.rejects(H['bench:toolInstall'](S), /this drive only/); await A.rejects(H['bench:toolInstall']('nope'), /Unknown/);
+    A.deepEqual(fs.readdirSync(path.join(T, 'Tools')).filter((x) => /\.(new|old)$/.test(x)), []);
+  } finally { process.env.ProgramFiles = pf; if (pf === undefined) delete process.env.ProgramFiles; }
+});
+test('every tool can be opened from the drive, and installed unless it says why not', () => {
+  const s = b.copiedScript({ name: 'Rufus' }, 'C:\\P\\Rufus', '4', ['C:\\P\\Rufus\\r.exe'], 1); A.ok(s.includes('Microsoft\\Windows\\Start Menu\\Programs\\PC Workbench Tools') && s.includes('HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PCWorkbenchTool-Rufus') && s.includes("$d + ''\\''"));
+  for (const t of require('../app/data/tools.json')) { if (t.kind === 'installer') A.ok(t.run && t.run.exe.length && (t.args || t.type === 'wix'), t.name); else A.ok(t.exe.length, t.name); if (t.only) A.match(t.only, /this drive only/); }
+});

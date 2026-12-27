@@ -285,8 +285,8 @@
 
   /* ── tools ── */
   let tools = null; const STICK = window.WBPages.STICK;
-  const toolRow = (t) => `<div class="wb-row"><div class="grow"><b>${esc(t.name)}</b><div class="muted small">${esc(t.use)}</div></div>${
-    t.files.length ? t.files.map((f) => `<button class="btn sm" data-t="${esc(t.name)}" data-f="${esc(f)}">${t.kind === 'installer' ? 'Install on this PC' : t.files.length > 1 ? esc(f.replace(/64?\.exe$|\.exe$/i, '')) : 'Open'}</button>`).join('') : ''}<button class="btn sm ghost" data-how="${esc(t.name)}">How to</button><button class="btn sm ghost" data-g="${esc(t.name)}">${icon('down')}${t.files.length ? 'Update' : 'Download'}</button></div>`;
+  const toolRow = (t) => `<div class="wb-row"><div class="grow"><b>${esc(t.name)}</b><div class="muted small">${esc(t.use)}</div>${t.only ? `<div class="muted small">${esc(t.only)}</div>` : ''}${t.half ? `<div class="muted small">${t.files.length ? 'Can only be opened from this drive for now. Update it to get its installer too.' : 'Can only be installed for now. Update it to also open it from this drive.'}</div>` : ''}</div>${
+    t.files.map((f) => `<button class="btn sm" data-t="${esc(t.name)}" data-f="${esc(f)}" title="Runs from this drive, without installing">${t.files.length > 1 ? esc(f.replace(/64?\.exe$|\.exe$/i, '')) : 'Open'}</button>`).join('')}${t.install ? `<button class="btn sm" data-in="${esc(t.name)}">Install on this PC</button>` : ''}<button class="btn sm ghost" data-how="${esc(t.name)}">How to</button><button class="btn sm ghost" data-g="${esc(t.name)}">${icon('down')}${t.files.length || t.install ? 'Update' : 'Download'}</button></div>`;
   const inLists = (q) => $$(q, $('#tlList')).concat($$(q, $('#ubList')));
   async function loadTools() {
     try {
@@ -294,24 +294,29 @@
       $('#ubList').innerHTML = tools.filter((t) => STICK.includes(t.name)).map(toolRow).join('');
       $('#tlList').innerHTML = group(tools.filter((t) => !STICK.includes(t.name))).map(([g, L]) => `<div class="glass card"><h3 class="wb-h">${esc(g)}</h3>${L.map(toolRow).join('')}</div>`).join('')
         + `<div class="glass card"><h3 class="wb-h">Your own apps</h3>${mine.length ? mine.map((m) => `<div class="wb-row"><span class="grow">${esc(m)}</span><button class="btn sm" data-m="${esc(m)}">Open</button></div>`).join('') : '<div class="wb-row muted">Put programs in the My Apps folder and they appear here.</div>'}<div class="wb-row"><span class="grow"></span><button class="btn sm ghost" id="tlMine">${icon('folder')}Open My Apps folder</button></div></div>`;
-      const missing = tools.filter((t) => !t.files.length).length;
-      $('#tlSub').textContent = missing ? `${missing} of ${tools.length} not downloaded yet. Get them on your own PC first.` : 'All downloaded';
+      const missing = tools.filter((t) => !t.files.length && !t.install).length, part = tools.filter((t) => t.half).length;
+      $('#tlSub').textContent = missing ? `${missing} of ${tools.length} not downloaded yet. Get them on your own PC first.` : part ? `All saved on this drive. Update ${part === 1 ? '1 of them' : `${part} of them`} to both open and install ${part === 1 ? 'it' : 'them'}.` : 'All saved on this drive, ready to use with no internet';
       inLists('[data-f]').forEach((b) => b.addEventListener('click', async () => {
-        const t = tools.find((x) => x.name === b.dataset.t);
-        if (t.kind === 'installer' && !confirm(`${t.name} installs on this PC. Remove it in Apps > Installed when you're done. Continue?`)) return;
-        try { await B.toolOpen(t.name, b.dataset.f); } catch (e) { toast(e.message); }
+        try { await B.toolOpen(b.dataset.t, b.dataset.f); } catch (e) { toast(e.message); }
       }));
+      inLists('[data-in]').forEach((b) => b.addEventListener('click', () => installTool(b.dataset.in, b)));
       inLists('[data-g]').forEach((b) => b.addEventListener('click', () => getTools([b.dataset.g])));
       inLists('[data-how]').forEach((b) => b.addEventListener('click', () => window.WB.howTo(b.dataset.how)));
       $$('#tlList [data-m]').forEach((b) => b.addEventListener('click', () => B.mineOpen(b.dataset.m).catch((e) => toast(e.message))));
       $('#tlMine').addEventListener('click', () => B.folder('My Apps'));
     } catch (e) { $('#tlList').innerHTML = `<div class="glass card">${errBox(e.message)}</div>`; $('#ubList').innerHTML = errBox(e.message); }
   }
+  async function installTool(name, b) {
+    if (!confirm(`Install ${name} on this PC? It uses the copy on this drive, so it works with no internet. To remove it later, use Apps > Installed.`)) return;
+    let end = null; busy(b, true); window.WB.job('toolin', { label: `Installing ${name}`, view: STICK.includes(name) ? 'usb' : 'tools' });
+    try { const r = await B.toolInstall(name); end = { ok: true, text: `${name} installed` }; toast(`${name} is installed. Find it in the Start menu.${r.restart ? ' Restart the PC to finish.' : ''}`); } catch (e) { end = { ok: false, text: `${name} didn't install` }; toast(e.message); }
+    window.WB.jobEnd('toolin', end); busy(b, false);
+  }
   async function getTools(names) {
     if (!confirm(`Download ${names.length === 1 ? names[0] : names.length + ' tools'} from their official sources?`)) return;
     const p = $('#tlProg'); bar(p, true, 'Starting…'); busy($('#tlAll'), true); inLists('button').forEach((b) => (b.disabled = true)); window.WB.job('tools', { label: `Downloading ${names.length === 1 ? names[0] : `${names.length} tools`}`, view: names.every((x) => STICK.includes(x)) ? 'usb' : 'tools' });
     const off = B.onProgress((l) => bar(p, true, l));
-    try { const r = await B.toolsGet(names), bad = r.filter((x) => !x.ok); toast(bad.length ? `Didn't download: ${bad.map((x) => `${x.name} (${x.error})`).join('; ')}. Earlier copies were kept.` : `${plural(r.length, 'tool')} ready`); } catch (e) { toast(e.message); }
+    try { const r = await B.toolsGet(names), bad = r.filter((x) => !x.ok), part = r.filter((x) => x.part); toast(bad.length ? `Didn't download: ${bad.map((x) => `${x.name} (${x.error})`).join('; ')}. Earlier copies were kept.` : part.length ? `${plural(r.length, 'tool')} saved. ${part.map((x) => x.name).join(', ')} can only be installed for now, not opened from this drive.` : `${plural(r.length, 'tool')} ready`); } catch (e) { toast(e.message); }
     window.WB.jobEnd('tools'); off(); bar(p, false); busy($('#tlAll'), false); loadTools();
   }
   $('#tlAll').addEventListener('click', () => tools && getTools(tools.map((t) => t.name)));
