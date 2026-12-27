@@ -6,6 +6,7 @@ const online = require('./online');
 const iso = require('./iso');
 const disk = require('./disk');
 const elevate = require('./elevate');
+const appupdate = require('./appupdate');
 const path = require('path');
 const fs = require('./diskfs');
 const fsp = fs.promises;
@@ -14,7 +15,7 @@ const os = require('os');
 const { spawn } = require('child_process');
 
 const IS_WIN = process.platform === 'win32';
-const { psError, cleanLine, parseWinget, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, appName, norm, roots: rootsFor, safeToDelete: safeFor } = require('./lib');
+const { psError, cleanLine, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, norm, roots: rootsFor, safeToDelete: safeFor } = require('./lib');
 const env = (k) => process.env[k] || '';
 const roots = () => rootsFor(process.env);
 const safeToDelete = (p, selfKey) => safeFor(p, process.env, appsCache.filter((a) => a.key !== selfKey).map((a) => a.location));
@@ -234,27 +235,7 @@ async function nvidiaDownload(url, version) {
 
 /* ───────────────────────── winget ───────────────────────── */
 
-const wgNames = new Map(); // winget id -> name, for the log of what was done
-async function wingetList() {
-  const res = await runProc('winget.exe', ['upgrade', '--accept-source-agreements', '--disable-interactivity'], { env: { ...process.env } });
-  if (res.code === -1) return { missing: true, apps: [] };
-  const apps = parseWinget(res.output);
-  for (const a of apps) wgNames.set(a.id, appName(a.name, a.id));
-  return { apps };
-}
-
-async function wingetUpgrade(ids) {
-  const results = [];
-  for (let k = 0; k < ids.length; k++) {
-    const id = ids[k];
-    send('wg:progress', { id, index: k, total: ids.length, line: 'Starting…' });
-    const res = await runProc('winget.exe', ['upgrade', '--id', id, '--exact', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'], {},
-      (line) => send('wg:progress', { id, index: k, total: ids.length, line }));
-    const tail = res.output.split(/\r?\n/).map(cleanLine).filter(Boolean).slice(-1)[0] || '';
-    results.push({ id, name: wgNames.get(id) || appName('', id), ok: res.code === 0, code: res.code, message: tail });
-  }
-  return results;
-}
+const appUpdates = appupdate.make({ runProc, runPs, fetcher: (u, o) => net.fetch(u, o), fs, tmp: () => os.tmpdir() });
 
 /* ───────────────────────── installed apps ───────────────────────── */
 
@@ -931,8 +912,8 @@ handle('wu:list', () => runPs(WU_LIST));
 handle('wu:install', (ids) => runPs(wuInstallScript(ids), (line) => send('wu:progress', line)));
 handle('nv:check', nvidiaCheck);
 handle('nv:download', (url, version) => nvidiaDownload(url, version));
-handle('wg:list', wingetList);
-handle('wg:upgrade', (ids) => wingetUpgrade(ids));
+handle('wg:list', () => appUpdates.list());
+handle('wg:upgrade', (ids) => appUpdates.upgrade(ids, (p) => send('wg:progress', p)));
 handle('apps:list', appsList);
 handle('apps:sizes', appsSizes);
 handle('apps:icon', appIcon);

@@ -1,4 +1,4 @@
-PC WORKBENCH v2.5.0
+PC WORKBENCH v2.5.1
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -40,6 +40,12 @@ updates itself. You can turn that off in Settings.
 It keeps the version before. To return to it, use Settings, or open
 "Go back to the last version" in this folder if the app won't open.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+2.5.1
+- App updates get past more problems: apps installed for one user only (such as FFmpeg), apps that ask for another app you already have in a different form (AltServer and iTunes), and sites that turn winget's downloader away (Blender).
+- "Updated" is only shown once Windows lists the new version. Before, an installer that quietly failed still counted, as with Proton Mail.
+- Apps like Proton Mail and Discord delete the old version before installing the new one, and end up broken if a file is in use. Workbench now checks first and asks you to close the app.
+- When an update doesn't work, the reason is written under the app.
 
 2.5.0
 - Optional Windows updates are listed now, the ones Windows Settings shows with "Download & install". They have their own section, are labeled Optional and start unticked, so they're only installed if you pick them.

@@ -37,7 +37,7 @@
         { name: 'Notepad++ (64-bit x64)', id: 'Notepad++.Notepad++', version: '8.7.1', available: '8.7.4', source: 'winget' },
         { name: 'Spotify', id: 'Spotify.Spotify', version: '1.2.50.335', available: '1.2.52.442', source: 'winget', explicit: true },
       ] }; },
-      upgrade: async (ids) => { for (let k = 0; k < ids.length; k++) { emit('wg', { id: ids[k], index: k, total: ids.length, line: 'Downloading…' }); await wait(500); } return ids.map((id) => ({ id, ok: true })); },
+      upgrade: async (ids) => { for (let k = 0; k < ids.length; k++) { emit('wg', { id: ids[k], index: k, total: ids.length, line: 'Downloading…' }); await wait(500); } emit('wg', { id: ids[0], index: ids.length - 1, total: ids.length, line: 'Checking the new version…', checking: true }); await wait(900); return ids.map((id) => (id === 'OBSProject.OBSStudio' ? { id, ok: false, message: 'Its download site refused the download (HTTP 403).' } : id === 'Discord.Discord' ? { id, ok: false, unchanged: true, message: 'Its installer finished, but version 1.0.9170 is still there. Close the app, also next to the clock, then update again.' } : { id, ok: true })); },
       onProgress: on('wg'),
     },
     apps: {
