@@ -43,6 +43,8 @@ No internet? Put a newer PC-Workbench zip in the Updates folder instead.
 
 2.5.2
 - Windows updates no longer show a made-up size, such as 90 GB for a monthly update. Windows counts files for every language and feature, and only downloads the ones your PC needs. A size is shown only when Windows gives a real one, as for drivers.
+- Security updates are listed first.
+- Install, download and other buttons no longer spin their icon while they work. Only the round Check and Refresh arrows turn.
 
 2.5.1
 - App updates get past more problems: apps installed for one user only (such as FFmpeg), apps that ask for another app you already have in a different form (AltServer and iTunes), and sites that turn winget's downloader away (Blender).

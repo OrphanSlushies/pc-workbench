@@ -99,7 +99,8 @@ input[type=search] { min-width: 240px; }
 .btn.ghost { background: transparent; }
 .btn.sm { padding: 5px 10px; font-size: 12.5px; }
 .btn svg.i { width: 16px; height: 16px; }
-.btn.busy svg.i { animation: spin 1s linear infinite; }
+/* only the round arrow turns; other icons, such as a download arrow, fade in and out */
+.btn.busy svg.i { animation: pulse 1s infinite; } .btn.busy svg.i:has(use[href="#i-refresh"]) { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .seg { display: inline-flex; border: 1px solid var(--stroke); border-radius: var(--r-ctrl); overflow: hidden; }

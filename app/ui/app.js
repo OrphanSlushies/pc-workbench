@@ -241,7 +241,7 @@
     const prog = $('#wuProg'); prog.classList.remove('hidden');
     $('.line', prog).textContent = 'Starting…'; $('.nums', prog).textContent = plural(ids.length, 'update');
     window.WB.job('wu', { label: `Installing ${plural(ids.length, 'Windows update')}`, view: 'wu' }); let end = null;
-    busy($('#wuInstall'), true); busy($('#wuCheck'), true);
+    busy($('#wuInstall'), true); $('#wuCheck').disabled = true;
     const off = hk.wu.onProgress((line) => { $('.line', prog).textContent = line; });
     try {
       const r = await hk.wu.install(ids);
