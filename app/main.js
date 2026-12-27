@@ -907,17 +907,18 @@ async function runUpdater(opt) {
   // as -EncodedCommand, so the script execution policy doesn't apply.
   const bodyFile = path.join(os.tmpdir(), 'pc-workbench-updater.txt');
   await fsp.writeFile(bodyFile, body, 'utf8');
-  await runPs(`$b = [IO.File]::ReadAllText(${psStr(bodyFile)})
+  const pid = await runPs(`$b = [IO.File]::ReadAllText(${psStr(bodyFile)})
 $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($b))
-Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-EncodedCommand',$enc)
-'@@R true'`);
+$p = Start-Process -FilePath 'powershell.exe' -PassThru -WindowStyle Hidden -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-EncodedCommand',$enc)
+'@@R ' + $p.Id`);
   // only close once the updater has really started (it writes the nonce to its log first)
   for (let i = 0; i < 120; i++) {
     await sleep(250);
     const txt = await fsp.readFile(logFile, 'utf8').catch(() => '');
     if (txt.includes(nonce)) { setTimeout(() => app.quit(), 200); return true; }
   }
-  throw new Error("The updater didn't start, so the app stayed open. Try again, or tell Claude.");
+  let alive = true; try { process.kill(pid, 0); } catch { alive = false; }
+  throw new Error(`The updater didn't start, so the app stayed open. Try again. (${alive ? 'Windows is still opening it' : 'It closed too soon'})`);
 }
 
 // The script with its parameters filled in. Comments go, to stay well under Windows' limit for a command line.
