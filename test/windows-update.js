@@ -33,6 +33,14 @@ async function press(v, wait = 0, button = '#updBtn') {
     if (now !== `Update to ${v}`) return false;
     await sleep(wait); const waited = version() === from && (await label(ask)) === now;
     if (waited) await click(ask, button);
+    // what the page says while it installs, for an update that doesn't start
+    const at = Date.now(); let last = '';
+    while (waited && version() === from && Date.now() - at < 60000) {
+      await sleep(1000); if (!running()) break;
+      const says = await ask("[document.querySelector('#updLive'),document.querySelector('#updBtn'),document.querySelector('#toast')].map((e)=>e?e.textContent.trim()+(e.disabled?' (off)':''):'').join(' | ')");
+      if (says === null) break;
+      if (says !== last) { last = says; console.log(`  ${v} after ${Math.round((Date.now() - at) / 1000)} s: ${says}`); }
+    }
     return waited;
   } catch (e) { console.log('press:', e.message); return false; }
 }
