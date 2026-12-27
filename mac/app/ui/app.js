@@ -380,7 +380,14 @@
       if (stage === 'done' && !ok) setSt(i, '<span class="dot warn"></span>Not finished');
     });
     let res = [];
-    try { res = await hk.apps.uninstall(items); } catch (e) { toast('Remove failed: ' + e.message); }
+    try {
+      res = await hk.apps.uninstall(items);
+      const open = res.filter((r) => r.open);
+      if (open.length && confirm(`${open.map((r) => r.name).join(', ')} didn't close. Force ${open.length > 1 ? 'them' : 'it'} to close and remove ${open.length > 1 ? 'them' : 'it'}?\n\nAnything not saved in ${open.length > 1 ? 'them' : 'it'} will be lost.`)) {
+        const again = await hk.apps.uninstall(items.filter((x) => open.some((r) => r.key === x.key)).map((x) => ({ ...x, force: true })));
+        res = res.map((r) => again.find((x) => x.key === r.key) || r);
+      }
+    } catch (e) { toast('Remove failed: ' + e.message); }
     off();
     state.apps.running = false;
     let freed = 0, removed = 0;

@@ -24,7 +24,7 @@ async function basics() {
     await casks.download(c, f, { fetcher: fetch }); const u = await casks.updateFile(c, f, '/Applications/Keka.app');
     const a = (await apps.list()).find((x) => x.name === 'Keka'); fs.mkdirSync(`${HOME}/Library/Caches/${a.id}`, { recursive: true }); fs.writeFileSync(`${HOME}/Library/Caches/${a.id}/x`, 'x'.repeat(9999));
     await sh.run('/usr/bin/open', ['-g', a.path]); await new Promise((r2) => setTimeout(r2, 20000)); const open = await apps.running(a.path);
-    const p = await apps.plan(a); A.ok(p.folders.length >= 2, JSON.stringify(p)); const x = await apps.uninstall(a, p.folders.map((y) => y.path), { shell }); A.ok(x.ok, JSON.stringify(x)); A.ok(!fs.existsSync(a.path)); return { ver: u.version, wasOpen: open, folders: x.folders };
+    const p = await apps.plan(a); A.ok(p.folders.length >= 2, JSON.stringify(p)); let x = await apps.uninstall(a, p.folders.map((y) => y.path), { shell }); const forced = !!x.open; if (forced) x = await apps.uninstall(a, p.folders.map((y) => y.path), { shell, force: true }); A.ok(x.ok, JSON.stringify(x)); A.ok(!fs.existsSync(a.path)); return { ver: u.version, wasOpen: open, forced, folders: x.folders };
   });
   await step('empty the Trash', async () => { const q = await clean.trashQuery(), r = await clean.trashEmpty(); return { q, r }; });
   await step('clean up', async () => { const s = await clean.scan(); fs.mkdirSync(`${HOME}/Library/Logs/mw-test`, { recursive: true }); const f = `${HOME}/Library/Logs/mw-test/old.log`; fs.writeFileSync(f, 'x'); fs.writeFileSync(f + '2', 'x'); fs.utimesSync(f, new Date('2025-01-01'), new Date('2025-01-01')); await clean.clean(['logs']); A.ok(!fs.existsSync(f)); A.ok(fs.existsSync(f + '2')); return s.map((x) => `${x.name}: ${x.files}`); });

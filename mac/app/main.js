@@ -45,7 +45,7 @@ handle('apps:list', async () => (list = await apps.list()));
 handle('apps:sizes', async () => { await apps.pool(list, 3, async (a) => { a.size = await apps.dirSize(a.path); send('apps:size', { key: a.key, size: a.size }); }); return true; });
 handle('apps:icon', async (key) => { const a = list.find((x) => x.key === key); if (!a) return null; return apps.icon(a.path); });
 handle('apps:plan', async (keys) => { const out = []; for (const a of list.filter((x) => keys.includes(x.key))) out.push(await apps.plan(a)); return out; });
-handle('apps:uninstall', async (items) => { const out = []; for (let k = 0; k < items.length; k++) { const a = list.find((x) => x.key === items[k].key); if (!a) continue; const step = (stage, x) => send('apps:progress', { key: a.key, name: a.name, index: k, total: items.length, stage, ...x }); const r = await apps.uninstall(a, items[k].folders || [], { shell, step }); step('done', { ok: r.ok }); out.push(r); if (r.ok) list = list.filter((x) => x !== a); } return out; });
+handle('apps:uninstall', async (items) => { const out = []; for (let k = 0; k < items.length; k++) { const a = list.find((x) => x.key === items[k].key); if (!a) continue; const step = (stage, x) => send('apps:progress', { key: a.key, name: a.name, index: k, total: items.length, stage, ...x }); const r = await apps.uninstall(a, items[k].folders || [], { shell, force: items[k].force === true, step }); step('done', { ok: r.ok }); out.push(r); if (r.ok) list = list.filter((x) => x !== a); } return out; });
 
 handle('junk:scan', () => clean.scan());
 handle('junk:clean', (ids) => clean.clean(ids, (p) => send('junk:progress', p)));
