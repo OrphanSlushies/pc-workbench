@@ -147,6 +147,7 @@ for ($k = 0; $k -lt $coll.Count; $k++) {
   $i = $s.CreateUpdateInstaller(); $i.Updates = $one
   $code = 4; $again = $false; $err = $why[$k]
   if ($null -eq $err) { try { $res = $i.Install(); $code = $res.ResultCode; $err = $res.GetUpdateResult(0).HResult; if ($res.RebootRequired) { $again = $true; $reboot = $true } } catch { $err = $_.Exception.HResult } }
+  if (('{0:X8}' -f [int]$err) -eq '80242014') { $code = 2; $again = $true; $reboot = $true } # installed, the rest happens at the restart
   $results += [pscustomobject]@{ id = $u.Identity.UpdateID; title = $u.Title; ok = ($code -eq 2 -or $code -eq 3); code = $code; reboot = $again; error = ('0x{0:X8}' -f [int]$err) }
 }
 '@@R ' + (ConvertTo-Json -Compress -Depth 4 -InputObject @{ results = $results; reboot = $reboot })
