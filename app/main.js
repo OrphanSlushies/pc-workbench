@@ -13,7 +13,7 @@ const os = require('os');
 const { spawn } = require('child_process');
 
 const IS_WIN = process.platform === 'win32';
-const { psError, cleanLine, parseWinget, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, norm, roots: rootsFor, safeToDelete: safeFor } = require('./lib');
+const { psError, cleanLine, parseWinget, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, appName, norm, roots: rootsFor, safeToDelete: safeFor } = require('./lib');
 const env = (k) => process.env[k] || '';
 const roots = () => rootsFor(process.env);
 const safeToDelete = (p, selfKey) => safeFor(p, process.env, appsCache.filter((a) => a.key !== selfKey).map((a) => a.location));
@@ -227,10 +227,13 @@ async function nvidiaDownload(url, version) {
 
 /* ───────────────────────── winget ───────────────────────── */
 
+const wgNames = new Map(); // winget id -> name, for the log of what was done
 async function wingetList() {
   const res = await runProc('winget.exe', ['upgrade', '--accept-source-agreements', '--disable-interactivity'], { env: { ...process.env } });
   if (res.code === -1) return { missing: true, apps: [] };
-  return { apps: parseWinget(res.output) };
+  const apps = parseWinget(res.output);
+  for (const a of apps) wgNames.set(a.id, appName(a.name, a.id));
+  return { apps };
 }
 
 async function wingetUpgrade(ids) {
@@ -241,7 +244,7 @@ async function wingetUpgrade(ids) {
     const res = await runProc('winget.exe', ['upgrade', '--id', id, '--exact', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'], {},
       (line) => send('wg:progress', { id, index: k, total: ids.length, line }));
     const tail = res.output.split(/\r?\n/).map(cleanLine).filter(Boolean).slice(-1)[0] || '';
-    results.push({ id, ok: res.code === 0, code: res.code, message: tail });
+    results.push({ id, name: wgNames.get(id) || appName('', id), ok: res.code === 0, code: res.code, message: tail });
   }
   return results;
 }

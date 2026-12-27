@@ -102,3 +102,11 @@ test('health report: dark mode, and nothing made up on a healthy PC', () => {
   A.ok(!J.compare({ devices: 1 }, now).some((r) => /Devices/.test(r.what)), 'counts from 2.2.1 and earlier are left out');
   A.equal(J.compare({ badDevices: 1 }, now)[0].good, true);
 });
+
+test('health report: readable names', () => {
+  const L = require('../app/lib'), names = (l) => b.healthTables({ 'Startup programs': l }).at(-1).rows;
+  A.equal(L.appName('CrystalDiskMark 9.0.1', 'CrystalDewWorld.CrystalDiskMark'), 'CrystalDiskMark'); A.equal(L.appName('Microsoft Visual C++ 2015-2022 Redistri…', 'Microsoft.VCRedist.2015+.x64'), 'VCRedist 2015+ x64');
+  A.equal(L.appName('', 'Proton.ProtonMail'), 'ProtonMail'); A.equal(L.appName('', 'XPFCG5NRKXQPKT'), 'XPFCG5NRKXQPKT');
+  A.deepEqual(names(['OneDriveSetup', 'OneDriveSetup', 'GoogleChromeAutoLaunch_79FD1DA02E2DEFED414F2179C888AED9', 'electron.app.CurseForge', 'Mozilla-Firefox-308046B0AF4A39CB', 'Mozilla-Firefox-CA9422711AE1A81C', 'Stream Deck']),
+    [['Count', '7'], ['Names', 'OneDriveSetup (2 entries), Google Chrome, CurseForge, Mozilla Firefox (2 entries), Stream Deck']]);
+});
