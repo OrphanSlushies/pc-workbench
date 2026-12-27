@@ -44,6 +44,7 @@ function actionText(ch, args, r) {
     case 'wg:upgrade': return good.length ? `Updated ${n(good.length, 'app')}: ${names(good.map((x) => x.name || x.id))}` : '';
     case 'nv:download': return `Opened the NVIDIA ${args[1] || ''} driver installer`.replace('  ', ' ');
     case 'bench:intelGet': return `Opened the Intel ${args[1] || ''} graphics driver installer`.replace('  ', ' ');
+    case 'bench:intelDrvGet': return r ? `Opened the Intel ${r.kind} driver installer (${r.version})` : '';
     case 'drv:intel': return 'Installed Intel Driver & Support Assistant';
     case 'junk:clean': case 'temp:clear': { const f = L.reduce((s, x) => s + ((x && x.freed) || 0), 0); return f > 1e6 ? `Cleaned up ${gb(f)} of junk files`.replace('0.0 GB', `${Math.round(f / 1048576)} MB`) : ''; }
     case 'disk:trash': return r && r.name ? `Moved ${r.name} to the Recycle Bin (${r.size > 1e8 ? gb(r.size) : `${Math.max(1, Math.round(r.size / 1048576))} MB`})` : '';

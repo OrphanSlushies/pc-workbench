@@ -109,6 +109,10 @@
             <div class="k"><svg class="i"><use href="#i-gpu"/></svg>Graphics drivers</div>
             <div class="v" id="tNv">—</div><div class="s" id="tNvS">Not checked yet</div>
           </div>
+          <div class="glass tile" data-go="drv">
+            <div class="k"><svg class="i"><use href="#i-chip"/></svg>Intel drivers</div>
+            <div class="v" id="tInt">—</div><div class="s" id="tIntS">Not checked yet</div>
+          </div>
           <div class="glass tile" data-go="wg">
             <div class="k"><svg class="i"><use href="#i-up"/></svg>App updates</div>
             <div class="v" id="tWg">—</div><div class="s" id="tWgS">Not checked yet</div>
@@ -394,13 +398,14 @@
       <!-- Drivers -->
       <section class="view" id="v-drv">
         <div class="glass head">
-          <div class="titles"><h1>Other drivers</h1><span class="sub">Every hardware driver, and driver updates Windows has for them</span></div>
+          <div class="titles"><h1>Other drivers</h1><span class="sub">Every hardware driver, and newer ones from Intel and Windows Update</span></div>
           <div class="grow"></div>
           <button class="btn" id="drvRefresh"><svg class="i"><use href="#i-refresh"/></svg>Check</button>
         </div>
+        <div class="glass card hidden" id="intUpd"></div>
+        <div class="glass card" id="drvUpd"></div>
         <div class="glass card" id="dkCard"><h3 class="wb-h">Saved on this drive</h3><div id="dkBox"></div></div>
         <div class="glass banner" id="drvIntel"></div>
-        <div class="glass card" id="drvUpd"></div>
         <div class="glass toolbar">
           <input type="search" id="drvQ" placeholder="Search devices">
           <label class="tog"><input type="checkbox" id="drvMain" checked><span></span>Main hardware only</label>
