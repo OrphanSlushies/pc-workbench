@@ -7,7 +7,9 @@ const READ = `
 Read-Part 'Processor type' { $p = Get-CimInstance Win32_Processor | Select-Object -First 1; @{ maker = [string]$p.Manufacturer; id = [string]$p.Caption; cores = [int]$p.NumberOfCores; bits = [int]$p.DataWidth; arch = [int]$p.Architecture; platform = (Get-ItemProperty 'HKLM:\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0').'Platform Specific Field 1' } }
 Read-Part 'Security chip' { [string](Get-CimInstance -Namespace root/cimv2/Security/MicrosoftTpm -ClassName Win32_Tpm | Select-Object -First 1).SpecVersion }
 Read-Part 'Secure Boot' {
-  $c = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control'; $f = (Get-ItemProperty $c).PEFirmwareType; $o = @{ uefi = $(if ($f) { $f -eq 2 } else { $null }); on = $false }
+  $c = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control'; $f = (Get-ItemProperty $c).PEFirmwareType; $o = @{ uefi = $null; on = $false }
+  # some PCs don't have that value; a GPT system partition means the same as UEFI startup
+  if ($f) { $o.uefi = $f -eq 2 } else { $d = @(Get-CimInstance Win32_DiskPartition | Where-Object { $_.BootPartition -or $_.Type -eq 'GPT: System' }); if ($d.Count) { $o.uefi = [bool]($d | Where-Object { $_.Type -like 'GPT*' }) } }
   $s = Get-ItemProperty ($c + '\\SecureBoot\\State') -ErrorAction SilentlyContinue; if ($s) { $o.on = ($s.UEFISecureBootEnabled -eq 1) }
   $v = Get-ItemProperty ($c + '\\SecureBoot\\Servicing') -ErrorAction SilentlyContinue; if ($v) { $o.status = [string]$v.UEFICA2023Status; $o.error = ($v.UEFICA2023Error -and $v.UEFICA2023Error -ne 0) }
   if ($o.on) { try { $o.cert = [Text.Encoding]::ASCII.GetString((Get-SecureBootUEFI -Name db).bytes) -match 'Windows UEFI CA 2023' } catch { } }
