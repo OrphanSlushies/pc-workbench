@@ -1,5 +1,5 @@
 // Mac Workbench — ties the parts together: health, repairs, backup, tools, new Mac setup and what's saved on the drive.
-const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path');
+const fs = require('./diskfs'), fsp = fs.promises, os = require('os'), path = require('path');
 const { run, text } = require('./sh');
 const { arr, cleanLine, caskTag, parseInstallers, cmpVer } = require('./lib');
 const health = require('./health'), casks = require('./casks'), apps = require('./apps'), fixes = require('./fixes'), hw = require('./hwtest'), job = require('./job');

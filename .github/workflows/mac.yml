@@ -28,7 +28,7 @@ jobs:
     needs: build
     strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15, macos-26, macos-26-intel] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions: { contents: write }
     env: { MW_THROWAWAY: 1, MW_SUDO: 1 }
     steps:
@@ -45,6 +45,9 @@ jobs:
           cd mac/build && npm install --no-audit --no-fund >/dev/null && cd ../..
           mkdir -p ~/mw-disk/keep && mkfile 5m ~/mw-disk/keep/a.bin ~/mw-disk/b.bin
           MW_SHOT="$PWD/mac/dev/shots.js" MW_OUT="$PWD/out/shots" MW_KIT="$PWD/kit" MW_JS="Promise.all([hk.disk.scan('$HOME/mw-disk').then(async (r) => [r, await hk.disk.trash('$HOME/mw-disk/b.bin'), await hk.disk.trash('/Applications/Safari.app').catch((e) => e.message), (await hk.disk.view('$HOME/mw-disk')).children.map((c) => c.name)]), hk.bench.toolsGet(['GrandPerspective']).then(async (a) => [a, await hk.bench.appsSave(['vlc', 'google-chrome', 'steam'])]), hk.au.list().then((r) => hk.au.upgrade(r.apps.map((a) => a.path)))])" mac/build/node_modules/.bin/electron mac/app 2>&1 | tail -20; cat out/shots/log.txt out/shots/js.txt; ls ~/mw-disk ~/.Trash | tee out/shots/trash.txt
+      - name: Files and updates, inside Electron
+        if: always()
+        run: set -o pipefail; MW_DMG="$(ls "$PWD"/dmg/*.dmg)" mac/build/node_modules/.bin/electron mac/dev/files.js 2>&1 | tee out/files.txt
       - name: Everything it does to a Mac
         if: always()
         run: set -o pipefail; MW_DMG="$(ls dmg/*.dmg)" node mac/dev/live.js 2>&1 | tee out/live.txt

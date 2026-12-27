@@ -1,6 +1,6 @@
 // Mac Workbench — finds, downloads and installs Mac apps using Homebrew's public list of official download addresses.
 // Homebrew itself isn't needed or installed. Every app must be signed and accepted by macOS before it is used.
-const fs = require('fs'), fsp = fs.promises, path = require('path'), crypto = require('crypto'), os = require('os');
+const fs = require('./diskfs'), fsp = fs.promises, path = require('path'), crypto = require('crypto'), os = require('os');
 const { run, plistFile, must, shStr } = require('./sh');
 const { arr, cmpVer } = require('./lib');
 
@@ -133,6 +133,16 @@ async function putApp(from, to) {
   try { await fsp.rename(next, to); } catch (e) { if (had) await fsp.rename(prev, to); throw e; }
   await fsp.rm(prev, { recursive: true, force: true }).catch(() => {});
 }
+// 1.1.2 and older couldn't delete the old copy after an update, and the next update of that app then failed. Old copies are only
+// deleted when the app itself is in place, so a swap that was cut short can still be put right by hand.
+async function sweep(folders) {
+  let gone = 0;
+  for (const d of new Set(folders)) for (const n of await fsp.readdir(d).catch(() => [])) {
+    if (!/\.app\.mw-old$/.test(n) || !(await fsp.access(path.join(d, n.slice(0, -7))).then(() => true, () => false))) continue;
+    await fsp.rm(path.join(d, n), { recursive: true, force: true }).then(() => gone++, () => {});
+  }
+  return gone;
+}
 const appsDir = async () => { try { await fsp.access('/Applications', fs.constants.W_OK); return '/Applications'; } catch { return path.join(os.homedir(), 'Applications'); } };
 async function installFile(c, file) {
   return withFile(c, file, async (x) => {
@@ -154,4 +164,4 @@ async function updateFile(c, file, target) {
   });
 }
 
-module.exports = { LIST, slim, resolve, catalog, newer, findFor, updatesFor, hashFile, download, kindOf, signer, checkApp, withFile, putApp, installFile, updateFile };
+module.exports = { LIST, slim, resolve, catalog, newer, findFor, updatesFor, hashFile, download, kindOf, signer, checkApp, withFile, putApp, sweep, installFile, updateFile };

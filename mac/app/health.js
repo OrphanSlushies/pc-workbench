@@ -1,5 +1,5 @@
 // Mac Workbench — the health check. It only reads. Each part can fail by itself without losing the rest.
-const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path'), dns = require('dns').promises, net = require('net');
+const fs = require('./diskfs'), fsp = fs.promises, os = require('os'), path = require('path'), dns = require('dns').promises, net = require('net');
 const { run, text, profiler, plistFile } = require('./sh');
 const { arr, parsePlist, major, oldestPatched, suddenShutdowns, cmpVer } = require('./lib');
 

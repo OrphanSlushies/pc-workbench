@@ -1,5 +1,5 @@
 // Mac Workbench — installed apps: listing, sizes, and moving an app and its leftovers to the Trash.
-const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path');
+const fs = require('./diskfs'), fsp = fs.promises, os = require('os'), path = require('path');
 const { run, osa, finder, plistFile, asStr } = require('./sh');
 const { machoArchs, archText, safeToTrash, ownsLeftover, LEFT_ROOTS, APP_ROOTS } = require('./lib');
 

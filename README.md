@@ -6,7 +6,7 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 
 **[Download the latest version](https://github.com/OrphanSlushies/pc-workbench/releases/latest)** (get `PC-Workbench-vX.Y.Z.zip`)
 
-**On a Mac?** [Download Mac Workbench 1.1.2](https://github.com/OrphanSlushies/pc-workbench/releases/tag/mac-v1.1.2), or [read about it below](#mac-workbench).
+**On a Mac?** [Download Mac Workbench 1.1.3](https://github.com/OrphanSlushies/pc-workbench/releases/tag/mac-v1.1.3), or [read about it below](#mac-workbench).
 
 > This is an early release. Try it on your own PC before using it on someone else's, and please [report problems](https://github.com/OrphanSlushies/pc-workbench/issues).
 
@@ -121,7 +121,7 @@ The Mac version, for Apple silicon (M series) and Intel Macs on macOS 13 or newe
 | ![Battery test on a Mac](screenshots/mac-battery-health.jpg)<br>Battery | ![Repairs on a Mac](screenshots/mac-repairs.jpg)<br>Repairs |
 | ![Disk space on a Mac](screenshots/mac-disk-space.jpg)<br>Disk space | |
 
-1. Download `Mac-Workbench-v1.1.2.dmg` from the [Mac release](https://github.com/OrphanSlushies/pc-workbench/releases/tag/mac-v1.1.2), open it and drag Mac Workbench to Applications or a USB drive.
+1. Download `Mac-Workbench-v1.1.3.dmg` from the [Mac release](https://github.com/OrphanSlushies/pc-workbench/releases/tag/mac-v1.1.3), open it and drag Mac Workbench to Applications or a USB drive.
 2. Open it and choose **Done** on the warning. The app isn't signed with a paid Apple account.
 3. Go to **System Settings > Privacy & Security** and choose **Open Anyway**.
 

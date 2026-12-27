@@ -1,6 +1,6 @@
 // Mac Workbench — Disk space: scans a drive or folder once, then lets the window browse folder sizes.
 // It keeps every folder, plus files of 1 MB or more by name. Smaller files are counted per folder.
-const fsp = require('fs').promises, path = require('path');
+const fsp = require('./diskfs').promises, path = require('path');
 
 const BIG = 1e6, KEEP = 200; // named files per folder, largest first
 const DATA = '/System/Volumes/Data';

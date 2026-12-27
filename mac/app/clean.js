@@ -1,5 +1,5 @@
 // Mac Workbench — junk files and the Trash. Nothing outside these lists is ever deleted here.
-const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path');
+const fs = require('./diskfs'), fsp = fs.promises, os = require('os'), path = require('path');
 const { run, osa, finder, denied } = require('./sh');
 
 const HOME = os.homedir(), LIB = path.join(HOME, 'Library'), CACHES = path.join(LIB, 'Caches');
