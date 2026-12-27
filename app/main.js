@@ -16,7 +16,8 @@ const os = require('os');
 const { spawn } = require('child_process');
 
 const IS_WIN = process.platform === 'win32';
-const { psError, cleanLine, nvVersion, cleanGpuName, findPfid, cmpVer, startupLabel, splitCmd, uninstallMethod, cleanName, norm, roots: rootsFor, safeToDelete: safeFor } = require('./lib');
+const { psError, cleanLine, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, norm, roots: rootsFor, safeToDelete: safeFor } = require('./lib');
+const startup = require('./startup');
 const env = (k) => process.env[k] || '';
 const roots = () => rootsFor(process.env);
 const safeToDelete = (p, selfKey) => safeFor(p, process.env, appsCache.filter((a) => a.key !== selfKey).map((a) => a.location));
@@ -622,68 +623,22 @@ async function junkClean(ids) {
 
 /* ───────────────────────── startup apps ───────────────────────── */
 
-const STARTUP_LIST = `
-$ErrorActionPreference = 'SilentlyContinue'
-$ap = 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved'
-function Enabled($hive, $sub, $name) {
-  $v = (Get-ItemProperty -Path "$($hive):\\$ap\\$sub" -Name $name).$name
-  if ($v -is [byte[]] -and $v.Length -gt 0) { return (($v[0] -band 1) -eq 0) }
-  return $true
-}
-function ExeOf($cmd) {
-  $c = [Environment]::ExpandEnvironmentVariables([string]$cmd).Trim()
-  if ($c -match '^"([^"]+)"') { return $Matches[1] }
-  if ($c -match '^(.+?\\.exe)') { return $Matches[1] }
-  return ($c -split ' ')[0]
-}
-function Prod($exe) { try { return [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductName } catch { return '' } }
-function Pub($exe) { try { return [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).CompanyName } catch { return '' } }
-$out = @()
-$keys = @(
-  @{ hive = 'HKCU'; path = 'Software\\Microsoft\\Windows\\CurrentVersion\\Run'; sub = 'Run'; where = 'Registry (you)' },
-  @{ hive = 'HKLM'; path = 'Software\\Microsoft\\Windows\\CurrentVersion\\Run'; sub = 'Run'; where = 'Registry (all users)' },
-  @{ hive = 'HKLM'; path = 'Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run'; sub = 'Run32'; where = 'Registry (all users, 32-bit)' }
-)
-foreach ($k in $keys) {
-  $item = Get-Item -Path "$($k.hive):\\$($k.path)"
-  if (-not $item) { continue }
-  foreach ($n in $item.GetValueNames()) {
-    if (-not $n) { continue }
-    $cmd = [string]$item.GetValue($n); $exe = ExeOf $cmd
-    $out += [pscustomobject]@{ name = $n; command = $cmd; where = $k.where; hive = $k.hive; sub = $k.sub; value = $n; enabled = (Enabled $k.hive $k.sub $n); publisher = (Pub $exe); product = (Prod $exe); exe = $exe }
-  }
-}
-$folders = @(
-  @{ dir = [Environment]::GetFolderPath('Startup'); hive = 'HKCU'; where = 'Startup folder (you)' },
-  @{ dir = [Environment]::GetFolderPath('CommonStartup'); hive = 'HKLM'; where = 'Startup folder (all users)' }
-)
-$sh = New-Object -ComObject WScript.Shell
-foreach ($f in $folders) {
-  foreach ($file in Get-ChildItem -Path $f.dir -File | Where-Object { $_.Name -ne 'desktop.ini' }) {
-    $target = $file.FullName
-    if ($file.Extension -eq '.lnk') { $t = $sh.CreateShortcut($file.FullName).TargetPath; if ($t) { $target = $t } }
-    $out += [pscustomobject]@{ name = $file.BaseName; command = $target; where = $f.where; hive = $f.hive; sub = 'StartupFolder'; value = $file.Name; enabled = (Enabled $f.hive 'StartupFolder' $file.Name); publisher = (Pub $target); product = (Prod $target); exe = $target }
-  }
-}
-'@@R ' + (ConvertTo-Json -Compress -Depth 3 -InputObject @($out))
-`;
-
 let startupCache = [];
 const startupId = (x) => [x.hive, x.sub, x.value].join('|');
 async function startupList() {
-  startupCache = [].concat((await runPs(STARTUP_LIST)) || []).filter((x) => x && x.value);
-  return startupCache.map((x) => ({ ...x, id: startupId(x), name: startupLabel(x) }));
+  startupCache = await startup.list(runPs);
+  return startupCache.map((x) => ({ ...x, id: startupId(x) }));
 }
 // Discord and similar start through an updater without an icon: "Update.exe --processStart Discord.exe" runs app-1.2.3\Discord.exe
 async function startupIcon(id) {
   const a = startupCache.find((x) => startupId(x) === id), exe = a && String(a.exe || '');
   if (!exe || !path.isAbsolute(exe)) return {};
-  const m = String(a.command).match(/--processStart(?:=|\s+)"?([^"\\/]+?\.exe)/i), tries = [exe];
-  if (m) {
+  const inner = startup.started(a.command), tries = [exe];
+  if (inner) {
     const dir = path.dirname(exe), apps = (await fsp.readdir(dir).catch(() => [])).filter((n) => /^app-\d/.test(n)).sort((x, y) => cmpVer(y.slice(4), x.slice(4)));
-    tries.unshift(...apps.map((n) => path.join(dir, n, m[1])));
+    tries.unshift(...apps.map((n) => path.join(dir, n, inner)));
   }
-  const missing = await fsp.access(exe).then(() => false, (e) => e.code === 'ENOENT');
+  const missing = await startup.isMissing(exe);
   return { missing, icon: missing ? null : await firstIcon(tries) };
 }
 
@@ -1215,4 +1170,4 @@ else {
 }
 
 
-if (process.env.HK_TEST) module.exports = { liveCheck, installUpdate, updaterBody, wentBack, DRIVES_LIST, WU_LIST, NV_INFO, APPS_LIST, RB_QUERY, RB_EMPTY, STARTUP_LIST, DRIVERS_LIST, startupSetScript, wuInstallScript, psStr, junkTargets };
+if (process.env.HK_TEST) module.exports = { liveCheck, installUpdate, updaterBody, wentBack, DRIVES_LIST, WU_LIST, NV_INFO, APPS_LIST, RB_QUERY, RB_EMPTY, STARTUP_LIST: startup.LIST, DRIVERS_LIST, startupSetScript, wuInstallScript, psStr, junkTargets };

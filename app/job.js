@@ -7,7 +7,8 @@ const names = (L) => (L.length > 8 ? `${L.slice(0, 8).join(', ')} and ${L.length
 function snapshot(h) {
   const o = {}, free = arr(h['Free space']).filter((v) => v.size > 0);
   if (free.length) o.free = Object.fromEntries(free.map((v) => [v.id, v.free]));
-  if (h['Startup programs'] != null) o.startup = arr(h['Startup programs']).length;
+  // called "startup" up to 2.10.0, which also counted the ones turned off, so those counts aren't compared
+  if (h['Startup programs'] != null) o.startupOn = arr(h['Startup programs']).filter((x) => x.on).length;
   // called "devices" up to 2.2.1, which counted one too many on a PC with none, so those counts aren't compared
   if (h.Devices != null) o.badDevices = arr(h.Devices).filter((d) => d.code !== 22).length;
   if (h['Microsoft Defender'] != null) o.defender = !!h['Microsoft Defender'];
@@ -23,7 +24,7 @@ function compare(a, b) {
   const rows = [], add = (what, x, y, good) => rows.push({ what, before: String(x), after: String(y), good: x === y ? null : good });
   const both = (k) => a[k] !== undefined && b[k] !== undefined;
   if (a.free && b.free) for (const id of Object.keys(b.free)) if (a.free[id] !== undefined) { const d = b.free[id] - a.free[id]; add(`Free space on ${id}`, gb(a.free[id]), gb(b.free[id]), Math.abs(d) < 1e8 ? null : d > 0); }
-  if (both('startup')) add('Startup entries', a.startup, b.startup, b.startup < a.startup);
+  if (both('startupOn')) add('Startup apps turned on', a.startupOn, b.startupOn, b.startupOn < a.startupOn);
   if (both('badDevices')) add('Devices with problems', a.badDevices, b.badDevices, b.badDevices < a.badDevices);
   if (both('defender')) add('Microsoft Defender', a.defender ? 'On' : 'Off', b.defender ? 'On' : 'Off', a.defender === b.defender ? null : b.defender);
   if (both('activated')) add('Windows activated', a.activated ? 'Yes' : 'No', b.activated ? 'Yes' : 'No', b.activated);

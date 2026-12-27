@@ -60,8 +60,8 @@
         { id: 'shader', name: 'Graphics shader caches', desc: 'DirectX, NVIDIA, AMD and Intel shader caches. Games rebuild them, so the first launch after is slower.', on: false, size: 3.2e9, files: 4100 },
       ]; }, clean: async (ids) => ids.map((id) => ({ id, freed: 1e8, skipped: 3 })), onProgress: on('junk') },
     startup: { icon: async (id) => (id === '2' ? { missing: true } : { icon: 'icons/icon64.png' }), list: async () => [
-      { id: '2', name: 'CurseForge', command: 'C:\\Users\\someone\\AppData\\Local\\Programs\\CurseForge Windows\\some\\much\\longer\\folder\\than\\usual\\CurseForge.exe --minimized --and-a-long-list-of-options', where: 'Registry (all users, 32-bit)', hive: 'HKCU', sub: 'Run', value: 'CurseForge', enabled: false, publisher: '' },
-      { id: '0', name: 'Discord', command: 'C:\\x\\Update.exe --processStart Discord.exe', where: 'Registry (you)', hive: 'HKCU', sub: 'Run', value: 'Discord', enabled: true, publisher: 'Discord Inc.' },
+      { id: '2', name: 'CurseForge', command: 'C:\\Users\\someone\\AppData\\Local\\Programs\\CurseForge Windows\\some\\much\\longer\\folder\\than\\usual\\CurseForge.exe --minimized --and-a-long-list-of-options', where: 'Registry (all users, 32-bit)', hive: 'HKCU', sub: 'Run', value: 'CurseForge', enabled: false, missing: true, publisher: '' },
+      { id: '0', name: 'Discord', command: 'C:\\x\\Update.exe --processStart Discord.exe', where: 'Registry (you)', hive: 'HKCU', sub: 'Run', value: 'Discord', enabled: true, running: true, publisher: 'Discord Inc.' },
       { id: '1', name: 'Steam', command: 'steam.exe -silent', where: 'Registry (you)', hive: 'HKCU', sub: 'Run', value: 'Steam', enabled: false, publisher: 'Valve Corporation' }], set: async () => true },
     drv: { list: async () => ({ dsa: false, intel: true, drivers: [
       { name: 'NVIDIA GeForce RTX 4080 SUPER', provider: 'NVIDIA', maker: 'NVIDIA', version: '32.0.15.6614', date: '2024-11-05', cls: 'DISPLAY' },
