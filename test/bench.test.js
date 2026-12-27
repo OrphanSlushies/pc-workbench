@@ -81,7 +81,7 @@ test('handlers', async () => {
 });
 test('scripts', () => {
   fs.mkdirSync('/tmp/psb', { recursive: true });
-  const S = { HEALTH: b.HEALTH, LOCALD: require('../app/localacct').DRIVES, PCID: require('../app/names').PC_ID, WINKEY: require('../app/winkey').READ, ENC: require('../app/encrypt').READ, ENCOFF: require('../app/encrypt').offScript('C:', true, true), ENCALLOW: require('../app/encrypt').allowScript, BATTERY: require('../app/hwtest').BATTERY_PS, PART: b.healthPart(['Restore', 'Free space']), DRIVERS: require('../app/drivers').DRIVER_INFO, GPU: b.GPU_INFO, BITLOCKER: b.BITLOCKER, ...b.REPAIR_PS };
+  const S = { HEALTH: b.HEALTH, STARTUP: require('../app/startup').LIST, LOCALD: require('../app/localacct').DRIVES, PCID: require('../app/names').PC_ID, WINKEY: require('../app/winkey').READ, ENC: require('../app/encrypt').READ, ENCOFF: require('../app/encrypt').offScript('C:', true, true), ENCALLOW: require('../app/encrypt').allowScript, BATTERY: require('../app/hwtest').BATTERY_PS, PART: b.healthPart(['Restore', 'Free space']), DRIVERS: require('../app/drivers').DRIVER_INFO, GPU: b.GPU_INFO, BITLOCKER: b.BITLOCKER, ...b.REPAIR_PS };
   for (const [k, v] of Object.entries(S)) { fs.writeFileSync(`/tmp/psb/${k}.ps1`, v); A.ok(Buffer.from(v, 'utf16le').toString('base64').length < 30000, k + ' too long for a command line'); }
 });
 test('blue screens and drive wear', () => {
@@ -104,11 +104,29 @@ test('health report: dark mode, and nothing made up on a healthy PC', () => {
 });
 
 test('health report: readable names', () => {
-  const L = require('../app/lib'), names = (l) => b.healthTables({ 'Startup programs': l }).at(-1).rows;
+  const L = require('../app/lib');
   A.equal(L.appName('CrystalDiskMark 9.0.1', 'CrystalDewWorld.CrystalDiskMark'), 'CrystalDiskMark'); A.equal(L.appName('Microsoft Visual C++ 2015-2022 Redistri…', 'Microsoft.VCRedist.2015+.x64'), 'VCRedist 2015+ x64');
   A.equal(L.appName('', 'Proton.ProtonMail'), 'ProtonMail'); A.equal(L.appName('', 'XPFCG5NRKXQPKT'), 'XPFCG5NRKXQPKT');
-  A.deepEqual(names(['OneDriveSetup', 'OneDriveSetup', 'GoogleChromeAutoLaunch_79FD1DA02E2DEFED414F2179C888AED9', 'electron.app.CurseForge', 'Mozilla-Firefox-308046B0AF4A39CB', 'Mozilla-Firefox-CA9422711AE1A81C', 'Stream Deck']),
-    [['Count', '7'], ['Names', 'OneDriveSetup (2 entries), Google Chrome, CurseForge, Mozilla Firefox (2 entries), Stream Deck']]);
+});
+
+test('startup apps: which are running', () => {
+  const s = require('../app/startup'), P = 'C:\\Users\\T\\AppData\\Local\\', p = (path, cmd) => ({ name: path.split('\\').at(-1), path, cmd: cmd || '' });
+  const live = [p(P + 'Discord\\app-1.0.9\\Discord.exe'), p('C:\\Program Files\\Proton\\VPN\\v4.1\\ProtonVPN.Client.exe'), p('C:\\Program Files (x86)\\Steam\\STEAM.exe'), p('D:\\Other\\Spotify.exe'), { name: 'Guard.exe', path: '' }, p('C:\\Windows\\System32\\cmd.exe', 'cmd.exe /c C:\\x\\run.bat')];
+  const r = (exe, command) => s.isRunning({ exe, command: command || `"${exe}"` }, live);
+  A.equal(r('c:\\program files (x86)\\steam\\steam.exe'), true, 'capitals'); A.equal(r('C:\\Program Files (x86)\\Epic\\Epic.exe'), false);
+  A.equal(r(P + 'Discord\\Update.exe', `"${P}Discord\\Update.exe" --processStart Discord.exe`), true); A.equal(r(P + 'Medal\\Update.exe', `${P}Medal\\Update.exe --processStart Medal.exe`), false);
+  A.equal(r('C:\\Program Files\\Proton\\VPN\\ProtonVPN.Launcher.exe'), true, 'a launcher that closes'); A.equal(r('C:\\Program Files\\Proton\\Drive\\ProtonDrive.exe'), false);
+  A.equal(r(P + 'Spotify\\Spotify.exe'), false, 'the same name from another folder'); A.equal(r('steam.exe'), true, 'no folder given'); A.equal(r('C:\\G\\Guard.exe'), true, 'Windows hides its folder');
+  A.equal(r('C:\\Windows\\System32\\cmd.exe', '"C:\\Windows\\System32\\cmd.exe" /c C:\\x\\run.bat'), true); A.equal(r('cmd.exe', 'cmd.exe /c C:\\y.bat'), null, 'another script'); A.equal(r('cmd.exe', 'cmd.exe'), null); A.equal(r('C:\\S\\notes.url'), null);
+});
+test('startup apps in the health report', async () => {
+  const s = require('../app/startup'), x = (name, on, running, missing = false) => ({ name, on, running, missing });
+  A.deepEqual(s.rows([x('Steam', true, true), x('Discord', true, true), x('Medal', false, true), x('Firefox', true, false), x('Firefox', true, false), x('Script', true, null), x('Spotify', false, false), x('CurseForge', false, false, true)]), [
+    ['Count', '8 in total, 5 turned on, 3 running now'], ['Running now', 'Discord, Medal (turned off at startup), Steam'], ['Turned on, not running', 'Firefox (2 entries)'], ["Turned on, can't tell if running", 'Script'], ['Turned off', 'Spotify'], ['Program not found', 'CurseForge']]);
+  A.deepEqual(s.rows([]), [['Count', '0']]); A.match(s.rows(undefined)[0][1], /Couldn't be read/);
+  const app = { name: 'Mozilla-Firefox-308046B0AF4A39CB', value: 'f', enabled: true, exe: 'firefox.exe', command: 'firefox.exe' }, got = (running) => s.list(async () => ({ apps: app, running }));
+  A.deepEqual(s.brief(await got({ name: 'firefox.exe', path: '' })), [x('Mozilla Firefox', true, true)]); A.equal((await got([]))[0].running, null, 'no list of programs, no claim'); await A.rejects(s.list(async () => null));
+  const J = require('../app/job'); A.equal(J.compare({ startup: 29, startupOn: 9 }, J.snapshot({ 'Startup programs': [x('a', true), x('b', false)] }))[0].after, '1');
 });
 
 test('Windows 11 and Secure Boot checks', () => {

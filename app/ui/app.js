@@ -814,9 +814,9 @@
     };
     await Promise.all([worker(), worker(), worker()]);
   }
-  const startupCell = (a) => `${letterIco(a.name, null, a.img)}<div class="txt"><div class="nm">${esc(a.name)}${a.missing ? ' <span class="badge">Program not found</span>' : ''}</div><div class="pub" title="${esc(a.command)}">${esc(a.publisher || a.command)}</div></div>`;
+  const startupCell = (a) => `${letterIco(a.name, null, a.img)}<div class="txt"><div class="nm">${esc(a.name)}${a.running ? ' <span class="badge good">Running</span>' : a.missing ? ' <span class="badge">Program not found</span>' : ''}</div><div class="pub" title="${esc(a.command)}">${esc(a.publisher || a.command)}</div></div>`;
   function renderStartup() {
-    const L = [...state.st.list].sort((a, b) => (b.enabled - a.enabled) || a.name.localeCompare(b.name));
+    const L = [...state.st.list].sort((a, b) => (b.enabled - a.enabled) || (!!b.running - !!a.running) || a.name.localeCompare(b.name));
     if (!L.length) { $('#stList').innerHTML = `<div class="empty">${icon('check')}<div class="big">Nothing starts with Windows</div></div>`; return; }
     $('#stList').innerHTML = `<table class="tbl tbl-st"><thead><tr><th>App</th><th class="c-where">Where it's set</th><th class="num c-on">Starts with Windows</th></tr></thead><tbody>${
       L.map((a) => { const i = state.st.list.indexOf(a); return `<tr><td><div class="appcell" data-app="${i}">${startupCell(a)}</div></td>

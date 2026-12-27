@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('./diskfs');
 const fsp = fs.promises;
 const os = require('os');
-const { cmpVer, cleanLine, startupName } = require('./lib');
+const { cmpVer, cleanLine } = require('./lib');
 const { hashFile } = require('./online');
 const iso = require('./iso');
 const job = require('./job');
@@ -17,6 +17,7 @@ const winkey = require('./winkey');
 const names = require('./names');
 const localacct = require('./localacct');
 const win11 = require('./win11');
+const startup = require('./startup');
 
 const psStr = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
@@ -57,7 +58,6 @@ Read-Part 'BitLocker' { @(Get-BitLockerVolume | ForEach-Object { @{ drive = $_.M
 Read-Part 'Activation' { $a = Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL"; [bool](@($a) | Where-Object { $_.LicenseStatus -eq 1 }) }
 Read-Part 'Restore' { $r = Get-ComputerRestorePoint | Sort-Object SequenceNumber | Select-Object -Last 1; if ($r) { Format-Day ([Management.ManagementDateTimeConverter]::ToDateTime($r.CreationTime)) } else { '' } }
 ${win11.READ.trim()}
-Read-Part 'Startup programs' { @(Get-CimInstance Win32_StartupCommand | ForEach-Object { [string]$_.Name }) }
 '@@P Testing the internet…'
 Read-Part 'Internet' { [bool](Test-Connection -ComputerName 1.1.1.1 -Count 2 -Quiet) }
 $h['DNS'] = $(try { [bool][System.Net.Dns]::GetHostAddresses('www.microsoft.com') } catch { $false })
@@ -107,11 +107,6 @@ function wearText(h, d) {
   const L = arr(h['Drive wear']).filter((x) => x.name === d.name), x = L[0]; if (L.length !== 1) return '';
   return `${x.wear > 0 && x.wear <= 255 && d.media !== 'HDD' ? `, ${x.wear}% of its life used` : ''}${x.temp > 0 && x.temp < 120 ? `, ${x.temp} °C` : ''}${x.hours > 0 ? `, ${Number(x.hours).toLocaleString('en-US')} hours on` : ''}`;
 }
-// Windows lists an app once for each account it starts for, so the same name can come back several times
-function startupNames(list) {
-  const m = new Map(); for (const x of arr(list)) { const n = startupName(x); m.set(n, (m.get(n) || 0) + 1); }
-  return [...m].map(([n, c]) => (c > 1 ? `${n} (${c} entries)` : n)).join(', ');
-}
 function healthTables(h) {
   const form = { 8: 'DIMM (desktop, replaceable)', 12: 'SODIMM (laptop, usually replaceable)' };
   const w = h.Windows || {}, c = h.Computer || {}, b = h.BIOS || {}, blue = crashes.list(h['Crash codes']);
@@ -120,13 +115,19 @@ function healthTables(h) {
     { title: 'Memory', rows: [['Slots', `${arr(h.Memory).length} used of ${h['Memory slots'] ?? '?'} reported`], ...arr(h.Memory).map((m) => [m.slot, `${gb(m.size)} GB, ${m.speed} MT/s, ${form[m.form] || 'may be built in, so check the model before buying'}`])] },
     { title: 'Drives', rows: [...arr(h.Drives).map((d) => [d.name, `${gb(d.size)} GB ${d.media}, health: ${d.health}${wearText(h, d)}`]), ...arr(h['Free space']).filter((v) => v.size > 0).map((v) => [v.id, `${gb(v.free)} GB free of ${gb(v.size)} GB`])] },
     ...(blue.length ? [{ title: 'Blue screens', rows: blue.map((x) => [x.at.replace('T', ' ').slice(0, 16), `${x.name} (${x.code}): ${x.why}.`]) }] : []),
-    { title: 'Startup programs', rows: [['Count', String(arr(h['Startup programs']).length)], ['Names', startupNames(h['Startup programs'])]] },
+    { title: 'Startup programs', rows: startup.rows(h[STARTUP]) },
   ];
 }
 
 // $only limits the check to the parts a guide step needs, so a recheck takes seconds
 const healthPart = (parts) => `$only = @(${parts.map(psStr).join(',')})\n` + HEALTH;
-const PARTS = [...HEALTH.matchAll(/^Read-Part '([^']+)'/gm)].map((m) => m[1]);
+// The startup apps are read by a script of their own: the health check would get too long for one command line.
+const STARTUP = 'Startup programs';
+const PARTS = [...[...HEALTH.matchAll(/^Read-Part '([^']+)'/gm)].map((m) => m[1]), STARTUP];
+async function addStartup(h, runPs) {
+  try { h[STARTUP] = startup.brief(await startup.list(runPs)); } catch { h.unread = [...arr(h.unread), STARTUP]; }
+  return h;
+}
 
 function changesHtml(j) {
   if (!j || !(j.rows || []).length) return '';
@@ -393,7 +394,7 @@ function register(ctx) {
   });
   handle('bench:jobNew', async () => { jobMemo = { at: Date.now(), before: lastHealth ? job.snapshot(lastHealth) : null, log: [] }; await saveJob(); return jobView(); });
   handle('bench:health', async () => {
-    const h = await runPs(HEALTH, (l) => send('bench:progress', l));
+    const h = await addStartup(await runPs(HEALTH, (l) => send('bench:progress', l)), runPs);
     lastHealth = h;
     const j = await loadJob(); if (!j.before) { j.before = job.snapshot(h); await saveJob(); }
     return healthView(h);
@@ -402,6 +403,7 @@ function register(ctx) {
     const want = arr(parts).filter((p) => PARTS.includes(p));
     if (!lastHealth) throw new Error('Run the health check first.');
     const h = await runPs(healthPart(want.length ? want : ['Internet']));
+    if (want.includes(STARTUP)) await addStartup(h, runPs);
     const bad = arr(h.unread); delete h.unread;
     const old = { ...lastHealth }; for (const p of want) delete old[p];
     lastHealth = { ...old, ...h, unread: [...arr(old.unread).filter((x) => !want.includes(x)), ...bad] };
