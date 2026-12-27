@@ -3,6 +3,14 @@ const b = require('../app/backup'), bench = require('../app/bench');
 const P = 'C:\\Users\\Ann', tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'bk-')), put = (r, f, t = 'x') => { fs.mkdirSync(path.dirname(path.join(r, f)), { recursive: true }); fs.writeFileSync(path.join(r, f), t); };
 const io = (tree, gone = []) => ({ isDir: async (p) => !gone.includes(p), hasFiles: async (p) => !/empty/i.test(p), dirsIn: async (d) => tree[d] || [] });
 const L = (places, tree, o = {}) => b.look({ profile: P, raw: { found: true, places, drives: o.drives || [] }, kit: 'E:\\PC Workbench', io: io(tree, o.gone) });
+test('whose files: Windows accounts are left out, people never are', () => {
+  const U = 'C:\\Users', S = 'S-1-5-21-1-2-3-', all = ['Administrator', 'ann', 'Default', 'defaultuser0', 'DefaultAppPool', 'Guest', 'Old Bob', 'Public', 'toddk', 'WDAGUtilityAccount', 'WsiAccount', 'WsiAccount.MYPC', 'WsiAccounting'];
+  const raw = { me: S + 1001, list: [{ path: U + '\\toddk', sid: S + 1001 }, { path: 'c:\\users\\ANN\\', sid: S + 1503 }, { path: U + '\\DefaultAppPool', sid: 'S-1-5-82-3006700770-1' }, { path: U + '\\Administrator', sid: S + 500 }, { path: U + '\\WsiAccount', sid: S + 1002 }] };
+  const real = ['toddk', 'Administrator', 'ann', 'Guest', 'Old Bob', 'WsiAccounting']; A.deepEqual(b.people(all, U, raw, U + '\\Administrator'), real, 'the desktop counts, not the administrator the app runs as');
+  A.equal(b.people(all, U, { ...raw, me: '' }, U + '\\ann')[0], 'ann'); A.deepEqual(b.people(['x', 'renamed'], U, { list: { path: U + '\\renamed', sid: S + 504 } }), ['x']);
+  A.deepEqual(b.people(all, U, null, U + '\\toddk'), ['toddk', 'Administrator', 'ann', 'DefaultAppPool', 'Guest', 'Old Bob', 'WsiAccounting'], 'names still count when Windows gives no answer');
+  A.deepEqual(b.people(['ann', 'defaultuser0'], U, null, U + '\\defaultuser0'), ['defaultuser0', 'ann'], 'someone signed in is never left out'); A.deepEqual(b.people(['Public', 'WsiAccount'], U, null), ['WsiAccount']);
+});
 test('where folders really are', () => {
   const p = b.places({ Personal: 'D:\\Docs\\', 'My Pictures': '%USERPROFILE%\\OneDrive\\Pictures', 'My Music': '%NOPE%\\x', 'My Video': 'D:\\', Desktop: '\\\\nas\\ann\\Desktop' }, P);
   A.deepEqual([p.Documents, p.Pictures, p.Music, p.Videos, p.Desktop, p.Downloads], ['D:\\Docs', P + '\\OneDrive\\Pictures', P + '\\Music', 'D:\\', '\\\\nas\\ann\\Desktop', P + '\\Downloads']);
@@ -30,4 +38,4 @@ test('comparing never hides a different file', async () => {
   put(t, 'd/same.txt', 'abc'); put(t, 'd/hour.txt', 'abc'); put(t, 'd/diff.txt', 'xyz'); fs.utimesSync(path.join(f, 'd/hour.txt'), old, old); fs.utimesSync(path.join(t, 'd/hour.txt'), new Date(1e12 + 36e5), new Date(1e12 + 36e5)); fs.utimesSync(path.join(t, 'd/diff.txt'), old, old);
   const r = await b.compare(f, t); A.deepEqual([r.fresh, r.size, r.same, r.other, r.names], [1, 3, 2, 1, ['diff.txt']]);
 });
-test('scripts for the syntax check', () => { fs.mkdirSync('/tmp/psb', { recursive: true }); fs.writeFileSync('/tmp/psb/PLACES.ps1', b.placesScript("C:\\Users\\O'Neil")); A.ok(b.placesScript("C:\\Users\\O'Neil").includes("O''Neil")); A.equal(typeof bench.goodTarget, 'function'); });
+test('scripts for the syntax check', () => { fs.mkdirSync('/tmp/psb', { recursive: true }); fs.writeFileSync('/tmp/psb/PROFILES.ps1', b.PROFILES); fs.writeFileSync('/tmp/psb/PLACES.ps1', b.placesScript("C:\\Users\\O'Neil")); A.ok(b.placesScript("C:\\Users\\O'Neil").includes("O''Neil")); A.equal(typeof bench.goodTarget, 'function'); });

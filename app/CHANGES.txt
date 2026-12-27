@@ -1,3 +1,7 @@
+2.12.0
+- Backup no longer lists accounts that belong to Windows itself, such as WsiAccount, under "Whose files" and "Give to". Everyone else is still there, including people who aren't signed in and folders left from old accounts.
+- Both lists start on the person who is signed in.
+
 2.11.0
 - Startup apps show which ones are running now. Check > Health lists them in groups: running, turned on but not running, turned off, and program not found. Apps > Startup marks the running ones, and saved reports show the same groups.
 - Health check counts the same startup apps as Apps > Startup. Before, it also counted entries that belong to Windows' own accounts, such as OneDriveSetup.

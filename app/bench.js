@@ -484,7 +484,10 @@ function register(ctx) {
   let seen = null;
   const seenFor = async (user) => (seen && seen.user === user ? seen : (seen = await lookAt(user)));
   handle('bench:look', async (user) => (seen = await lookAt(user)));
-  handle('bench:users', async () => (await fsp.readdir(usersDir(), { withFileTypes: true })).filter((e) => e.isDirectory() && !e.isSymbolicLink() && !/^(Public|Default|Default User|All Users)$/i.test(e.name)).map((e) => e.name));
+  handle('bench:users', async () => {
+    const [ents, raw] = await Promise.all([fsp.readdir(usersDir(), { withFileTypes: true }), runPs(bk.PROFILES).catch(() => null)]);
+    return bk.people(ents.filter((e) => e.isDirectory() && !e.isSymbolicLink()).map((e) => e.name), usersDir(), raw, process.env.USERPROFILE);
+  });
   let target = null;
   handle('bench:target', async () => {
     const r = await dialog.showOpenDialog(getWin(), { title: 'Where should the copy go? Pick another drive.', properties: ['openDirectory', 'createDirectory'] });
