@@ -29,8 +29,14 @@ const old = (id, v, ...a) => wg('install', '--id', id, '--exact', '--version', v
   let r = await update('Proton.ProtonMail'); ok('Proton Mail in use: left alone', !r.ok && /in use/.test(r.message) && count() === before, { r, before, after: count() });
   hold.kill(); await sleep(2000);
   r = await update('Proton.ProtonMail'); ok('Proton Mail updates', r.ok && fs.existsSync(path.join(mail, 'app-1.17.0')), { r, has: fs.readdirSync(mail) });
-  ok('winget itself refuses FFmpeg as administrator', wg('upgrade', '--id', 'Gyan.FFmpeg.Essentials', '--exact', '--silent', '--accept-package-agreements') === (0x8a15007d | 0));
-  r = await update('Gyan.FFmpeg.Essentials'); ok('FFmpeg, installed for one user, updates', r.ok, r);
+  // winget refuses this one only for people whose Windows splits administrator rights in two, which this machine's doesn't.
+  // So the refusal is made up here, and everything after it is real: the task, winget inside it, and the new version.
+  { const { spawn: go } = require('child_process'), real = (file, args) => new Promise((res) => { const p = go(file, args, { windowsHide: true }); let output = ''; p.stdout.on('data', (d) => (output += d)); p.on('close', (code) => res({ code, output })); });
+    const ps = async (script) => { const x = await real('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from("$ProgressPreference='SilentlyContinue';$ErrorActionPreference='Stop';\n" + script, 'utf16le').toString('base64')]); return JSON.parse(x.output.split(/\r?\n/).find((l) => l.startsWith('@@R ')).slice(4)); };
+    const up = require('../app/appupdate').make({ runProc: (f, args) => (args.includes('--id') ? { code: 0x8a15007d | 0, output: '' } : real(f, args)), runPs: ps, fs, tmp: () => require('os').tmpdir() }), lines = [];
+    await up.list(); [r] = await up.upgrade(['Gyan.FFmpeg.Essentials'], (p) => lines.push(p.line)); console.log('      ' + lines.filter((x, i) => x !== lines[i - 1]).join('\n      '));
+    const left = spawnSync('schtasks', ['/query', '/fo', 'csv'], { encoding: 'utf8' }).stdout.includes('PC Workbench app-update');
+    ok('FFmpeg, installed for one user, updates through a task that is removed again', r.ok && !left, { r, left }); }
   r = await update('RileyTestut.AltServer'); ok('AltServer updates', r.ok, r);
   if (blender === 0) { r = await update('BlenderFoundation.Blender'); ok('Blender updates', r.ok, r); } else console.log('      Blender: the old version could not be installed here');
   app.kill(); console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);
