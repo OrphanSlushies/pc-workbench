@@ -38,7 +38,7 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 - **Local account setup:** adds a shortcut to a Windows USB stick, so typing `local` during setup skips the Microsoft account
 
 **Update**
-- Windows Update, app updates through winget, and driver updates
+- Windows Update (optional updates too), app updates through winget, and driver updates
 - Graphics drivers compared with the latest from NVIDIA, AMD and Intel
 
 **Set up and tidy**

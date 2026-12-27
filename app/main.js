@@ -95,21 +95,27 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ───────────────────────── Windows Update ───────────────────────── */
 
+// Windows leaves out optional updates (the "Download & install" ones in Settings) unless they're asked for by name.
+// A Windows that doesn't know that search still gets the regular one.
+const WU_FIND = `$find = $s.CreateUpdateSearcher(); $base = 'IsInstalled=0 and IsHidden=0'; $optional = $true
+try { $r = $find.Search("($base and DeploymentAction='Installation') or ($base and DeploymentAction='OptionalInstallation')") }
+catch { $optional = $false; $r = $find.Search($base) }`;
+
 const WU_LIST = `
 $s = New-Object -ComObject Microsoft.Update.Session
 $s.ClientApplicationID = 'PC Workbench'
-$r = $s.CreateUpdateSearcher().Search("IsInstalled=0 and IsHidden=0")
+${WU_FIND}
 $list = @(foreach ($u in $r.Updates) {
   $cat = $null; foreach ($c in $u.Categories) { $cat = $c.Name; break }
   [pscustomobject]@{
     id = $u.Identity.UpdateID; title = $u.Title; kb = (@($u.KBArticleIDs) -join ', ')
-    size = [double]$u.MaxDownloadSize; severity = $u.MsrcSeverity; driver = ($u.Type -eq 2)
+    size = [double]$u.MaxDownloadSize; severity = $u.MsrcSeverity; driver = ($u.Type -eq 2); optional = ([int]$u.DeploymentAction -eq 4)
     downloaded = $u.IsDownloaded; category = $cat
     date = $(try { $u.LastDeploymentChangeTime.ToString('yyyy-MM-dd') } catch { '' })
   }
 })
 $reboot = $false; try { $reboot = (New-Object -ComObject Microsoft.Update.SystemInfo).RebootRequired } catch {}
-'@@R ' + (ConvertTo-Json -Compress -Depth 4 -InputObject @{ updates = $list; rebootPending = $reboot })
+'@@R ' + (ConvertTo-Json -Compress -Depth 4 -InputObject @{ updates = $list; rebootPending = $reboot; optionalChecked = $optional })
 `;
 
 function wuInstallScript(ids) {
@@ -118,7 +124,7 @@ $ids = @(${ids.map(psStr).join(',')})
 $s = New-Object -ComObject Microsoft.Update.Session
 $s.ClientApplicationID = 'PC Workbench'
 '@@P Finding the selected updates…'
-$r = $s.CreateUpdateSearcher().Search("IsInstalled=0 and IsHidden=0")
+${WU_FIND}
 $coll = New-Object -ComObject Microsoft.Update.UpdateColl
 foreach ($u in $r.Updates) { if ($ids -contains $u.Identity.UpdateID) { if (-not $u.EulaAccepted) { $u.AcceptEula() }; [void]$coll.Add($u) } }
 if ($coll.Count -eq 0) { '@@R ' + (ConvertTo-Json -Compress -InputObject @{ results = @(); reboot = $false }); return }

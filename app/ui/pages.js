@@ -41,7 +41,7 @@
     { t: 'BitLocker recovery key', v: 'keys', f: '#blCard', k: 'locked unlock 48-digit encrypted' },
     { t: 'Windows activation key', v: 'keys', f: '#wkCard', k: 'product license licence serial activate activated' },
     { t: 'Drive encryption', v: 'keys', f: '#enCard', k: 'bitlocker encrypt decrypt decrypting turn off device' },
-    { t: 'Windows Update', v: 'wu', k: 'updates patches security restart' },
+    { t: 'Windows Update', v: 'wu', k: 'updates patches security restart optional preview' },
     { t: 'App updates', v: 'wg', k: 'upgrade winget programs software update' },
     { t: 'Graphics drivers', v: 'nv', k: 'gpu video card nvidia geforce amd radeon intel arc display update' },
     { t: 'Clean graphics driver install', v: 'nv', f: '#ddCard', k: 'ddu flicker flickers screen display driver uninstaller safe mode' },

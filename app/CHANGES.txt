@@ -1,3 +1,7 @@
+2.5.0
+- Optional Windows updates are listed now, the ones Windows Settings shows with "Download & install". They have their own section, are labeled Optional and start unticked, so they're only installed if you pick them.
+- Home and the guide still count Windows as up to date when only optional updates are left, and say how many there are.
+
 2.4.0
 - New update button at the top of the window. Press it to check for a new version. When there is one, it says "Update to" and the version, and pressing it installs it.
 - Looks for new versions every half hour while the app is open, not only when it opens. It never restarts by itself while you're using it, and won't update while something is still running.

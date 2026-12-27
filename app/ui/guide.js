@@ -9,7 +9,7 @@
   for (const [k, v] of Object.entries(all)) if (!v || !G.PLAN[v.mode] || !Array.isArray(v.steps) || !v.steps.every((x) => G.S[x]) || Date.now() - v.at > KEEP) delete all[k];
   // each PC keeps its own place, so one drive can be used on several PCs at once
   const save = () => { if (!pc) return; if (run) { run.at = Date.now(); all[pc] = run; } else delete all[pc]; try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* not kept */ } };
-  const base = () => ({ h: health, drv: window.WB.drv || null, job, wu: { checked: !!state.wu.checked, n: state.wu.list.length }, gpu: window.WB.gpu || null, apps: state.apps.loaded ? state.apps.list.map((a) => a.name) : null, now: Date.now() });
+  const base = () => ({ h: health, drv: window.WB.drv || null, job, wu: { checked: !!state.wu.checked, n: state.wu.list.filter((u) => !u.optional).length, opt: state.wu.list.filter((u) => u.optional).length }, gpu: window.WB.gpu || null, apps: state.apps.loaded ? state.apps.list.map((a) => a.name) : null, now: Date.now() });
   const ctx = () => { const c = base(); if (run && run.mode === 'erase') c.left = run.steps.filter((x) => x !== 'erase' && !['ok', 'done'].includes(G.settled(x, c, run.marks[x]).s)).map((x) => G.S[x].title); return c; };
   const DOT = { ok: ['good', 'Fine'], todo: ['warn', 'To do'], fix: ['bad', 'Fix'], ask: ['', 'Your call'], wait: ['', '…'], done: ['good', 'Done'], skip: ['', 'Skipped'] };
   const stat = (id, c) => G.settled(id, c, run.marks[id]);

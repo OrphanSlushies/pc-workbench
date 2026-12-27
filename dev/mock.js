@@ -21,6 +21,7 @@
         { id: 'a', title: '2024-12 Cumulative Update for Windows 11 Version 24H2 for x64-based Systems (KB5048667)', kb: '5048667', size: 812e6, severity: 'Critical', category: 'Security Updates', date: '2024-12-10' },
         { id: 'b', title: 'Windows Malicious Software Removal Tool x64 - v5.130 (KB890830)', kb: '890830', size: 78e6, category: 'Update Rollups', date: '2024-12-10' },
         { id: 'c', title: 'Realtek Semiconductor Corp. - Extension - 10.0.26100.1', kb: '', size: 2.1e6, driver: true, date: '2024-11-20' },
+        { id: 'd', title: '2026-12 Update (KB5143899) (26300.10253)', kb: '5143899', size: 690e6, optional: true, category: 'Updates', date: '2026-12-11' },
       ] }; },
       install: async () => ({ results: [], reboot: true }), onProgress: on('wu'),
     },

@@ -113,6 +113,7 @@ input[type=search] { min-width: 240px; }
 .tog input:checked + span::after { left: 16px; }
 
 .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--stroke); color: var(--muted); white-space: nowrap; }
+.wu-opt { padding: 18px 16px 8px; } .wu-opt h2 { margin: 0 0 3px; }
 .badge.good { color: var(--good); border-color: rgba(52,211,153,.45); }
 .badge.warn { color: var(--warn); border-color: rgba(251,191,36,.45); }
 .badge.bad { color: var(--bad); border-color: rgba(248,113,113,.45); }
