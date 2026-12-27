@@ -101,10 +101,12 @@
   }
 
   /* ── backup ── */
-  let users = null, tgt = null, seen = null, extras = new Set();
+  let users = null, asking = null, tgt = null, seen = null, extras = new Set();
   const bkReady = () => { $('#bkGo').disabled = !(tgt && $('#bkUser').value && seen); };
   const letter = (p) => String(p).slice(0, 2).toUpperCase();
-  async function loadBackup() { if (users) return; try { users = await B.users(); const opts = users.map((u) => `<option value="${esc(u)}">${esc(u)}</option>`).join(''); $('#bkUser').innerHTML = opts; lookBackup(); } catch (e) { toast(e.message); } }
+  // one look at a time, so a second one can't undo the choice of person
+  const loadBackup = () => (users ? Promise.resolve() : (asking ||= loadUsers().finally(() => (asking = null))));
+  async function loadUsers() { $('#bkLook').innerHTML = loading('Looking for people on this PC…'); try { users = await B.users(); const opts = users.map((u) => `<option value="${esc(u)}">${esc(u)}</option>`).join(''); $('#bkUser').innerHTML = opts; lookBackup(); } catch (e) { $('#bkLook').innerHTML = errBox(e.message); } }
   // what will be copied for this person, what else is on the PC, and what to check by hand
   async function lookBackup() {
     const u = $('#bkUser').value; if (!u) return; seen = null; extras = new Set(); bkReady(); $('#bkLook').innerHTML = loading('Looking for their folders…');

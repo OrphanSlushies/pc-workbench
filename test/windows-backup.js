@@ -15,6 +15,12 @@ const rd = (p) => { try { return fs.readFileSync(p, 'utf8').trim(); } catch (e) 
   const page = await connect(9447, (x) => x.type === 'page'), main = await connect(9446, () => true); await sleep(4000);
   // the folder picker can't be clicked from here, so it answers by itself
   await main(`require('electron').dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [${js(OUT)}] }); 1`, { includeCommandLineAPI: true });
+  const who = await page('hk.bench.users()'), me = path.basename(process.env.USERPROFILE); ok("lists people, not Windows' own accounts", ['ann', 'Old Bob', me].every((n) => who.includes(n)) && !who.some((n) => /^(WsiAccount|Public|Default)$/i.test(n)), who); ok('whoever is signed in comes first', who[0] === me, who);
+  // a desktop that belongs to ann, while the app runs as someone else
+  const desk = spawnSync('tasklist', ['/fi', 'imagename eq explorer.exe', '/nh'], { encoding: 'utf8' }).stdout; console.log('desktop here:', desk.trim()); if (/explorer\.exe/i.test(desk)) spawnSync('taskkill', ['/f', '/im', 'explorer.exe']);
+  fs.copyFileSync('C:\\Windows\\System32\\PING.EXE', 'C:\\wbt\\explorer.exe');
+  execFileSync('pwsh', ['-NoProfile', '-Command', "$s = Get-Content C:\\wbt\\pw.txt | ConvertTo-SecureString; Start-Process C:\\wbt\\explorer.exe -Credential ([pscredential]::new(\"$env:COMPUTERNAME\\ann\", $s)) -WorkingDirectory C:\\wbt -ArgumentList '-n 900 127.0.0.1'"]);
+  const hers = await page('hk.bench.users()'); ok("the desktop's owner comes first", hers[0] === 'ann' && hers.length === who.length, hers);
   const see = await page("hk.bench.look('ann')"); ok('finds the moved Documents', see.folders.some((f) => f.name === 'Documents' && f.moved && f.path === DOC), see);
   ok('finds folders outside the usual ones', [H + '\\Projects', 'C:\\Books'].every((p) => see.extras.some((x) => x.path === p)), see.extras.map((x) => x.path)); ok('no "couldn\'t check" note', !see.notes.some((n) => /Couldn't check/.test(n)), see.notes);
   ok('her settings file is closed again', spawnSync('reg', ['query', 'HKU\\PCWorkbenchRead']).status !== 0);
@@ -36,7 +42,8 @@ const rd = (p) => { try { return fs.readFileSync(p, 'utf8').trim(); } catch (e) 
   ok('she can change her files', [H + '\\Desktop\\a.txt', DOC + '\\Taxes\\2025.txt', H + '\\Projects\\x.txt'].every((p) => /more/.test(rd(p))));
   const log = await page('hk.bench.job()'); ok('both are in the activity log', /Copied ann's files/.test(js(log.log)) && /Put back ann's files/.test(js(log.log)), log.log.map((l) => l.text));
   // and the page itself
-  const ui = await page(`(async()=>{const w=(n)=>new Promise((r)=>setTimeout(r,n)),q=(s)=>document.querySelector(s);WB.show('backup');await w(1500);q('#bkUser').value='ann';q('#bkUser').dispatchEvent(new Event('change'));for(let i=0;i<40&&!/moved to/.test(q('#bkLook').textContent);i++)await w(500);q('#pbFind').click();for(let i=0;i<60&&!q('#pbGo');i++)await w(500);return [q('#bkLook').textContent.slice(0,200),q('#pbUser').value,q('#pbPlan').textContent.slice(0,200)]})()`);
+  const ui = await page(`(async()=>{const w=(n)=>new Promise((r)=>setTimeout(r,n)),q=(s)=>document.querySelector(s);WB.show('backup');for(let i=0;i<60&&!q('#bkUser').value;i++)await w(500);window.first=q('#bkUser').value;q('#bkUser').value='ann';q('#bkUser').dispatchEvent(new Event('change'));for(let i=0;i<40&&!/moved to/.test(q('#bkLook').textContent);i++)await w(500);q('#pbFind').click();for(let i=0;i<60&&!q('#pbGo');i++)await w(500);return [q('#bkLook').textContent.slice(0,200),q('#pbUser').value,q('#pbPlan').textContent.slice(0,200),window.first,[...q('#pbUser').options].map((o)=>o.value)]})()`);
   ok('the page shows both', /moved to C:\\ann docs/.test(ui[0]) && ui[1] === 'ann' && /already here/.test(ui[2]), ui);
+  ok('the page starts on her, and offers the same people for putting back', ui[3] === 'ann' && js(ui[4]) === js(hers), ui.slice(3));
   app.kill(); console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log('FAIL', e.stack); process.exit(1); });

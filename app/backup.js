@@ -12,6 +12,27 @@ const low = (p) => String(p).replace(/[\\/]+$/, '').toLowerCase();
 const within = (p, dir) => low(p) === low(dir) || low(p).startsWith(low(dir) + '\\');
 const drive = (p) => (String(p).match(/^([a-z]):/i) || ['', String(p).startsWith('\\\\') ? '\\\\' : ''])[1].toUpperCase();
 
+/* ── whose files ── */
+// Every account's folder, and who is signed in. That's the desktop's owner: the app itself may run as an administrator who only typed a password.
+const PROFILES = `
+$list = @(Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\*' | Where-Object { $_.ProfileImagePath } | ForEach-Object { @{ path = [string]$_.ProfileImagePath; sid = [string]$_.PSChildName } }); $me = ''
+try { $d = Get-CimInstance Win32_Process -Filter "Name='explorer.exe' AND SessionId=$((Get-Process -Id $PID).SessionId)" | Select-Object -First 1; if ($d) { $me = [string](Invoke-CimMethod -InputObject $d -MethodName GetOwnerSid).Sid } } catch { }
+'@@R ' + (ConvertTo-Json -Compress -Depth 4 -InputObject @{ list = $list; me = $me })
+`;
+// Accounts Windows makes for itself: web sign-in, Application Guard, setup. A folder can have the PC's name added, as in WsiAccount.MYPC.
+const OWN_NAME = /^(WsiAccount|WDAGUtilityAccount|DefaultAccount|defaultuser\d+)(\..+)?$/i;
+// Services, web server pools, virtual machines and window drawing, then the built-in DefaultAccount and WDAGUtilityAccount
+const OWN_SID = /^S-1-5-((80|82|83|90|96)-|21-.*-(503|504)$)/;
+// The people to choose from, with whoever is signed in first. Only accounts known to be Windows' own are left out: a folder Windows has no record of can be someone's old files.
+function people(names, dir, raw, own = '') {
+  const list = arr(raw && raw.list), at = (n) => low(W.join(dir, n)), sid = (n) => String((list.find((p) => low(p.path) === at(n)) || {}).sid || '');
+  const desk = list.find((p) => raw.me && p.sid === raw.me), isMe = (n) => at(n) === low(desk ? desk.path : own);
+  const all = names.filter((n) => !/^(Public|Default|Default User|All Users)$/i.test(n));
+  // setup sometimes leaves a person working in one of these, so whoever is signed in always stays
+  const real = all.filter((n) => isMe(n) || !(OWN_NAME.test(n) || OWN_SID.test(sid(n)))), show = real.length ? real : all;
+  return [...show.filter(isMe), ...show.filter((n) => !isMe(n))];
+}
+
 /* Reads where one person's folders are. Someone who isn't signed in has their settings file opened for a moment, then closed. */
 const placesScript = (profile) => `
 $dir = '${String(profile).replace(/'/g, "''")}'; $out = @{ found = $false; places = @{}; drives = @() }
@@ -136,4 +157,4 @@ async function compare(from, to) {
   }
   return r;
 }
-module.exports = { NAMES, INFO, placesScript, places, look, items, copyArgs, read, findIn, goesTo, compare, drive, hasFiles };
+module.exports = { NAMES, INFO, PROFILES, people, placesScript, places, look, items, copyArgs, read, findIn, goesTo, compare, drive, hasFiles };

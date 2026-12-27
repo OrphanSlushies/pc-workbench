@@ -18,6 +18,11 @@ echo done> C:\wbt\ready.txt
 '@
 $cred = [pscredential]::new("$env:COMPUTERNAME\ann", $sec)
 Start-Process cmd.exe -Credential $cred -LoadUserProfile -WorkingDirectory C:\wbt -ArgumentList '/c C:\wbt\setup.cmd > C:\wbt\setup.log 2>&1' -Wait
+# Windows' own web sign-in account, for real, and a folder left from an account that's gone
+New-LocalUser WsiAccount -Password $sec | Out-Null
+Start-Process cmd.exe -Credential ([pscredential]::new("$env:COMPUTERNAME\WsiAccount", $sec)) -LoadUserProfile -WorkingDirectory C:\ -ArgumentList '/c exit' -Wait
+if (-not (Test-Path C:\Users\WsiAccount)) { throw 'WsiAccount was not set up' }
+New-Item -ItemType Directory -Force 'C:\Users\Old Bob\Documents' | Out-Null
 Get-Content C:\wbt\setup.log; Start-Sleep 5
 Set-Content -LiteralPath "C:\ann docs\r$([char]0xE9)sum$([char]0xE9).txt" 'name with accents'
 if (-not (Test-Path C:\wbt\ready.txt)) { throw 'the second person was not set up' }
