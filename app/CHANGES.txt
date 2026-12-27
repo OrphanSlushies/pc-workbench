@@ -1,3 +1,7 @@
+2.3.0
+- Saved health reports have a dark mode. They follow the PC's own light or dark setting, and a button at the top switches. Printed reports stay light.
+- Fixes "Unknown device (code undefined)" in Health check and its report. It showed up on PCs where every device was fine.
+
 2.2.1
 - Tidier pages: things line up, menus are no longer see-through, and nothing is cut off in a small window or behind the Back to guide button.
 - The Clean look shows guide choices and hardware tests as proper cards instead of gray boxes.
