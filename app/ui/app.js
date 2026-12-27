@@ -32,10 +32,11 @@
   $('#nav').insertAdjacentHTML('afterbegin', PAGES.map((p) => `<button class="nav" data-page="${p.id}" title="${p.name}">${icon(p.icon)}${p.name}<span class="n"></span></button>`).join(''));
   $('#updateBar').insertAdjacentHTML('afterend', PAGES.filter((p) => p.tabs.length > 1).map((p) => `<div class="glass tabs hidden" role="tablist" aria-label="${p.name}" data-tabs="${p.id}">${p.tabs.map((t) => `<button class="tab" role="tab" id="tab-${t.view}" aria-controls="v-${t.view}" data-view="${t.view}">${icon(t.icon)}<span>${t.name}</span>${t.badge ? `<span class="n" id="n${t.badge}"></span>` : ''}</button>`).join('')}</div>`).join(''));
   const counts = {};
-  const setBadge = (id, n, warn) => {
+  // own: the part of a shared tab's count that no other tab already counts
+  const setBadge = (id, n, warn, own) => {
     const put = (el, c, w) => { el.textContent = c ? String(c) : ''; el.classList.toggle('warn', !!w); };
-    counts[id] = { n: n || 0, warn: !!warn }; put($('#n' + id), n, warn);
-    const p = PAGES.find((x) => x.tabs.some((t) => t.badge === id)), all = p.tabs.filter((t) => t.badge && !t.part).map((t) => counts[t.badge] || { n: 0 });
+    counts[id] = { n: n || 0, own: own || 0, warn: !!warn }; put($('#n' + id), n, warn);
+    const p = PAGES.find((x) => x.tabs.some((t) => t.badge === id)), all = p.tabs.filter((t) => t.badge).map((t) => { const c = counts[t.badge] || { n: 0 }; return t.part ? { n: c.own || 0 } : c; });
     put($(`.nav[data-page="${p.id}"] .n`), all.reduce((a, c) => a + c.n, 0), all.some((c) => c.warn));
   };
 
@@ -846,6 +847,7 @@
     } catch (e) { $('#drvList').innerHTML = errBox(e.message); }
     busy(btn, false);
     if (!state.wu.checked) checkWu(); else renderDrvUpdates();
+    if (!state.intel.r) checkIntel();
   }
   // Intel chipset/INF-only drivers are stamped 1968-07-18 on purpose, and Windows' built-in drivers 2006-06-21: neither is a real release date.
   const placeholderDate = (d) => /^(1968-07-1[0-9]|2006-06-2[01])$/.test(d || '');
@@ -861,7 +863,7 @@
         <td class="nowrap ${y > 4 ? 'age-ancient' : y > 2 ? 'age-old' : 'pub'}" ${placeholderDate(d.date) ? 'title="Intel chipset files and Windows built-in drivers use a fixed placeholder date, not their real release date."' : ''}>${placeholderDate(d.date) ? (d.date.startsWith('1968') ? 'No date (Intel chipset file)' : 'No date (Windows built-in)') : fmtDate(d.date)}${y > 2 ? ` · ${Math.floor(y)} yrs old` : ''}</td></tr>`; }).join('')}</tbody></table>`;
     const b = $('#drvIntel');
     b.innerHTML = `<div class="badgeico" style="width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#0ea5e9,#0068b5)">${icon('chip')}</div>
-      <div class="grow"><b>Intel Driver &amp; Support Assistant</b><div class="muted small">${state.drv.intel ? 'This PC has Intel hardware. ' : ''}Intel's own tool finds the newest Intel drivers, including ones Windows Update doesn't have.</div></div>
+      <div class="grow"><b>Intel Driver &amp; Support Assistant</b><div class="muted small">${state.drv.intel ? 'This PC has Intel hardware. ' : ''}Intel's own tool. It covers a few things Workbench doesn't check, such as Intel's apps.</div></div>
       ${state.drv.dsa ? `<button class="btn" id="dsaOpen">${icon('ext')}Scan with Intel DSA</button>` : `<button class="btn" id="dsaGet">${icon('down')}Install Intel DSA</button>`}`;
     const o = $('#dsaOpen'); if (o) o.addEventListener('click', () => hk.open('https://www.intel.com/content/www/us/en/support/detect.html'));
     const g = $('#dsaGet'); if (g) g.addEventListener('click', async () => {
@@ -871,9 +873,41 @@
       window.WB.jobEnd('dsa');
     });
   }
+  /* newer drivers from Intel's own list */
+  state.intel = { r: null, busy: false };
+  const drvBadge = () => { const own = state.intel.r ? state.intel.r.updates.length : 0; setBadge('Drv', state.wu.list.filter((u) => u.driver && !u.optional && !u.restart).length + own, false, own); };
+  async function checkIntel() {
+    if (state.intel.busy) return;
+    state.intel.busy = true; const el = $('#intUpd');
+    el.classList.remove('hidden'); el.innerHTML = loading("Checking Intel's driver list…"); setTile('Int', '…', 'Checking…');
+    try { state.intel.r = await hk.bench.intelDrv(); renderIntel(); }
+    catch (e) { state.intel.r = null; el.innerHTML = errBox(`Couldn't check Intel's drivers. ${e.message}`); setTile('Int', 'Error', e.message.slice(0, 80), 'bad'); }
+    state.intel.busy = false; drvBadge();
+  }
+  function renderIntel() {
+    const r = state.intel.r, el = $('#intUpd'), L = r.updates;
+    el.classList.toggle('hidden', r.covered && !r.known);
+    if (!r.covered) setTile('Int', 'Not covered', "Intel's list doesn't cover this version of Windows");
+    else if (!r.known) setTile('Int', 'None found', 'No Intel Wi-Fi, Bluetooth or network parts');
+    else setTile('Int', L.length ? plural(L.length, 'update') : 'Up to date', L.length ? L.map((u) => `${u.kind} ${u.version}`).join(', ') : 'Wi-Fi, Bluetooth and network', L.length ? 'warn' : 'good');
+    el.innerHTML = !L.length
+      ? `<div class="empty" style="padding:22px">${icon(r.covered ? 'check' : 'chip')}<div class="big">${r.covered ? 'No newer Intel drivers' : "Intel's list doesn't cover this version of Windows"}</div><div>${r.covered ? 'Your Intel Wi-Fi, Bluetooth and network drivers are up to date.' : 'Intel DSA below may still find something.'}</div></div>`
+      : `<table class="tbl"><thead><tr><th>Newer driver from Intel</th><th>Installed</th><th>Newest</th><th class="num">Size</th><th class="num"></th></tr></thead><tbody>${
+        L.map((u) => `<tr><td><div class="nm">${esc(u.title)}</div><div class="pub">${esc([...u.parts.map((p) => p.name), fmtDate(u.date)].join(' · '))}</div></td>
+          <td class="ver">${u.parts.map((p) => esc(p.installed)).join('<br>')}</td><td class="ver">${u.parts.map((p) => esc(p.latest)).join('<br>')}</td><td class="num nowrap">${u.url && u.size ? fmtBytes(u.size) : ''}</td>
+          <td class="num nowrap">${u.page ? `<button class="btn sm ghost" data-ipage="${u.id}">Details</button> ` : ''}${u.url ? `<button class="btn sm primary" data-iget="${u.id}">Download &amp; install</button>` : ''}</td></tr>`).join('')}</tbody></table>`;
+    const by = (id) => L.find((u) => String(u.id) === id);
+    $$('#intUpd [data-ipage]').forEach((b) => b.addEventListener('click', () => hk.open(by(b.dataset.ipage).page)));
+    $$('#intUpd [data-iget]').forEach((b) => b.addEventListener('click', async () => {
+      const u = by(b.dataset.iget), was = b.innerHTML; busy(b, true); b.textContent = 'Downloading…'; window.WB.job('inteldrv', { label: `Downloading Intel's ${u.kind} driver`, view: 'drv' });
+      const off = hk.nv.onProgress(({ got, total }) => window.WB.job('inteldrv', { pct: total ? (got / total) * 100 : null }));
+      try { await hk.bench.intelDrvGet(u.id); toast("Intel's installer is open. Follow its steps, then press Check."); } catch (e) { toast('Download failed: ' + e.message); }
+      window.WB.jobEnd('inteldrv'); off(); busy(b, false); b.innerHTML = was;
+    }));
+  }
   function renderDrvUpdates() {
     const D = state.wu.list.filter((u) => u.driver);
-    setBadge('Drv', D.filter((u) => !u.optional && !u.restart).length);
+    drvBadge();
     $('#drvUpd').innerHTML = !state.wu.checked ? loading('Asking Windows Update for driver updates…') : !D.length
       ? `<div class="empty" style="padding:22px">${icon('check')}<div class="big">No driver updates waiting</div><div>Windows Update has nothing newer for your hardware.</div></div>`
       : `<table class="tbl"><thead><tr><th>Driver update from Windows Update</th><th class="num">Size</th><th class="num"></th></tr></thead><tbody>${
@@ -886,7 +920,7 @@
       window.WB.jobEnd(id); checkWu();
     }));
   }
-  $('#drvRefresh').addEventListener('click', () => { loadDrivers(); checkWu(); });
+  $('#drvRefresh').addEventListener('click', () => { state.intel.r = null; loadDrivers(); checkWu(); });
   $('#drvQ').addEventListener('input', renderDrivers);
   $('#drvMain').addEventListener('change', renderDrivers);
 
@@ -899,7 +933,7 @@
     const btn = $('#checkAll'); busy(btn, true);
     $('#ovSub').textContent = 'Checking… Windows Update can take a minute.';
     state.clean.scanned = true;
-    await Promise.allSettled([window.WB.checkHealth(), window.WB.checkWu(), window.WB.checkGpu(), checkWg(), state.apps.loading ? null : window.WB.loadApps(), scanTemp(), scanRb()]);
+    await Promise.allSettled([window.WB.checkHealth(), window.WB.checkWu(), window.WB.checkGpu(), checkIntel(), checkWg(), state.apps.loading ? null : window.WB.loadApps(), scanTemp(), scanRb()]);
     $('#ovSub').textContent = `Last checked ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
     busy(btn, false);
   }

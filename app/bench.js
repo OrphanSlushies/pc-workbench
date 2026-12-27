@@ -9,6 +9,7 @@ const iso = require('./iso');
 const job = require('./job');
 const bk = require('./backup');
 const drivers = require('./drivers');
+const inteldrv = require('./inteldrv');
 const hw = require('./hwtest');
 const crashes = require('./crashes');
 const enc = require('./encrypt');
@@ -422,6 +423,21 @@ function register(ctx) {
   handle('bench:intelGet', once('Intel driver download', async (url, ver) => {
     if (!/^https:\/\/downloadmirror\.intel\.com\/\d+\/gfx_win_101\.\d{4}\.exe$/i.test(url)) throw new Error('Unexpected download address.');
     return download(url, `intel-graphics-${String(ver).replace(/[^\d.]/g, '')}.exe`, /O="?Intel Corporation/i);
+  }));
+
+  let intelFound = [];
+  handle('bench:intelDrv', async () => {
+    const [i, list] = await Promise.all([runPs(inteldrv.INFO), (async () => {
+      const r = await fetcher(inteldrv.LIST, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(`Intel's site answered with an error (HTTP ${r.status}).`);
+      return inteldrv.parse(Buffer.from(await r.arrayBuffer()));
+    })()]);
+    const r = inteldrv.compare(list, i); intelFound = r.updates;
+    return r;
+  });
+  handle('bench:intelDrvGet', once('Intel driver download', async (id) => {
+    const u = intelFound.find((x) => x.id === id); if (!u || !u.url) throw new Error('Press Check and try again.');
+    await download(u.url, u.url.match(inteldrv.FILE)[1], /O="?Intel Corporation/i);
+    return { kind: u.kind, version: u.version };
   }));
 
   handle('bench:repairs', () => REPAIRS);
