@@ -50,6 +50,12 @@ test("an app whose installer deletes the old version isn't touched while its fil
   await s.u.list(); const [r] = await s.u.upgrade(['P.Mail'], () => {});
   A.equal(ran, 0); A.equal(r.ok, false); A.match(r.message, /Proton Mail is open/);
 });
+test('Blender comes from one of its copies when its own site says no', async () => {
+  const body = Buffer.from('blender'), sha = crypto.createHash('sha256').update(body).digest('hex'), asked = []; let n = 0;
+  const fetcher = async (u) => { asked.push(u); if (asked.length === 1) return new Response('no', { status: 403 }); if (asked.length === 2) throw new Error('offline'); return new Response(body); };
+  const s = setup([['Blender', 'B.Blender', '5.1', '5.3']], (a, L) => { if (!n++) return { code: 0x80190193, output: '' }; L.length = 0; return { code: 0, output: '' }; }, { fetcher, show: `Installer Url: https://download.blender.org/release/Blender5.3/b.msi\nInstaller SHA256: ${sha}\n` });
+  await s.u.list(); A.equal((await s.u.upgrade(['B.Blender'], () => {}))[0].ok, true); A.equal(asked[2], 'https://mirror.clarkson.edu/blender/release/Blender5.3/b.msi');
+});
 test('reasons are readable', () => {
   A.match(U.reason({ code: 0x8a150101 | 0 }), /Close it/); A.equal(U.reason({ code: 5, output: 'a\r\nInstaller failed with exit code: 5\r\n' }), 'Installer failed with exit code: 5');
 });

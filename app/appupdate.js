@@ -8,7 +8,12 @@ const NEEDS = 0x8a150110 | 0; // another app this one asks for didn't install
 const NOT_AS_ADMIN = [0x8a15007d | 0, 0x8a150056 | 0]; // installed for one user, or an installer that refuses administrators
 const DONE = [0, 0x8a150109 | 0, 0x8a15010b | 0]; // the last two finish after a restart
 const httpError = (code) => ((code >>> 16) === 0x8019 ? code & 0xffff : 0);
-const downloadFailed = (code) => !!httpError(code) || code === (0x8a150008 | 0);
+const noAnswer = (code) => (code >>> 16) === 0x8007 && (code & 0xffff) >= 12001 && (code & 0xffff) <= 12175; // Windows' own internet errors
+const downloadFailed = (code) => !!httpError(code) || noAnswer(code) || code === (0x8a150008 | 0);
+// Blender's own list of copies of its download site, for when the main one says no. The checksum is the same.
+const BLENDER = 'https://download.blender.org/release/';
+const BLENDER_COPIES = ['https://mirrors.ocf.berkeley.edu/blender/release/', 'https://mirror.clarkson.edu/blender/release/', 'https://ftp.nluug.nl/pub/graphics/blender/release/'];
+const addresses = (url) => [url, ...(url.startsWith(BLENDER) ? BLENDER_COPIES.map((m) => m + url.slice(BLENDER.length)) : [])];
 
 const REASONS = {
   0x8a150011: "The download doesn't match what winget expects, so it wasn't installed. This usually clears up in a day or two.",
@@ -34,6 +39,7 @@ function reason(r) {
   if (r.error && r.error.code === 'ENOENT') return 'winget is missing. Update "App Installer" in the Microsoft Store.';
   if (REASONS[code >>> 0]) return REASONS[code >>> 0];
   if (httpError(code)) return `Its download site refused the download (HTTP ${httpError(code)}).`;
+  if (noAnswer(code)) return "Its download site didn't answer. Check the internet connection, then try again.";
   return lastLine(r) || `winget stopped with code ${code}.`;
 }
 
@@ -119,7 +125,7 @@ function make({ runProc, runPs, fetcher, fs, tmp, env = process.env, sleep = (ms
     finally { clearInterval(watch); await fsp.rm(dir, { recursive: true, force: true }).catch(() => {}); }
   }
 
-  // Some sites turn winget's downloader away. This gets the same file from the same address and leaves it where winget
+  // Some sites turn winget's downloader away. This gets the same file with the app's own downloader and leaves it where winget
   // looks for a finished download. winget still compares the checksum itself before running it.
   async function fetchFor(id, onLine) {
     const got = installerOf((await runProc('winget.exe', ['show', '--id', id, '--exact', '--source', 'winget', '--accept-source-agreements', '--disable-interactivity'])).output);
@@ -127,8 +133,13 @@ function make({ runProc, runPs, fetcher, fs, tmp, env = process.env, sleep = (ms
     if (!got || !row || !/^[\w.+-]+$/.test(id) || !/^[\w.+-]+$/.test(row.available)) return false;
     const dir = path.join(tmp(), 'WinGet', `${id}.${row.available}`), file = path.join(dir, got.sha), part = file + '.part';
     await fsp.mkdir(dir, { recursive: true });
+    for (const url of addresses(got.url)) if (await fetchOne(url, got.sha, part, onLine)) { await fsp.rm(file, { force: true }); await fsp.rename(part, file); return true; }
+    return false;
+  }
+  async function fetchOne(url, sha, part, onLine) {
+    let good = false;
     try {
-      const r = await fetcher(got.url);
+      const r = await fetcher(url);
       if (!r.ok || !r.body) return false;
       const total = Number(r.headers.get('content-length')) || 0, hash = crypto.createHash('sha256'), h = await fsp.open(part, 'w');
       let n = 0, at = 0;
@@ -138,10 +149,9 @@ function make({ runProc, runPs, fetcher, fs, tmp, env = process.env, sleep = (ms
           if (Date.now() - at > 400) { at = Date.now(); onLine(`Downloading${total ? ` ${Math.floor((n / total) * 100)}%` : '…'}`); }
         }
       } finally { await h.close(); }
-      if (hash.digest('hex') !== got.sha) return false;
-      await fsp.rm(file, { force: true }); await fsp.rename(part, file);
-      return true;
-    } catch { return false; } finally { await fsp.rm(part, { force: true }).catch(() => {}); }
+      good = hash.digest('hex') === sha;
+    } catch { /* the next address is tried */ } finally { if (!good) await fsp.rm(part, { force: true }).catch(() => {}); }
+    return good;
   }
 
   async function one(id, selfDeleting, onLine) {
