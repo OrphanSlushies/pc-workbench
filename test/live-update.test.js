@@ -16,9 +16,9 @@ test('looking for a new version while open', async () => {
   set({ skipVersion: '3.0.0' }); await m.liveCheck(); A.ok(!fs.existsSync(path.join(dir, name)), 'not a version someone went back from');
   set({}); await m.liveCheck(); A.deepEqual(fs.readdirSync(dir), [name]);
   const n = asked.length; await m.liveCheck(); A.ok(asked.length - n === 1 && !asked.slice(n).some((u) => u.endsWith('.zip')), 'offered once, not downloaded again');
-  A.ok(!asked.some((u) => u.includes('/download/beta/')), 'betas are off by default'); A.equal(await H['update:beta'](null), false);
-  A.equal(await H['update:beta'](null, true), true); A.deepEqual(fs.readdirSync(dir), [name]); await m.liveCheck(); A.ok(asked.some((u) => u.includes('/download/beta/')));
-  A.equal(await H['update:beta'](null, false), false); A.deepEqual(fs.readdirSync(dir), [], 'a beta that was waiting is dropped'); await m.liveCheck(); A.deepEqual(fs.readdirSync(dir), [name]);
+  A.ok(!asked.some((u) => u.includes('/download/beta/')), 'betas are off by default'); A.equal((await H['update:beta'](null)).data, false);
+  A.equal((await H['update:beta'](null, true)).data, true); A.deepEqual(fs.readdirSync(dir), [name]); await m.liveCheck(); A.ok(asked.some((u) => u.includes('/download/beta/')));
+  A.equal((await H['update:beta'](null, false)).data, false); A.deepEqual(fs.readdirSync(dir), [], 'a beta that was waiting is dropped'); await m.liveCheck(); A.deepEqual(fs.readdirSync(dir), [name]);
   // a clean-up that hasn't finished holds the update back
   const job = H['rb:empty'](null); await new Promise((r) => setTimeout(r, 20));
   await A.rejects(m.installUpdate(path.join(dir, name)), /still running/); finish(); await job;
