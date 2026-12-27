@@ -313,15 +313,45 @@ async function walk(dir, depth = 5, out = []) {
   return out;
 }
 function pickExes(tool, files) {
-  if (tool.kind === 'installer') return files.filter((f) => /\.(exe|msi)$/i.test(f)).slice(0, 1);
   const out = [];
-  for (const pat of tool.exe || []) for (const f of files) if (glob(pat).test(path.basename(f)) && !out.includes(f)) out.push(f);
+  for (const pat of tool.exe || (tool.run && tool.run.exe) || []) for (const f of files) if (glob(pat).test(pat.includes('/') ? f.split(/[\\/]/).slice(-pat.split('/').length).join('/') : path.basename(f)) && !out.includes(f)) out.push(f);
   return out;
 }
 function wingetDownloadArgs(t, dest, useType) {
   const a = ['download', '--id', t.id, '--exact', '--source', 'winget', '--architecture', t.arch, '--download-directory', dest, '--skip-dependencies', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'];
   if (useType && t.type) a.push('--installer-type', t.type);
   return a;
+}
+
+// Download addresses hold the version in different ways: {v} 9.9.6, {_} 9_9_6, {3} and {2} the first three or two numbers
+const fillUrl = (url, v) => url.replace('{v}', v).replace('{_}', v.replace(/\./g, '_')).replace(/\{([23])\}/g, (_, n) => v.split('.').slice(0, +n).join('.'));
+
+/* A portable tool put on this PC: its own folder in Program Files, Start menu shortcuts, and an entry in the list of installed apps.
+ * The remover sits in that folder and asks for permission by itself, so it still works after the drive is gone. */
+const COPIED = 'PC Workbench Tools';
+function copiedScript(t, dest, version, exes, size) {
+  const key = `PCWorkbenchTool-${safeName(t.name).replace(/ /g, '-')}`, names = exes.map((f) => (exes.length > 1 ? path.win32.basename(f).replace(/64?\.exe$|\.exe$/i, '') : t.name));
+  const remover = `if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(544)) { Start-Process powershell.exe -Verb RunAs -Wait -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $PSCommandPath + '"'); exit }
+$d = ${psStr(dest)}; Set-Location $env:SystemRoot
+Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($d + '\\', 'OrdinalIgnoreCase') } | Stop-Process -Force; Start-Sleep -Milliseconds 500
+Remove-Item -LiteralPath $d -Recurse -Force
+if (Test-Path -LiteralPath $d) { exit 1 }
+$m = Join-Path $env:ProgramData 'Microsoft\\Windows\\Start Menu\\Programs\\${COPIED}'
+foreach ($n in ${names.map(psStr).join(', ')}) { Remove-Item -LiteralPath (Join-Path $m "$n.lnk") -Force -ErrorAction SilentlyContinue }
+foreach ($p in $m, (Split-Path $d)) { if ((Test-Path -LiteralPath $p) -and -not (Get-ChildItem -LiteralPath $p -Force)) { Remove-Item -LiteralPath $p -Force } }
+Remove-Item -LiteralPath 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${key}' -Recurse -Force
+`;
+  return `$d = ${psStr(dest)}
+$m = Join-Path $env:ProgramData 'Microsoft\\Windows\\Start Menu\\Programs\\${COPIED}'; New-Item -ItemType Directory -Force $m | Out-Null
+$w = New-Object -ComObject WScript.Shell
+${exes.map((f, i) => `$l = $w.CreateShortcut((Join-Path $m ${psStr(names[i] + '.lnk')})); $l.TargetPath = ${psStr(f)}; $l.WorkingDirectory = ${psStr(path.win32.dirname(f))}; $l.Save()`).join('\n')}
+$r = Join-Path $d 'Remove from this PC.ps1'; Set-Content -LiteralPath $r -Encoding UTF8 -Value ${psStr(remover)}
+$k = 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${key}'; New-Item -Force $k | Out-Null
+$v = @{ DisplayName = ${psStr(t.name)}; DisplayVersion = ${psStr(version)}; Publisher = 'Added by PC Workbench'; InstallLocation = $d; DisplayIcon = ${psStr(exes[0])}; UninstallString = 'powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $r + '"' }
+foreach ($n in $v.Keys) { Set-ItemProperty -LiteralPath $k -Name $n -Value ([string]$v[$n]) }
+foreach ($n in 'NoModify', 'NoRepair') { Set-ItemProperty -LiteralPath $k -Name $n -Value 1 -Type DWord }
+Set-ItemProperty -LiteralPath $k -Name EstimatedSize -Value ${Math.round(size / 1024)} -Type DWord
+'@@R true'`;
 }
 
 function appDownloadArgs(a, dest) {
@@ -576,41 +606,125 @@ function register(ctx) {
   handle('bench:encAllow', async () => { await runPs(enc.allowScript); return true; });
   handle('bench:bitlocker', async () => arr(await runPs(BITLOCKER)).map((v) => ({ ...v, keys: arr(v.keys) })));
 
-  /* tools */
+  /* tools: each one is kept in Tools\<name>. A tool with an installer has that file there, and a copy that runs without installing in Run. */
   const toolDir = (t) => path.join(dir('Tools'), safeName(t.name));
-  const toolState = async (t) => pickExes(t, await walk(toolDir(t)));
-  handle('bench:tools', async () => Promise.all(TOOLS.map(async (t) => ({ name: t.name, group: t.group, use: t.use, kind: t.kind, files: (await toolState(t)).map((f) => path.basename(f)) }))));
+  const toolRec = async (t) => { try { return JSON.parse(await fsp.readFile(path.join(toolDir(t), '.workbench.json'), 'utf8')); } catch { return {}; } };
+  async function toolState(t) {
+    const d = toolDir(t), rec = await toolRec(t);
+    if (t.kind !== 'installer') { const run = pickExes(t, await walk(d)); return { rec, run, setup: '', from: d, install: run.length && !t.only ? 'copy' : '' }; }
+    const top = await walk(d, 0), old = !rec.setup && t.was === 'portable'; // Everything was kept without an installer before 2.13
+    const setup = old ? '' : top.find((f) => (rec.setup ? path.basename(f) === rec.setup : /\.(exe|msi)$/i.test(f))) || '';
+    const from = old ? d : path.join(d, 'Run'), run = pickExes(t, await walk(from));
+    return { rec, run, setup, from, install: t.copy === 'run' && run.length ? 'copy' : setup ? 'setup' : run.length ? 'copy' : '' };
+  }
+  const saved1 = (s) => !!(s.run.length || s.setup);
+  const half = (t, s) => t.kind === 'installer' && saved1(s) && !(s.run.length && s.setup); // saved by an older version, or one part didn't download
+  const findTool = (name) => { const t = TOOLS.find((x) => x.name === name); if (!t) throw new Error('Unknown tool'); return t; };
+  handle('bench:tools', async () => Promise.all(TOOLS.map(async (t) => { const s = await toolState(t); return { name: t.name, group: t.group, use: t.use, only: t.only || '', files: s.run.map((f) => path.basename(f)), install: !!s.install, half: half(t, s) }; })));
   handle('bench:toolOpen', async (name, file) => {
-    const t = TOOLS.find((x) => x.name === name); if (!t) throw new Error('Unknown tool');
-    const f = (await toolState(t)).find((x) => path.basename(x) === file); if (!f) throw new Error('Download it first.');
+    const f = (await toolState(findTool(name))).run.find((x) => path.basename(x) === file); if (!f) throw new Error('Download it first.');
     const e = await shell.openPath(f); if (e) throw new Error(e); return true;
   });
+  const signedBy = async (file, who) => { const s = await runPs(`$s = Get-AuthenticodeSignature -LiteralPath ${psStr(file)}\n'@@R ' + (ConvertTo-Json -Compress -InputObject @{ ok = ("$($s.Status)" -eq 'Valid'); who = [string]$s.SignerCertificate.Subject })`); return !!s.ok && new RegExp(who).test(s.who || ''); };
+  const unzip = async (file, to) => { await runPs(`Expand-Archive -LiteralPath ${psStr(file)} -DestinationPath ${psStr(to)} -Force\n'@@R true'`); await fsp.rm(file, { force: true }); };
+  // 7-Zip opens .7z files and some installers. It's one of the tools, so it's fetched first if it isn't here yet.
+  async function un7z(file, to) {
+    const z = TOOLS.find((t) => t.id === '7zip.7zip'), exe = async () => (await walk(path.join(toolDir(z), 'Run'))).find((f) => /^7z\.exe$/i.test(path.basename(f)));
+    let x = await exe(); if (!x) { await getTool(z); x = await exe(); }
+    if (!x) throw new Error('It needs 7-Zip, which didn\'t download.');
+    const r = await runProc(x, ['x', file, `-o${to}`, '-y', '-x!$PLUGINSDIR']); if (r.code !== 0) throw new Error("The download couldn't be opened.");
+  }
+  async function fromUrl(url, to, signer, exes) {
+    const file = path.join(to, /\.7z$/.test(url) ? 'get.7z' : 'get.zip');
+    const r = await runProc('curl.exe', ['-fsSL', '--proto', '=https', '--proto-redir', '=https', '--retry', '2', '--connect-timeout', '20', '-o', file, url]);
+    if (r.code !== 0) throw new Error("The version that runs without installing didn't download.");
+    if (/\.7z$/.test(file)) { await un7z(file, to); await fsp.rm(file, { force: true }); } else await unzip(file, to);
+    if (signer) for (const f of pickExes({ exe: exes }, await walk(to))) if (!(await signedBy(f, signer))) throw new Error("The download isn't signed by its maker, so it was deleted.");
+  }
+  async function fromWinget(t, to, type, line) {
+    let r = await runProc('winget.exe', wingetDownloadArgs({ ...t, type }, to, true), {}, line);
+    if (r.code !== 0 && type && t.kind !== 'installer') r = await runProc('winget.exe', wingetDownloadArgs(t, to, false), {}, line);
+    if (r.error && r.error.code === 'ENOENT') throw new Error('winget is missing. Update "App Installer" in the Microsoft Store.');
+    if (r.code !== 0) throw new Error(lastLine(r) || 'The download failed.');
+    let version = '';
+    for (const f of await fsp.readdir(to)) {
+      const p = path.join(to, f);
+      if (/\.yaml$/i.test(f)) { version = yamlVersion(await fsp.readFile(p, 'utf8')) || version; await fsp.rm(p, { force: true }); }
+      else if (/\.zip$/i.test(f)) await unzip(p, to);
+    }
+    return version;
+  }
+  // the copy that runs without installing
+  async function getRun(t, setup, version, to, line) {
+    const how = t.run; await fsp.mkdir(to, { recursive: true });
+    if (how.from === 'msi') { // only unpacks the installer's files, and changes nothing on this PC
+      const r = await runProc('msiexec.exe', ['/a', `"${setup}"`, '/qn', `TARGETDIR="${to}"`], { windowsVerbatimArguments: true }); if (r.code !== 0) throw new Error(`Windows couldn't unpack the installer (code ${r.code}).`);
+      for (const f of await walk(to, 0)) if (/\.msi$/i.test(f)) await fsp.rm(f, { force: true });
+    } else if (how.from === 'setup') await un7z(setup, to);
+    else if (how.from === 'winget') await fromWinget(t, to, how.type, line);
+    else { if (!version) throw new Error("The version couldn't be read."); await fromUrl(fillUrl(how.url, version), to, how.signer, how.exe); }
+    if (!pickExes(t, await walk(to)).length) throw new Error('The download had no program in it.');
+  }
   async function getTool(t) {
     await ensure('Tools');
     const final = toolDir(t), tmp = final + '.new', old = final + '.old';
-    for (const x of [tmp, old]) await fsp.rm(x, { recursive: true, force: true });
-    await fsp.mkdir(tmp, { recursive: true });
+    // things the tool saved for itself, such as gigabytes of driver packs, move to the new copy. Moved back if that fails.
+    const keep = async (from, to) => { for (const k of t.keep || []) if (fs.existsSync(path.join(from, k)) && !fs.existsSync(path.join(to, k))) await fsp.rename(path.join(from, k), path.join(to, k)); };
+    const rescue = async () => { if (!fs.existsSync(final) && fs.existsSync(old)) await fsp.rename(old, final); if (!t.keep || !fs.existsSync(final)) return; for (const x of [tmp, old]) if (fs.existsSync(x)) await keep(x, final); };
     try {
-      const line = (l) => send('bench:progress', `${t.name}: ${l}`);
-      let r = await runProc('winget.exe', wingetDownloadArgs(t, tmp, true), {}, line);
-      if (r.code !== 0 && t.type) r = await runProc('winget.exe', wingetDownloadArgs(t, tmp, false), {}, line);
-      if (r.error && r.error.code === 'ENOENT') throw new Error('winget is missing. Update "App Installer" in the Microsoft Store.');
-      if (r.code !== 0) throw new Error(r.output.split(/\r?\n/).map(cleanLine).filter(Boolean).pop() || 'The download failed.');
-      let version = '';
-      for (const f of await fsp.readdir(tmp)) {
-        const p = path.join(tmp, f);
-        if (/\.yaml$/i.test(f)) { version = yamlVersion(await fsp.readFile(p, 'utf8')) || version; await fsp.rm(p, { force: true }); }
-        else if (/\.zip$/i.test(f)) { await runPs(`Expand-Archive -LiteralPath ${psStr(p)} -DestinationPath ${psStr(tmp)} -Force\n'@@R true'`); await fsp.rm(p, { force: true }); }
+      await rescue(); for (const x of [tmp, old]) await fsp.rm(x, { recursive: true, force: true });
+      await fsp.mkdir(tmp, { recursive: true });
+      const line = (l) => send('bench:progress', `${t.name}: ${l}`), rec = { at: Date.now() };
+      let part = '';
+      try { rec.version = await fromWinget(t, tmp, t.type, line); }
+      catch (e) { // winget turns a download away until its list catches up with a new version
+        if (!t.other || /winget is missing/.test(e.message)) throw e;
+        await fsp.rm(tmp, { recursive: true, force: true }); await fsp.mkdir(tmp); line('Downloading from its maker…'); await fromUrl(t.other.url, tmp, t.other.signer, t.exe); rec.version = await latestVersion(t.id);
       }
-      if (!pickExes(t, await walk(tmp)).length) throw new Error('The download had no program in it.');
-      await fsp.writeFile(path.join(tmp, '.workbench.json'), JSON.stringify({ version, at: Date.now() }));
+      if (t.kind === 'installer') {
+        const setup = (await walk(tmp, 0)).find((f) => /\.(exe|msi)$/i.test(f)); if (!setup) throw new Error('The download had no program in it.');
+        rec.setup = path.basename(setup); rec.sha256 = await hashFile(setup);
+        line('Getting the version that runs without installing…');
+        try { await getRun(t, setup, rec.version, path.join(tmp, 'Run'), line); }
+        catch (e) { await fsp.rm(path.join(tmp, 'Run'), { recursive: true, force: true }); part = e.message; if ((await toolState(t)).run.length) throw e; }
+      } else if (!pickExes(t, await walk(tmp)).length) throw new Error('The download had no program in it.');
+      await fsp.writeFile(path.join(tmp, '.workbench.json'), JSON.stringify(rec));
+      try { if (fs.existsSync(final)) await keep(final, tmp); } catch { throw new Error('Close the tool first, then try again.'); }
       let had = false; try { await fsp.rename(final, old); had = true; } catch (e) { if (e.code !== 'ENOENT') throw new Error('Close the tool first, then try again.'); }
       try { await fsp.rename(tmp, final); } catch (e) { if (had) await fsp.rename(old, final); throw e; }
       await fsp.rm(old, { recursive: true, force: true }).catch(() => {});
-      return { name: t.name, ok: true };
-    } catch (e) { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); return { name: t.name, ok: false, error: e.message }; }
+      return { name: t.name, ok: true, part };
+    } catch (e) {
+      let safe = true; try { await rescue(); } catch { safe = false; }
+      if (safe) await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {});
+      return { name: t.name, ok: false, error: e.message };
+    }
   }
   handle('bench:toolsGet', once('Tool download', async (names) => { const out = []; for (const t of TOOLS.filter((x) => names.includes(x.name))) out.push(await getTool(t)); return out; }, 'drive'));
+
+  // puts a saved tool on this PC, with nothing from the internet
+  handle('bench:toolInstall', once('Tool install', async (name) => {
+    const t = findTool(name), s = await toolState(t); if (!s.install) throw new Error(t.only || 'Download it first.');
+    if (s.install === 'setup') {
+      if (s.rec.sha256 && (await hashFile(s.setup)) !== s.rec.sha256) throw new Error('The saved copy is damaged. Download it again while online.');
+      const r = /\.msi$/i.test(s.setup) ? await runProc('msiexec.exe', ['/i', s.setup, '/qn', '/norestart']) : await runProc(s.setup, (t.args || '').split(' ').filter(Boolean)), code = r.code | 0;
+      if (![0, 3010, 1641].includes(code)) throw new Error(`The installer stopped with code ${code}.`);
+      return { ok: true, name: t.name, how: 'setup', restart: code !== 0 };
+    }
+    const root = path.join(process.env.ProgramFiles || 'C:\\Program Files', COPIED), dest = path.join(root, safeName(t.name)), tmp = dest + '.new', old = dest + '.old';
+    try {
+      for (const x of [tmp, old]) await fsp.rm(x, { recursive: true, force: true });
+      await fsp.mkdir(tmp, { recursive: true });
+      if (t.copy === 'exe') for (const f of s.run) await fsp.copyFile(f, path.join(tmp, path.basename(f)));
+      else await fsp.cp(s.from, tmp, { recursive: true, filter: (f) => path.basename(f) !== '.workbench.json' });
+      let had = false; try { await fsp.rename(dest, old); had = true; } catch (e) { if (e.code !== 'ENOENT') throw new Error(`Close ${t.name} on this PC first, then try again.`); }
+      try { await fsp.rename(tmp, dest); } catch (e) { if (had) await fsp.rename(old, dest); throw e; }
+      await fsp.rm(old, { recursive: true, force: true }).catch(() => {});
+      const exes = s.run.map((f) => path.join(dest, t.copy === 'exe' ? path.basename(f) : path.relative(s.from, f)));
+      await runPs(copiedScript(t, dest, s.rec.version || '', exes, (await measure(dest)).size));
+    } catch (e) { await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {}); throw e.code === 'ENOSPC' ? new Error("There isn't enough space on this PC.") : e; }
+    return { ok: true, name: t.name, how: 'copy' };
+  }, 'pc', 'drive'));
   const mine = async () => (await walk(dir('My Apps'), 2)).filter((f) => /\.(exe|msi|bat|cmd|lnk)$/i.test(f)).map((f) => path.relative(dir('My Apps'), f));
   handle('bench:mine', mine);
   handle('bench:mineOpen', async (rel) => { if (!(await mine()).includes(rel)) throw new Error('That file is gone.'); const e = await shell.openPath(path.join(dir('My Apps'), rel)); if (e) throw new Error(e); return true; });
@@ -784,7 +898,7 @@ function register(ctx) {
   let stop = false;
   const onDrive = async () => {
     const list = [];
-    for (const t of TOOLS) if ((await toolState(t)).length) { let j = {}; try { j = JSON.parse(await fsp.readFile(path.join(toolDir(t), '.workbench.json'), 'utf8')); } catch { /* from an older version */ } list.push({ id: t.id, name: t.name, days: t.days, have: j.version || '', at: j.at || 0, get: () => getTool(t) }); }
+    for (const t of TOOLS) { const s = await toolState(t); if (saved1(s)) list.push({ id: t.id, name: t.name, days: t.days, have: s.rec.version || '', at: s.rec.at || 0, half: half(t, s), get: () => getTool(t) }); }
     for (const a of APPS) { const s = await saved(a); if (s) list.push({ id: a.id, name: a.name, have: s.version || '', at: s.at || 0, get: (line) => saveApp(a, line) }); }
     return list;
   };
@@ -798,7 +912,7 @@ function register(ctx) {
       const x = list[k]; say({ phase: 'check', index: k, total: list.length, name: x.name });
       let v; try { v = await latestVersion(x.id); } catch (e) { say({ phase: 'done', ...out, stopped: true }); throw e; }
       if (!v) out.unknown++;
-      else if (v !== x.have || (x.days && Date.now() - x.at > x.days * 864e5)) old.push(x);
+      else if (v !== x.have || x.half || (x.days && Date.now() - x.at > x.days * 864e5)) old.push(x);
     }
     for (let k = 0; k < old.length && !stop; k++) {
       const x = old[k], line = (l) => say({ phase: 'get', index: k, total: old.length, name: x.name, line: l }); line('Downloading…');
@@ -833,4 +947,4 @@ function register(ctx) {
   return { updateDebloat, autoDrive, note };
 }
 
-module.exports = { register, healthPart, PARTS, HEALTH, GPU_INFO, BITLOCKER, REPAIRS, REPAIR_PS, findings, healthTables, reportHtml, intelLine, parseIntel, parseAmdPage, parseAmdList, amdCheck, intelCheck, goodTarget, pickExes, wingetDownloadArgs, appDownloadArgs, withNeeds, firstVersion, measure };
+module.exports = { register, healthPart, PARTS, HEALTH, GPU_INFO, BITLOCKER, REPAIRS, REPAIR_PS, findings, healthTables, reportHtml, intelLine, parseIntel, parseAmdPage, parseAmdList, amdCheck, intelCheck, goodTarget, pickExes, wingetDownloadArgs, fillUrl, copiedScript, appDownloadArgs, withNeeds, firstVersion, measure };
