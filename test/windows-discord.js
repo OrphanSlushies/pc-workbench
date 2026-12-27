@@ -7,11 +7,12 @@ const procs = () => ps("Get-CimInstance Win32_Process -Filter \"Name='Discord.ex
 const kill = () => { for (const p of ['Discord.exe', 'Update.exe']) spawnSync('taskkill', ['/f', '/im', p, '/t']); };
 const clean = fs.readFileSync(HOSTS, 'utf8'), block = (on) => { fs.writeFileSync(HOSTS, on ? clean + '\r\n127.0.0.1 updates.discord.com\r\n127.0.0.1 discord.com\r\n' : clean); spawnSync('ipconfig', ['/flushdns']); };
 const OLD = process.argv[3] || '1.0.9272';
-async function installOld() {
+async function installOld(open) {
   kill(); await sleep(2000); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }); block(true); // so that it can't update itself before the app does
   const setup = path.join(process.env.RUNNER_TEMP, 'DiscordSetup.exe');
   if (!fs.existsSync(setup)) spawnSync('curl.exe', ['-fsSLo', setup, `https://stable.dl2.discordapp.net/distro/app/stable/win/x64/${OLD}/DiscordSetup.exe`]);
-  spawnSync(setup, ['-s'], { timeout: 180000 }); await sleep(8000);
+  spawnSync(setup, ['-s'], { timeout: 180000 }); await sleep(3000); kill(); await sleep(1500);
+  if (open) { spawn(path.join(dir, `app-${OLD}`, 'Discord.exe'), [], { detached: true, stdio: 'ignore' }).unref(); await sleep(6000); }
   console.log('      installed:', fs.readdirSync(dir).filter((n) => /app-/.test(n)).join(', '), '\n      ' + procs());
 }
 (async () => {
@@ -24,7 +25,7 @@ async function installOld() {
   const row = async () => { const l = await run('hk.wg.list()'); if (!l.apps) console.log(l); return (l.apps || []).find((a) => a.id === 'Discord.Discord'); };
   for (const open of [true, false]) {
     const t = open ? 'open' : 'closed';
-    await installOld(); if (!open) kill(); await sleep(1500); block(false);
+    await installOld(open); block(false);
     const r = await row(); ok(`${t}: the update is found`, r && r.version === OLD && r.source === 'Discord' && (open ? /ends a call/ : /^Opens Discord/).test(r.note), r);
     const [u] = [].concat(await run("hk.wg.upgrade(['Discord.Discord'])")); console.log('      ' + (await run('__l.splice(0).filter((x,i,a)=>x!==a[i-1])')).join('\n      '));
     ok(`${t}: updated`, u.ok && r && u.version === r.available, u);

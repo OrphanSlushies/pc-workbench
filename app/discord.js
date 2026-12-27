@@ -1,4 +1,4 @@
-// PC Workbench — Discord updates. Discord updates itself, but only while it starts, and winget doesn't see most of it: its list can be behind,
+// PC Workbench — Discord updates. Discord updates itself, but only while it starts, and winget can miss that: its list can be behind,
 // it doesn't know Discord's separately updated parts (voice, overlay), and it can't tell that an old copy is still running.
 // So this asks Discord's own update service, and updates by closing Discord and starting it again as the same person.
 const crypto = require('crypto');

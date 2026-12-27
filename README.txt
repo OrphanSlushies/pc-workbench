@@ -42,7 +42,7 @@ It keeps the version before. To return to it, use Settings, or open
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
 
 2.7.0
-- Finds Discord updates. winget misses most of them, so Workbench now asks Discord's own update service, and also notices when an update is downloaded but the old version is still open.
+- Finds Discord updates. winget can miss them, so Workbench now asks Discord's own update service, and also notices when an update is downloaded but the old version is still open.
 - Updating Discord closes it, opens it again and waits until the new version is running. That ends a call, and the list says so before you start.
 
 2.5.2
