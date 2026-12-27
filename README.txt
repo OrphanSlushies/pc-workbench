@@ -35,11 +35,17 @@ GOOD TO KNOW
 - For normal Intel and AMD PCs. Not for ARM laptops.
 
 UPDATES
-The app checks github.com/OrphanSlushies/pc-workbench each time it opens and
-updates itself. You can turn that off in Settings.
+The app checks github.com/OrphanSlushies/pc-workbench when it opens and
+every 2 minutes after, and asks before updating. You can turn that off in
+Settings.
 It keeps the version before. To return to it, use Settings, or open
 "Go back to the last version" in this folder if the app won't open.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+2.8.0
+- Workbench asks before it updates itself. When there's a new version, it shows "Update now?" at the top, and nothing changes until you press it. Before, it updated by itself when it opened.
+- New versions show up within about 2 minutes while the app is open, instead of up to half an hour.
+- Fixes an update sometimes not starting, with the app staying on the old version.
 
 2.7.0
 - Finds Discord updates. winget misses them, above all for Discord's newer edition (version 2.0), so Workbench now asks Discord's own update service. It also notices when an update is downloaded but the old version is still open.

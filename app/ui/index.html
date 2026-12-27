@@ -74,10 +74,10 @@
 
     <div class="main" id="main">
       <section id="updateBar" class="glass update-bar hidden" role="status">
-        <span class="msg">🎉 <span class="brand-name">PC Workbench</span> <b id="updVer"></b> is ready to install. <a id="updNotesBtn">What's new</a></span>
+        <span class="msg">🎉 <span class="brand-name">PC Workbench</span> <b id="updVer"></b> is ready. Update now? The app restarts. <a id="updNotesBtn">What's new</a></span>
         <span class="update-actions">
-          <button class="btn ghost sm" id="updLater" type="button">Later</button>
-          <button class="btn primary sm" id="updBtn" type="button">Install update</button>
+          <button class="btn ghost sm" id="updLater" type="button">Not now</button>
+          <button class="btn primary sm" id="updBtn" type="button">Update now</button>
         </span>
         <pre id="updNotes" class="notes hidden"></pre>
       </section>
@@ -429,9 +429,9 @@
     <h3>Startup</h3>
     <label class="row"><span>Check everything when the app opens</span><label class="tog"><input type="checkbox" id="optAuto"><span></span></label></label>
     <h3>Updates</h3>
-    <label class="row" style="cursor:pointer"><span>Update by itself when online<br><span class="muted small">Checks GitHub each time the app opens and every half hour after. While it's open, it asks before updating. Also refreshes the offline Win11Debloat copy.</span></span><span class="tog"><input type="checkbox" id="updAuto" checked><span></span></span></label>
+    <label class="row" style="cursor:pointer"><span>Look for new versions<br><span class="muted small">Checks GitHub when the app opens and every 2 minutes after, and asks before updating. Also refreshes the offline Win11Debloat copy.</span></span><span class="tog"><input type="checkbox" id="updAuto" checked><span></span></span></label>
     <label class="row" style="cursor:pointer"><span>This is my PC<br><span class="muted small">When the app opens here online, it updates every saved tool and installer, at most once a day. Leave this off on other people's PCs.</span></span><span class="tog"><input type="checkbox" id="drMine"><span></span></span></label>
-    <p class="muted small">No internet? Save an update zip in this folder and the app installs it.</p>
+    <p class="muted small">No internet? Save an update zip in this folder and the app asks to install it.</p>
     <div class="row"><span class="mono small" id="updDir" style="word-break:break-all"></span><button class="btn sm" id="updPick">Change</button></div>
     <div class="row"><span id="updState" class="muted small">Up to date</span><span style="display:flex;gap:6px"><button class="btn sm ghost" id="updOpen">Open folder</button><button class="btn sm" id="updCheck">Check now</button></span></div>
     <div class="row hidden" id="updBackRow"><span>Go back to <span id="updBackVer"></span><br><span class="muted small">If something in this version doesn't work for you.</span></span><button class="btn sm" id="updBack">Go back</button></div>

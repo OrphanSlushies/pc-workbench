@@ -129,7 +129,7 @@ More about it, and how to build it: [mac/README.md](mac/README.md).
 
 ## Updates
 
-The app checks this page each time it opens and updates itself. Every download is checked against the release's SHA-256 checksum first. It won't restart once you've started a repair, install, backup or clean-up. You can turn this off in **Settings**.
+The app checks this page when it opens and every 2 minutes while it's open. When there's a new version, it asks before updating. Every download is checked against the release's SHA-256 checksum first. It won't update while a repair, install, backup or clean-up is running. You can turn the checks off in **Settings**.
 
 It keeps the version it replaces. If a new version doesn't open, the old one is put back by itself. You can also go back in **Settings**, or with **Go back to the last version** in the app's folder if the app won't open on some PC.
 

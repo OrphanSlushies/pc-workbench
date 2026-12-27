@@ -5,7 +5,8 @@ const crypto = require('crypto');
 const { cmpVer } = require('./lib');
 
 const REPO = 'OrphanSlushies/pc-workbench';
-const API = `https://api.github.com/repos/${REPO}/releases/latest`;
+// the newest release's own file. Unlike GitHub's API, it has no hourly limit, so the app can look often.
+const LATEST = `https://github.com/${REPO}/releases/latest/download/update.json`;
 const ASSETS = `https://github.com/${REPO}/releases/download/`;
 
 const small = (v) => `pc-workbench-update-v${v}.zip`;
@@ -23,18 +24,14 @@ function pickFile(info, version, electron) {
 }
 
 async function latest({ fetcher, current, electron }) {
-  const r = await fetcher(API, { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(12000) });
+  const r = await fetcher(LATEST, { cache: 'no-store', signal: AbortSignal.timeout(12000) });
   if (r.status === 404) return { newer: false };
   if (!r.ok) throw new Error(`GitHub answered HTTP ${r.status}.`);
-  const rel = await r.json();
-  const m = String(rel.tag_name || '').match(/^v(\d+\.\d+\.\d+)$/);
-  if (!m || rel.draft || rel.prerelease || cmpVer(m[1], current) <= 0) return { newer: false };
-  const url = (n) => `${ASSETS}v${m[1]}/${n}`;
-  const j = await fetcher(url('update.json'), { signal: AbortSignal.timeout(12000) });
-  if (!j.ok) throw new Error('The new version is still being published. Try again in a few minutes.');
-  const f = pickFile(await j.json(), m[1], electron);
+  const info = await r.json(), v = String((info && info.version) || '');
+  if (!/^\d+\.\d+\.\d+$/.test(v) || cmpVer(v, current) <= 0) return { newer: false };
+  const f = pickFile(info, v, electron);
   if (!f) throw new Error("The new version's checksum is missing, so it wasn't downloaded.");
-  return { newer: true, version: m[1], name: f.name, sum: f.sum, url: url(f.name) };
+  return { newer: true, version: v, name: f.name, sum: f.sum, url: `${ASSETS}v${v}/${f.name}` };
 }
 
 const hashFile = (file) => new Promise((res, rej) => { const h = crypto.createHash('sha256'); fs.createReadStream(file).on('data', (d) => h.update(d)).on('error', rej).on('end', () => res(h.digest('hex'))); });
@@ -57,4 +54,4 @@ async function download(rel, { fetcher, dir, onProgress = () => {} }) {
   } catch (e) { await fs.promises.rm(part, { force: true }).catch(() => {}); throw e; }
 }
 
-module.exports = { shellId, hashFile, REPO, API, pickFile, latest, download, small, full };
+module.exports = { shellId, hashFile, REPO, LATEST, pickFile, latest, download, small, full };

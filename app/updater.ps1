@@ -12,7 +12,13 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $log = Join-Path $env:TEMP 'pc-workbench-update.log'
-function Log($m) { Add-Content -Path $log -Value ("{0:u}  {1}" -f (Get-Date), $m) }
+# The app reads this file while it waits. Add-Content can fail when something else has the file open, and that would stop the update.
+function Log($m) {
+    $line = [Text.Encoding]::UTF8.GetBytes(("{0:u}  {1}`r`n" -f (Get-Date), $m))
+    for ($i = 0; $i -lt 20; $i++) {
+        try { $s = [IO.File]::Open($log, 'Append', 'Write', 'ReadWrite'); try { $s.Write($line, 0, $line.Length) } finally { $s.Close() }; return } catch { Start-Sleep -Milliseconds 100 }
+    }
+}
 $exe = Join-Path $AppDir 'PC Workbench.exe'
 $data = Join-Path $AppDir 'Data'
 $prev = Join-Path $data 'Previous'
