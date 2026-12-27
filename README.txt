@@ -1,4 +1,4 @@
-PC WORKBENCH v2.4.0
+PC WORKBENCH v2.5.0
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -40,6 +40,10 @@ updates itself. You can turn that off in Settings.
 It keeps the version before. To return to it, use Settings, or open
 "Go back to the last version" in this folder if the app won't open.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+2.5.0
+- Optional Windows updates are listed now, the ones Windows Settings shows with "Download & install". They have their own section, are labeled Optional and start unticked, so they're only installed if you pick them.
+- Home and the guide still count Windows as up to date when only optional updates are left, and say how many there are.
 
 2.4.0
 - New update button at the top of the window. Press it to check for a new version. When there is one, it says "Update to" and the version, and pressing it installs it.

@@ -9,6 +9,7 @@ test('detecting fresh or used', () => {
 });
 test('statuses', () => {
   A.equal(s('internet', { DNS: false }), 'fix'); A.equal(s('wu', {}, { wu: { checked: true, n: 3 } }), 'todo'); A.equal(s('wu', {}, { wu: { checked: false } }), 'wait');
+  { const o = g.S.wu.status(c({}, { wu: { checked: true, n: 0, opt: 1 } })); A.equal(o.s, 'ok'); A.match(o.text, /1 optional update/); }
   A.equal(s('restore'), 'ok'); A.equal(s('restore', { Restore: '' }), 'todo'); A.equal(s('restore', { Restore: '2026-12-01T00:00:00' }), 'todo');
   A.equal(s('key'), 'ok'); A.equal(s('key', { BitLocker: [{ drive: 'C:', on: true }] }), 'todo'); A.equal(s('key', { BitLocker: null }), 'ask', 'never says fine when unreadable');
   A.equal(s('backup', { Drives: { health: 'Warning' } }), 'fix'); A.equal(s('blue', { 'Blue screens': 1 }), 'fix'); A.equal(s('devices', { Devices: { name: 'x', code: 22 } }), 'ok'); A.equal(s('devices', { Devices: { name: 'x', code: 28 } }), 'fix');

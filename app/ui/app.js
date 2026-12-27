@@ -191,18 +191,19 @@
   };
 
   /* ── Windows Update ── */
+  const wuMain = () => state.wu.list.filter((u) => !u.optional);
   async function checkWu() {
     const btn = $('#wuCheck'); busy(btn, true);
     $('#wuList').innerHTML = loading('Asking Windows Update… this can take a minute.');
     setTile('Wu', '…', 'Checking…');
     try {
       const r = await hk.wu.list();
-      state.wu.list = r.updates || []; state.wu.checked = true;
-      state.wu.sel = new Set(state.wu.list.map((u) => u.id));
+      state.wu.list = r.updates || []; state.wu.checked = true; state.wu.noOpt = r.optionalChecked === false;
+      const main = wuMain(), n = main.length, opt = state.wu.list.length - n, extra = opt ? ` · ${opt} optional` : '';
+      state.wu.sel = new Set(main.map((u) => u.id)); // optional ones are only installed when someone picks them
       $('#wuReboot').classList.toggle('hidden', !r.rebootPending);
       renderWu();
-      const n = state.wu.list.length;
-      setTile('Wu', n ? plural(n, 'update') : 'Up to date', n ? fmtBytes(state.wu.list.reduce((a, u) => a + (u.size || 0), 0)) + ' to download' + (r.rebootPending ? ' · restart pending' : '') : r.rebootPending ? 'Restart pending to finish updates' : 'Nothing to install', n ? 'warn' : 'good');
+      setTile('Wu', n ? plural(n, 'update') : 'Up to date', n ? fmtBytes(main.reduce((a, u) => a + (u.size || 0), 0)) + ' to download' + (r.rebootPending ? ' · restart pending' : '') + extra : r.rebootPending ? 'Restart pending to finish updates' + extra : opt ? `${plural(opt, 'optional update')} available` : 'Nothing to install', n ? 'warn' : 'good');
       setBadge('Wu', n);
       renderDrvUpdates();
     } catch (e) {
@@ -216,13 +217,18 @@
     const L = state.wu.list;
     $('#wuInstall').disabled = !state.wu.sel.size;
     L.sort((a, b) => (b.size || 0) - (a.size || 0));
-    if (!L.length) { $('#wuList').innerHTML = `<div class="empty">${icon('check')}<div class="big">Windows is up to date</div><div>No updates waiting.</div></div>`; return; }
-    $('#wuList').innerHTML = `<table class="tbl"><thead><tr><th class="ck"><input type="checkbox" id="wuAll" ${state.wu.sel.size === L.length ? 'checked' : ''}></th><th>Update</th><th>Type</th><th class="num">Size</th></tr></thead><tbody>${
-      L.map((u) => `<tr data-id="${esc(u.id)}" class="${state.wu.sel.has(u.id) ? 'sel' : ''}"><td class="ck"><input type="checkbox" ${state.wu.sel.has(u.id) ? 'checked' : ''}></td>
+    const main = wuMain(), opt = L.filter((u) => u.optional), all = (rows) => rows.every((u) => state.wu.sel.has(u.id));
+    const table = (rows) => `<table class="tbl"><thead><tr><th class="ck"><input type="checkbox" aria-label="Select all" ${all(rows) ? 'checked' : ''}></th><th>Update</th><th>Type</th><th class="num">Size</th></tr></thead><tbody>${
+      rows.map((u) => `<tr data-id="${esc(u.id)}" class="${state.wu.sel.has(u.id) ? 'sel' : ''}"><td class="ck"><input type="checkbox" ${state.wu.sel.has(u.id) ? 'checked' : ''}></td>
         <td><div class="nm">${esc(u.title)}</div><div class="pub">${u.kb ? 'KB' + esc(u.kb) + ' · ' : ''}${esc(u.date || '')}${u.downloaded ? ' · downloaded' : ''}</div></td>
-        <td class="nowrap">${u.driver ? '<span class="badge acc">Driver</span>' : `<span class="badge">${esc(u.category || 'Update')}</span>`} ${u.severity ? `<span class="badge ${u.severity === 'Critical' ? 'bad' : 'warn'}">${esc(u.severity)}</span>` : ''}</td>
+        <td class="nowrap">${u.optional ? '<span class="badge">Optional</span> ' : ''}${u.driver ? '<span class="badge acc">Driver</span>' : u.optional ? '' : `<span class="badge">${esc(u.category || 'Update')}</span>`} ${u.severity ? `<span class="badge ${u.severity === 'Critical' ? 'bad' : 'warn'}">${esc(u.severity)}</span>` : ''}</td>
         <td class="num">${u.size ? fmtBytes(u.size) : ''}</td></tr>`).join('')}</tbody></table>`;
-    $('#wuAll').addEventListener('change', (e) => { state.wu.sel = new Set(e.target.checked ? L.map((u) => u.id) : []); renderWu(); });
+    const none = `<div class="empty">${icon('check')}<div class="big">Windows is up to date</div><div>${opt.length ? 'Nothing you need to install.' : state.wu.noOpt ? "No updates waiting. Optional updates couldn't be checked." : 'No updates waiting.'}</div></div>`;
+    $('#wuList').innerHTML = (main.length ? table(main) : none) + (opt.length ? `<div class="wu-opt"><h2>Optional updates</h2><div class="muted small">Windows doesn't install these by itself. Tick any you want.</div></div>${table(opt)}` : '');
+    $$('#wuList table').forEach((t, i) => $('thead input', t).addEventListener('change', (e) => {
+      for (const u of main.length && !i ? main : opt) state.wu.sel[e.target.checked ? 'add' : 'delete'](u.id);
+      renderWu();
+    }));
     $$('#wuList tbody tr').forEach((tr) => tr.addEventListener('click', () => {
       const id = tr.dataset.id; state.wu.sel.has(id) ? state.wu.sel.delete(id) : state.wu.sel.add(id); renderWu();
     }));
@@ -838,11 +844,11 @@
   }
   function renderDrvUpdates() {
     const D = state.wu.list.filter((u) => u.driver);
-    setBadge('Drv', D.length);
+    setBadge('Drv', D.filter((u) => !u.optional).length);
     $('#drvUpd').innerHTML = !state.wu.checked ? loading('Asking Windows Update for driver updates…') : !D.length
       ? `<div class="empty" style="padding:22px">${icon('check')}<div class="big">No driver updates waiting</div><div>Windows Update has nothing newer for your hardware.</div></div>`
       : `<table class="tbl"><thead><tr><th>Driver update from Windows Update</th><th class="num">Size</th><th class="num"></th></tr></thead><tbody>${
-        D.map((u) => `<tr><td><div class="nm">${esc(u.title)}</div><div class="pub">${esc(u.date || '')}</div></td><td class="num">${u.size ? fmtBytes(u.size) : ''}</td>
+        D.map((u) => `<tr><td><div class="nm">${esc(u.title)}</div><div class="pub">${u.optional ? 'Optional' + (u.date ? ' · ' : '') : ''}${esc(u.date || '')}</div></td><td class="num">${u.size ? fmtBytes(u.size) : ''}</td>
           <td class="num"><button class="btn sm primary" data-wid="${esc(u.id)}">Install</button></td></tr>`).join('')}</tbody></table>`;
     $$('#drvUpd [data-wid]').forEach((b) => b.addEventListener('click', async () => {
       busy(b, true); b.textContent = 'Installing…'; const id = 'drv-' + b.dataset.wid; window.WB.job(id, { label: 'Installing a driver update', view: 'drv' });

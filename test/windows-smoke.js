@@ -37,7 +37,7 @@ let bad = 0; const ok = (name, pass, info = '') => { if (!pass) bad++; console.l
   await test('other drivers', 'hk.drv.list()', (v) => v.drivers, (v) => v.drivers.length); await test('junk scan', 'hk.junk.scan()', (v) => v.length, (v) => v.length);
   const rp = await run("hk.bench.repair('restore')"); ok('restore point, or a readable reason (Windows Server has none)', rp.v ? rp.v.msg : /not supported/.test(rp.e) && !/CLIXML|_x000/.test(rp.e), rp);
   for (const id of ['printer', 'time', 'network-skip'].slice(0, 2)) await test(`repair: ${id}`, `hk.bench.repair('${id}')`, (v) => typeof v.msg === 'string');
-  await test('Windows updates list', 'hk.wu.list()', (v) => v && 'updates' in v, (v) => [].concat(v.updates || []).length); await test('app updates list', 'hk.wg.list()', (v) => v !== undefined, (v) => JSON.stringify(v).slice(0, 120));
+  await test('Windows updates list', 'hk.wu.list()', (v) => v && Array.isArray(v.updates) && v.optionalChecked === true, (v) => ({ optionalChecked: v.optionalChecked, updates: v.updates.map((u) => [u.title, u.optional]) })); await test('app updates list', 'hk.wg.list()', (v) => v !== undefined, (v) => JSON.stringify(v).slice(0, 120));
   await net('install an app', "hk.bench.install(['SumatraPDF.SumatraPDF'])", (v) => v.every((x) => x.ok)); await test('it shows as installed', 'hk.apps.list()', (v) => v.some((a) => /sumatra/i.test(a.name)), (v) => v.length);
   await test('update everything on the drive', 'hk.bench.driveUpdate()', () => true);
   await net('download a tool', "hk.bench.toolsGet(['Rufus','CrystalDiskInfo','Display Driver Uninstaller'])", (v) => v.every((x) => x.ok));
