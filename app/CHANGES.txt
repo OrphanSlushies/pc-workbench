@@ -1,3 +1,6 @@
+2.3.1
+- Health reports are easier to read: updated apps show their name instead of an id such as "Proton.ProtonMail", and startup programs are listed once each, without the codes browsers add.
+
 2.3.0
 - Saved health reports have a dark mode. They follow the PC's own light or dark setting, and a button at the top switches. Printed reports stay light.
 - Fixes "Unknown device (code undefined)" in Health check and its report. It showed up on PCs where every device was fine.

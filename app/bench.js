@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
 const os = require('os');
-const { cmpVer, cleanLine } = require('./lib');
+const { cmpVer, cleanLine, startupName } = require('./lib');
 const { hashFile } = require('./online');
 const iso = require('./iso');
 const job = require('./job');
@@ -102,6 +102,11 @@ function wearText(h, d) {
   const L = arr(h['Drive wear']).filter((x) => x.name === d.name), x = L[0]; if (L.length !== 1) return '';
   return `${x.wear > 0 && x.wear <= 255 && d.media !== 'HDD' ? `, ${x.wear}% of its life used` : ''}${x.temp > 0 && x.temp < 120 ? `, ${x.temp} °C` : ''}${x.hours > 0 ? `, ${Number(x.hours).toLocaleString('en-US')} hours on` : ''}`;
 }
+// Windows lists an app once for each account it starts for, so the same name can come back several times
+function startupNames(list) {
+  const m = new Map(); for (const x of arr(list)) { const n = startupName(x); m.set(n, (m.get(n) || 0) + 1); }
+  return [...m].map(([n, c]) => (c > 1 ? `${n} (${c} entries)` : n)).join(', ');
+}
 function healthTables(h) {
   const form = { 8: 'DIMM (desktop, replaceable)', 12: 'SODIMM (laptop, usually replaceable)' };
   const w = h.Windows || {}, c = h.Computer || {}, b = h.BIOS || {}, blue = crashes.list(h['Crash codes']);
@@ -110,7 +115,7 @@ function healthTables(h) {
     { title: 'Memory', rows: [['Slots', `${arr(h.Memory).length} used of ${h['Memory slots'] ?? '?'} reported`], ...arr(h.Memory).map((m) => [m.slot, `${gb(m.size)} GB, ${m.speed} MT/s, ${form[m.form] || 'may be built in, so check the model before buying'}`])] },
     { title: 'Drives', rows: [...arr(h.Drives).map((d) => [d.name, `${gb(d.size)} GB ${d.media}, health: ${d.health}${wearText(h, d)}`]), ...arr(h['Free space']).filter((v) => v.size > 0).map((v) => [v.id, `${gb(v.free)} GB free of ${gb(v.size)} GB`])] },
     ...(blue.length ? [{ title: 'Blue screens', rows: blue.map((x) => [x.at.replace('T', ' ').slice(0, 16), `${x.name} (${x.code}): ${x.why}.`]) }] : []),
-    { title: 'Startup programs', rows: [['Count', String(arr(h['Startup programs']).length)], ['Names', arr(h['Startup programs']).join(', ')]] },
+    { title: 'Startup programs', rows: [['Count', String(arr(h['Startup programs']).length)], ['Names', startupNames(h['Startup programs'])]] },
   ];
 }
 

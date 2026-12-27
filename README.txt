@@ -1,4 +1,4 @@
-PC WORKBENCH v2.3.0
+PC WORKBENCH v2.3.1
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -40,6 +40,9 @@ updates itself. You can turn that off in Settings.
 It keeps the version before. To return to it, use Settings, or open
 "Go back to the last version" in this folder if the app won't open.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+2.3.1
+- Health reports are easier to read: updated apps show their name instead of an id such as "Proton.ProtonMail", and startup programs are listed once each, without the codes browsers add.
 
 2.3.0
 - Saved health reports have a dark mode. They follow the PC's own light or dark setting, and a button at the top switches. Printed reports stay light.
