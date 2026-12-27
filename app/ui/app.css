@@ -99,7 +99,8 @@ input[type=search] { min-width: 240px; }
 .btn.ghost { background: transparent; }
 .btn.sm { padding: 5px 10px; font-size: 12.5px; }
 .btn svg.i { width: 16px; height: 16px; }
-.btn.busy svg.i { animation: spin 1s linear infinite; }
+/* only the round arrow turns; other icons, such as a download arrow, fade in and out */
+.btn.busy svg.i { animation: pulse 1s infinite; } .btn.busy svg.i:has(use[href="#i-refresh"]) { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .seg { display: inline-flex; border: 1px solid var(--stroke); border-radius: var(--r-ctrl); overflow: hidden; }
@@ -113,7 +114,7 @@ input[type=search] { min-width: 240px; }
 .tog input:checked + span::after { left: 16px; }
 
 .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--stroke); color: var(--muted); white-space: nowrap; }
-.wu-opt { padding: 18px 16px 8px; } .wu-opt h2 { margin: 0 0 3px; }
+.wu-opt { padding: 18px 16px 8px; } .wu-opt h2 { margin: 0 0 3px; } .wu-wait { padding-bottom: 18px; } .wu-wait .nm { margin-top: 10px; }
 .badge.good { color: var(--good); border-color: rgba(52,211,153,.45); }
 .badge.warn { color: var(--warn); border-color: rgba(251,191,36,.45); }
 .badge.bad { color: var(--bad); border-color: rgba(248,113,113,.45); }
@@ -284,6 +285,9 @@ html:not([data-ui="clean"]) .wc button:hover { background: rgba(255,255,255,.1);
 
 /* responsive tables (1.2.6): columns fit the window instead of running off the edge */
 .tbl td { overflow-wrap: anywhere; }
+/* fixed, so one long command can't push the switches off the edge */
+.tbl-st { table-layout: fixed; } .tbl-st .c-where { width: 190px; } .tbl-st .c-on { width: 184px; }
+@container (max-width: 640px) { .tbl-st .c-where { width: 120px; } }
 .tbl-apps { table-layout: fixed; }
 .tbl-apps .ck { width: 44px; }
 .tbl-apps .c-pub { width: 22%; }

@@ -34,11 +34,13 @@ function compare(a, b) {
   return rows;
 }
 const missed = (r) => [...arr(r.bad), ...arr(r.left).map((x) => x.name)];
+// "Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.4) - Current Channel (Broad)" without the last two parts
+const updateName = (t) => String(t || '').replace(/ - Current Channel.*$/i, '').replace(/ \((Version )?[\d.]+\)/gi, '').replace(/ for x64-based Systems/i, '').trim();
 // One plain line for each thing the app did. Returns '' when nothing changed.
 function actionText(ch, args, r) {
   const L = arr(r && r.results ? r.results : r), good = L.filter((x) => x && x.ok);
   switch (ch) {
-    case 'wu:install': return good.length ? `Installed ${n(good.length, 'Windows update')}` : '';
+    case 'wu:install': { if (!good.length) return ''; const t = names(good.map((x) => updateName(x.title)).filter(Boolean)); return `Installed ${n(good.length, 'Windows update')}${t ? `: ${t}` : ''}${good.some((x) => x.reboot) ? ' (needs a restart to finish)' : ''}`; }
     case 'wg:upgrade': return good.length ? `Updated ${n(good.length, 'app')}: ${names(good.map((x) => x.name || x.id))}` : '';
     case 'nv:download': return `Opened the NVIDIA ${args[1] || ''} driver installer`.replace('  ', ' ');
     case 'bench:intelGet': return `Opened the Intel ${args[1] || ''} graphics driver installer`.replace('  ', ' ');

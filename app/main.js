@@ -15,7 +15,7 @@ const os = require('os');
 const { spawn } = require('child_process');
 
 const IS_WIN = process.platform === 'win32';
-const { psError, cleanLine, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, norm, roots: rootsFor, safeToDelete: safeFor } = require('./lib');
+const { psError, cleanLine, nvVersion, cleanGpuName, findPfid, cmpVer, startupLabel, splitCmd, uninstallMethod, cleanName, norm, roots: rootsFor, safeToDelete: safeFor } = require('./lib');
 const env = (k) => process.env[k] || '';
 const roots = () => rootsFor(process.env);
 const safeToDelete = (p, selfKey) => safeFor(p, process.env, appsCache.filter((a) => a.key !== selfKey).map((a) => a.location));
@@ -102,6 +102,8 @@ const WU_FIND = `$find = $s.CreateUpdateSearcher(); $base = 'IsInstalled=0 and I
 try { $r = $find.Search("($base and DeploymentAction='Installation') or ($base and DeploymentAction='OptionalInstallation')") }
 catch { $optional = $false; $r = $find.Search($base) }`;
 
+// MaxDownloadSize counts every file for every language and feature (90 GB for a monthly update), so a size is only given
+// for drivers, or when the smallest and largest download are the same.
 const WU_LIST = `
 $s = New-Object -ComObject Microsoft.Update.Session
 $s.ClientApplicationID = 'PC Workbench'
@@ -110,8 +112,8 @@ $list = @(foreach ($u in $r.Updates) {
   $cat = $null; foreach ($c in $u.Categories) { $cat = $c.Name; break }
   [pscustomobject]@{
     id = $u.Identity.UpdateID; title = $u.Title; kb = (@($u.KBArticleIDs) -join ', ')
-    size = [double]$u.MaxDownloadSize; severity = $u.MsrcSeverity; driver = ($u.Type -eq 2); optional = ([int]$u.DeploymentAction -eq 4)
-    downloaded = $u.IsDownloaded; category = $cat
+    size = $(if ($u.Type -eq 2 -or $u.MinDownloadSize -eq $u.MaxDownloadSize) { [double]$u.MaxDownloadSize } else { 0 }); severity = $u.MsrcSeverity; driver = ($u.Type -eq 2); optional = ([int]$u.DeploymentAction -eq 4)
+    downloaded = $u.IsDownloaded; category = $cat; restart = [bool]$u.RebootRequired
     date = $(try { $u.LastDeploymentChangeTime.ToString('yyyy-MM-dd') } catch { '' })
   }
 })
@@ -126,6 +128,7 @@ $s = New-Object -ComObject Microsoft.Update.Session
 $s.ClientApplicationID = 'PC Workbench'
 '@@P Finding the selected updates…'
 ${WU_FIND}
+$why = @{}
 $coll = New-Object -ComObject Microsoft.Update.UpdateColl
 foreach ($u in $r.Updates) { if ($ids -contains $u.Identity.UpdateID) { if (-not $u.EulaAccepted) { $u.AcceptEula() }; [void]$coll.Add($u) } }
 if ($coll.Count -eq 0) { '@@R ' + (ConvertTo-Json -Compress -InputObject @{ results = @(); reboot = $false }); return }
@@ -133,7 +136,7 @@ for ($k = 0; $k -lt $coll.Count; $k++) {
   $one = New-Object -ComObject Microsoft.Update.UpdateColl; [void]$one.Add($coll.Item($k))
   if (-not $coll.Item($k).IsDownloaded) {
     '@@P Downloading ' + ($k + 1) + ' of ' + $coll.Count + ': ' + $coll.Item($k).Title
-    $d = $s.CreateUpdateDownloader(); $d.Updates = $one; [void]$d.Download()
+    try { $d = $s.CreateUpdateDownloader(); $d.Updates = $one; $got = $d.Download(); if ($got.ResultCode -notin 2,3) { $why[$k] = $got.GetUpdateResult(0).HResult } } catch { $why[$k] = $_.Exception.HResult }
   }
 }
 $results = @(); $reboot = $false
@@ -142,8 +145,10 @@ for ($k = 0; $k -lt $coll.Count; $k++) {
   '@@P Installing ' + ($k + 1) + ' of ' + $coll.Count + ': ' + $u.Title
   $one = New-Object -ComObject Microsoft.Update.UpdateColl; [void]$one.Add($u)
   $i = $s.CreateUpdateInstaller(); $i.Updates = $one
-  try { $res = $i.Install(); $code = $res.ResultCode; if ($res.RebootRequired) { $reboot = $true } } catch { $code = 4 }
-  $results += [pscustomobject]@{ id = $u.Identity.UpdateID; title = $u.Title; ok = ($code -eq 2 -or $code -eq 3); code = $code }
+  $code = 4; $again = $false; $err = $why[$k]
+  if ($null -eq $err) { try { $res = $i.Install(); $code = $res.ResultCode; $err = $res.GetUpdateResult(0).HResult; if ($res.RebootRequired) { $again = $true; $reboot = $true } } catch { $err = $_.Exception.HResult } }
+  if (('{0:X8}' -f [int]$err) -eq '80242014') { $code = 2; $again = $true; $reboot = $true } # installed, the rest happens at the restart
+  $results += [pscustomobject]@{ id = $u.Identity.UpdateID; title = $u.Title; ok = ($code -eq 2 -or $code -eq 3); code = $code; reboot = $again; error = ('0x{0:X8}' -f [int]$err) }
 }
 '@@R ' + (ConvertTo-Json -Compress -Depth 4 -InputObject @{ results = $results; reboot = $reboot })
 `;
@@ -452,7 +457,9 @@ async function appIcon(key) {
   const a = appsCache.find((x) => x.key === key);
   if (!a) return null;
   const disp = a.icon && a.icon.split(',')[0].replace(/"/g, '').trim();
-  const tries = [disp, await locationExe(a), exeFrom(a.uninstall)].filter(Boolean);
+  return firstIcon([disp, await locationExe(a), exeFrom(a.uninstall)].filter(Boolean));
+}
+async function firstIcon(tries) {
   for (const p of tries) {
     if (/msiexec|rundll32/i.test(p)) continue;
     try {
@@ -628,6 +635,7 @@ function ExeOf($cmd) {
   if ($c -match '^(.+?\\.exe)') { return $Matches[1] }
   return ($c -split ' ')[0]
 }
+function Prod($exe) { try { return [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductName } catch { return '' } }
 function Pub($exe) { try { return [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).CompanyName } catch { return '' } }
 $out = @()
 $keys = @(
@@ -641,7 +649,7 @@ foreach ($k in $keys) {
   foreach ($n in $item.GetValueNames()) {
     if (-not $n) { continue }
     $cmd = [string]$item.GetValue($n); $exe = ExeOf $cmd
-    $out += [pscustomobject]@{ name = $n; command = $cmd; where = $k.where; hive = $k.hive; sub = $k.sub; value = $n; enabled = (Enabled $k.hive $k.sub $n); publisher = (Pub $exe); exe = $exe }
+    $out += [pscustomobject]@{ name = $n; command = $cmd; where = $k.where; hive = $k.hive; sub = $k.sub; value = $n; enabled = (Enabled $k.hive $k.sub $n); publisher = (Pub $exe); product = (Prod $exe); exe = $exe }
   }
 }
 $folders = @(
@@ -653,11 +661,30 @@ foreach ($f in $folders) {
   foreach ($file in Get-ChildItem -Path $f.dir -File | Where-Object { $_.Name -ne 'desktop.ini' }) {
     $target = $file.FullName
     if ($file.Extension -eq '.lnk') { $t = $sh.CreateShortcut($file.FullName).TargetPath; if ($t) { $target = $t } }
-    $out += [pscustomobject]@{ name = $file.BaseName; command = $target; where = $f.where; hive = $f.hive; sub = 'StartupFolder'; value = $file.Name; enabled = (Enabled $f.hive 'StartupFolder' $file.Name); publisher = (Pub $target); exe = $target }
+    $out += [pscustomobject]@{ name = $file.BaseName; command = $target; where = $f.where; hive = $f.hive; sub = 'StartupFolder'; value = $file.Name; enabled = (Enabled $f.hive 'StartupFolder' $file.Name); publisher = (Pub $target); product = (Prod $target); exe = $target }
   }
 }
 '@@R ' + (ConvertTo-Json -Compress -Depth 3 -InputObject @($out))
 `;
+
+let startupCache = [];
+const startupId = (x) => [x.hive, x.sub, x.value].join('|');
+async function startupList() {
+  startupCache = [].concat((await runPs(STARTUP_LIST)) || []).filter((x) => x && x.value);
+  return startupCache.map((x) => ({ ...x, id: startupId(x), name: startupLabel(x) }));
+}
+// Discord and similar start through an updater without an icon: "Update.exe --processStart Discord.exe" runs app-1.2.3\Discord.exe
+async function startupIcon(id) {
+  const a = startupCache.find((x) => startupId(x) === id), exe = a && String(a.exe || '');
+  if (!exe || !path.isAbsolute(exe)) return {};
+  const m = String(a.command).match(/--processStart(?:=|\s+)"?([^"\\/]+?\.exe)/i), tries = [exe];
+  if (m) {
+    const dir = path.dirname(exe), apps = (await fsp.readdir(dir).catch(() => [])).filter((n) => /^app-\d/.test(n)).sort((x, y) => cmpVer(y.slice(4), x.slice(4)));
+    tries.unshift(...apps.map((n) => path.join(dir, n, m[1])));
+  }
+  const missing = await fsp.access(exe).then(() => false, (e) => e.code === 'ENOENT');
+  return { missing, icon: missing ? null : await firstIcon(tries) };
+}
 
 function startupSetScript(hive, sub, value, enabled) {
   return `
@@ -925,7 +952,8 @@ handle('temp:scan', (w) => tempScan(w));
 handle('temp:clear', (w) => tempClear(w));
 handle('junk:scan', junkScan);
 handle('junk:clean', (ids) => junkClean(ids));
-handle('startup:list', () => runPs(STARTUP_LIST));
+handle('startup:list', startupList);
+handle('startup:icon', startupIcon);
 handle('startup:set', (it, on) => {
   if (!['HKCU', 'HKLM'].includes(it.hive) || !['Run', 'Run32', 'StartupFolder'].includes(it.sub)) throw new Error('Bad startup entry');
   return runPs(startupSetScript(it.hive, it.sub, it.value, !!on));

@@ -18,10 +18,10 @@
     overlay: async () => true,
     wu: {
       list: async () => { await wait(900); return { rebootPending: false, updates: [
-        { id: 'a', title: '2024-12 Cumulative Update for Windows 11 Version 24H2 for x64-based Systems (KB5048667)', kb: '5048667', size: 812e6, severity: 'Critical', category: 'Security Updates', date: '2024-12-10' },
+        { id: 'a', title: '2024-12 Cumulative Update for Windows 11 Version 24H2 for x64-based Systems (KB5048667)', kb: '5048667', size: 0, severity: 'Critical', category: 'Security Updates', date: '2024-12-10' },
         { id: 'b', title: 'Windows Malicious Software Removal Tool x64 - v5.130 (KB890830)', kb: '890830', size: 78e6, category: 'Update Rollups', date: '2024-12-10' },
         { id: 'c', title: 'Realtek Semiconductor Corp. - Extension - 10.0.26100.1', kb: '', size: 2.1e6, driver: true, date: '2024-11-20' },
-        { id: 'd', title: '2026-12 Update (KB5143899) (26300.10253)', kb: '5143899', size: 690e6, optional: true, category: 'Updates', date: '2026-12-11' },
+        { id: 'd', title: '2026-12 Update (KB5143899) (26300.10253)', kb: '5143899', size: 0, optional: true, category: 'Updates', date: '2026-12-11' },
       ] }; },
       install: async () => ({ results: [], reboot: true }), onProgress: on('wu'),
     },
@@ -59,8 +59,10 @@
         { id: 'wu', name: 'Windows Update downloads', desc: 'Update files already installed', on: true, size: 2.1e9, files: 340 },
         { id: 'shader', name: 'Graphics shader caches', desc: 'DirectX, NVIDIA, AMD and Intel shader caches. Games rebuild them, so the first launch after is slower.', on: false, size: 3.2e9, files: 4100 },
       ]; }, clean: async (ids) => ids.map((id) => ({ id, freed: 1e8, skipped: 3 })), onProgress: on('junk') },
-    startup: { list: async () => [{ name: 'Discord', command: 'C:\\x\\Update.exe --processStart Discord.exe', where: 'Registry (you)', hive: 'HKCU', sub: 'Run', value: 'Discord', enabled: true, publisher: 'Discord Inc.' },
-      { name: 'Steam', command: 'steam.exe -silent', where: 'Registry (you)', hive: 'HKCU', sub: 'Run', value: 'Steam', enabled: false, publisher: 'Valve Corporation' }], set: async () => true },
+    startup: { icon: async (id) => (id === '2' ? { missing: true } : { icon: 'icons/icon64.png' }), list: async () => [
+      { id: '2', name: 'CurseForge', command: 'C:\\Users\\someone\\AppData\\Local\\Programs\\CurseForge Windows\\some\\much\\longer\\folder\\than\\usual\\CurseForge.exe --minimized --and-a-long-list-of-options', where: 'Registry (all users, 32-bit)', hive: 'HKCU', sub: 'Run', value: 'CurseForge', enabled: false, publisher: '' },
+      { id: '0', name: 'Discord', command: 'C:\\x\\Update.exe --processStart Discord.exe', where: 'Registry (you)', hive: 'HKCU', sub: 'Run', value: 'Discord', enabled: true, publisher: 'Discord Inc.' },
+      { id: '1', name: 'Steam', command: 'steam.exe -silent', where: 'Registry (you)', hive: 'HKCU', sub: 'Run', value: 'Steam', enabled: false, publisher: 'Valve Corporation' }], set: async () => true },
     drv: { list: async () => ({ dsa: false, intel: true, drivers: [
       { name: 'NVIDIA GeForce RTX 4080 SUPER', provider: 'NVIDIA', maker: 'NVIDIA', version: '32.0.15.6614', date: '2024-11-05', cls: 'DISPLAY' },
       { name: 'Intel(R) Wi-Fi 6E AX211 160MHz', provider: 'Intel', maker: 'Intel Corporation', version: '23.60.1.2', date: '2024-05-21', cls: 'NET' },

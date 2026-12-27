@@ -37,6 +37,7 @@ test('driver handlers and report', async () => {
 });
 test('log lines', () => {
   const t = j.actionText; A.equal(t('wu:install', [], { results: [{ ok: true }, { ok: false }] }), 'Installed 1 Windows update'); A.equal(t('wu:install', [], { results: [] }), '');
+  A.equal(t('wu:install', [], { results: [{ ok: true, title: 'Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.467.199.0) - Current Channel (Broad)' }, { ok: true, reboot: true, title: '2026-12 Update (KB5143899) (26300.10253)' }] }), 'Installed 2 Windows updates: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602, 2026-12 Update (KB5143899) (needs a restart to finish)');
   A.equal(t('startup:set', [{ name: 'Spotify' }, false]), 'Turned off Spotify at startup'); A.equal(t('bench:install', [], [{ ok: true, name: 'VLC' }, { ok: true, already: true, name: 'X' }]), 'Installed VLC'); A.equal(t('temp:clear', [], { freed: 52428800 }), 'Cleaned up 50 MB of junk files');
   A.match(t('bench:backup', ['Ann'], { files: 3, size: 1e9, bad: ['Videos'] }), /didn't copy/); A.equal(t('cache:save', [], {}), '');
 });
