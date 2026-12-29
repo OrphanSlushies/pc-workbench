@@ -12,7 +12,7 @@
     const btn = $('#hlRun'); busy(btn, true); $('#hlSave').disabled = true;
     setTile('Hl', '…', 'Checking…');
     $('#hlBox').innerHTML = loading('Checking this PC… about a minute.');
-    const off = B.onProgress((l) => { const e = $('#hlBox .loading'); if (e) e.lastChild.textContent = l; });
+    const off = B.onCheck((l) => { const e = $('#hlBox .loading'); if (e) e.lastChild.textContent = l; });
     try {
       paintHealth(await B.health());
     } catch (e) { $('#hlBox').innerHTML = `<div class="glass card">${errBox(e.message)}</div>`; setTile('Hl', 'Error', e.message.slice(0, 80), 'bad'); }
@@ -93,7 +93,7 @@
       if (r.ask && !confirm(r.ask)) return; if (r.id === 'battery' && !(await window.WB.needName())) return;
       $$('#rpList button').forEach((b) => (b.disabled = true)); $('button', el).textContent = 'Running…';
       res.hidden = false; res.className = 'res small muted'; res.textContent = 'Working…';
-      const off = B.onProgress((l) => (res.textContent = l)); let end = null; window.WB.job('repair', { label: r.name, view: 'repair' });
+      const off = B.onRepair((l) => (res.textContent = l)); let end = null; window.WB.job('repair', { label: r.name, view: 'repair' });
       try { const o = await B.repair(r.id); end = { ok: o.ok, text: `${r.name}: ${o.msg}` }; res.className = 'res small ' + (o.ok ? 'good' : 'warn'); res.innerHTML = esc(o.msg) + (o.output ? `<pre class="notes">${esc(o.output)}</pre>` : ''); }
       catch (e) { end = { ok: false, text: `${r.name}: ${e.message}` }; res.className = 'res small bad'; res.textContent = e.message; }
       window.WB.jobEnd('repair', end); off(); $$('#rpList button').forEach((b) => (b.disabled = false)); $('button', el).textContent = 'Run';

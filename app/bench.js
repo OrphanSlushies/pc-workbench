@@ -431,7 +431,7 @@ function register(ctx) {
   });
   handle('bench:jobNew', async () => { jobMemo = { at: Date.now(), before: lastHealth ? job.snapshot(lastHealth) : null, log: [] }; await saveJob(); return jobView(); });
   handle('bench:health', async () => {
-    const h = await addStartup(await runPs(HEALTH, (l) => send('bench:progress', l)), runPs);
+    const h = await addStartup(await runPs(HEALTH, (l) => send('bench:checking', l)), runPs);
     lastHealth = h;
     const j = await loadJob(); if (!j.before) { j.before = job.snapshot(h); await saveJob(); }
     return healthView(h);
@@ -485,7 +485,7 @@ function register(ctx) {
 
   handle('bench:repairs', () => REPAIRS);
   handle('bench:repair', once('Repair', async (id) => {
-    const line = stream('bench:progress');
+    const line = stream('bench:repairing');
     if (REPAIR_PS[id]) return runPs(REPAIR_PS[id]);
     if (id === 'files') {
       const a = await repairStep('Step 1 of 2 (DISM)', line, (say) => runProc('DISM.exe', ['/Online', '/Cleanup-Image', '/RestoreHealth'], {}, say));
