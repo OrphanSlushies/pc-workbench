@@ -39,3 +39,10 @@ assert.equal(L.startupLabel({ name: 'Mozilla-Firefox-CA9422711AE1A81C', product:
 assert.equal(L.startupLabel({ name: 'Mozilla-Firefox-308046B0AF4A39CB' }), 'Mozilla Firefox');
 assert.equal(L.startupLabel({ name: 'electron.app.CurseForge', product: 'x' }), 'CurseForge');
 assert.equal(L.startupLabel({ name: 'Steam', product: 'Steam Client' }), 'Steam');
+// a program's output comes in pieces that can end anywhere
+{ const read = (buf, size) => { const got = [], r = L.lineReader((l) => got.push(l)); let out = ''; for (let i = 0; i < buf.length; i += size) out += r.push(buf.subarray(i, i + size)); out += r.end(); return { got, out }; };
+  const sfc = '\r\nBeginning system scan.  This process will take some time.\r\n\r\nVerification 1% complete.\rVerification 2% complete.\r\nWindows Resource Protection did not find any integrity violations.\r\n';
+  const want = ['Beginning system scan.  This process will take some time.', 'Verification 1% complete.', 'Verification 2% complete.', 'Windows Resource Protection did not find any integrity violations.'];
+  for (const enc of ['utf16le', 'utf8']) for (const size of [1, 2, 3, 7, 53, 4096]) { const r = read(Buffer.from(sfc, enc), size); assert.deepEqual(r.got, want, `${enc} ${size}`); assert.equal(r.out, sfc); }
+  assert.deepEqual(read(Buffer.from('Größe geändert\nEnde ohne Umbruch'), 1).got, ['Größe geändert', 'Ende ohne Umbruch']); assert.deepEqual(read(Buffer.from(''), 1), { got: [], out: '' });
+  const half = [], r = L.lineReader((l) => half.push(l)); r.push(Buffer.from('Verification 40% complete.\rVerifi', 'utf16le')); assert.deepEqual(half, ['Verification 40% complete.']); }

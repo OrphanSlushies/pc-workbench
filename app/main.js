@@ -16,7 +16,7 @@ const os = require('os');
 const { spawn } = require('child_process');
 
 const IS_WIN = process.platform === 'win32';
-const { psError, cleanLine, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, norm, roots: rootsFor, safeToDelete: safeFor } = require('./lib');
+const { psError, cleanLine, lineReader, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, norm, roots: rootsFor, safeToDelete: safeFor } = require('./lib');
 const startup = require('./startup');
 const env = (k) => process.env[k] || '';
 const roots = () => rootsFor(process.env);
@@ -78,19 +78,9 @@ function runProc(file, args, opts = {}, onLine) {
     let p;
     try { p = spawn(file, args, { windowsHide: true, ...opts }); } catch (e) { return resolve({ code: -1, output: e.message, error: e }); }
     let output = '';
-    const feed = (d) => {
-      const s = d.toString('utf8'); output += s;
-      if (onLine) {
-        for (const raw of s.split('\n')) {
-          const line = raw.split('\r').filter((x) => x.trim()).pop();
-          if (line && line.trim()) onLine(cleanLine(line));
-        }
-      }
-    };
-    p.stdout && p.stdout.on('data', feed);
-    p.stderr && p.stderr.on('data', feed);
+    const readers = [p.stdout, p.stderr].filter(Boolean).map((from) => { const r = lineReader(onLine); from.on('data', (d) => { output += r.push(d); }); return r; });
     p.on('error', (e) => resolve({ code: -1, output: e.message, error: e }));
-    p.on('close', (code) => resolve({ code, output }));
+    p.on('close', (code) => { for (const r of readers) output += r.end(); resolve({ code, output }); });
   });
 }
 

@@ -1,7 +1,22 @@
 // PC Workbench — pure helpers (no Electron), so they can be tested anywhere.
-const path = require('path').win32;
+const path = require('path').win32, { StringDecoder } = require('string_decoder');
 
 const cleanLine = (s) => String(s).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/[█▒▓░]+/g, '').replace(/^\s*[-\\|/]\s*$/, '').trim();
+
+/* A program's output arrives in pieces that can end anywhere, even inside a word or a letter. This hands on whole lines only.
+ * A progress line ends with \r. SFC writes UTF-16, everything else is read as UTF-8. */
+function lineReader(onLine) {
+  let dec = null, first = Buffer.alloc(0), rest = '';
+  const take = (s) => { const parts = (rest + s).split(/[\r\n]+/); rest = parts.pop(); if (onLine) for (const l of parts) { const c = cleanLine(l); if (c) onLine(c); } return s; };
+  return {
+    // returns the text that was added
+    push(d) {
+      if (!dec) { first = Buffer.concat([first, d]); if (first.length < 2) return ''; d = first; dec = new StringDecoder(d[1] === 0 ? 'utf16le' : 'utf8'); }
+      return take(dec.write(d));
+    },
+    end() { const s = dec ? dec.end() : first.toString(); take(s + '\n'); return s; },
+  };
+}
 
 /* winget table parsing (columns are laid out by display width) */
 const isWide = (cp) => (cp >= 0x1100 && cp <= 0x115f) || (cp >= 0x2e80 && cp <= 0xa4cf) || (cp >= 0xac00 && cp <= 0xd7a3) ||
@@ -161,4 +176,4 @@ function psError(text) {
   const msg = all.split(/\r?\nAt (?:line:|[A-Z]:\\)/)[0].replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').replace(/^[A-Z][a-z]+-\w+ : /, '').trim();
   return msg || 'Windows PowerShell reported an error.';
 }
-module.exports = { psError, cleanLine, parseWinget, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, appName, startupName, startupLabel, norm, roots, safeToDelete };
+module.exports = { psError, cleanLine, lineReader, parseWinget, nvVersion, cleanGpuName, findPfid, cmpVer, splitCmd, uninstallMethod, cleanName, appName, startupName, startupLabel, norm, roots, safeToDelete };

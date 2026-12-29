@@ -193,3 +193,10 @@ test('every tool can be opened from the drive, and installed unless it says why 
   const s = b.copiedScript({ name: 'Rufus' }, 'C:\\P\\Rufus', '4', ['C:\\P\\Rufus\\r.exe'], 1); A.ok(s.includes('Microsoft\\Windows\\Start Menu\\Programs\\PC Workbench Tools') && s.includes('HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PCWorkbenchTool-Rufus') && s.includes("$d + ''\\''"));
   for (const t of require('../app/data/tools.json')) { if (t.kind === 'installer') A.ok(t.run && t.run.exe.length && (t.args || t.type === 'wix'), t.name); else A.ok(t.exe.length, t.name); if (t.only) A.match(t.only, /this drive only/); }
 });
+test('a repair step says how far it is and for how long, and keeps talking when Windows goes quiet', async () => {
+  const said = [], r = await b.repairStep('Step 2 of 2 (SFC)', (l) => said.push(l), async (say) => { say('Beginning system scan.'); say('Verification 34% complete.'); await new Promise((d) => setTimeout(d, 60)); return { code: 0 }; }, 10);
+  A.equal(r.code, 0); A.match(said[0], /^Step 2 of 2 \(SFC\): working, less than a minute so far\./); A.ok(said.filter((l) => l.includes(': 34% done,')).length > 2, said.join('\n'));
+  const n = said.length; await new Promise((d) => setTimeout(d, 40)); A.equal(said.length, n);
+  A.match(b.stepText('S', 0, 185000), /^S: 0% done, 3 min so far\./);
+  let dism; await b.repairStep('S', (l) => (dism = l), async (say) => say('[=====                      9.4%                           ]')); A.match(dism, /^S: 9% done/);
+});
