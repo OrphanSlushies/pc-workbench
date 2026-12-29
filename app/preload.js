@@ -55,7 +55,7 @@ contextBridge.exposeInMainWorld('hk', {
     drvState: () => call('bench:drvState'), drvSave: () => call('bench:drvSave'), drvFix: () => call('bench:drvFix'), drvBack: () => call('bench:drvBack'), wifiGet: () => call('bench:wifiGet'), wifiRun: () => call('bench:wifiRun'),
     isoCheck: (q) => call('bench:isoCheck', q), isoGet: () => call('bench:isoGet'), isoStop: () => call('bench:isoStop'), isoDelete: (n) => call('bench:isoDelete', n), onIso: (fn) => on('bench:iso', fn),
     driveState: () => call('bench:driveState'), driveUpdate: () => call('bench:driveUpdate'), driveStop: () => call('bench:driveStop'), driveMine: (on) => call('bench:driveMine', on), onDrive: (fn) => on('bench:drive', fn),
-    onProgress: (fn) => on('bench:progress', fn), onCopy: (fn) => on('bench:copy', fn), onInstall: (fn) => on('bench:install', fn), onDebloatCopy: (fn) => on('bench:debloatCopy', fn),
+    onProgress: (fn) => on('bench:progress', fn), onCheck: (fn) => on('bench:checking', fn), onRepair: (fn) => on('bench:repairing', fn), onCopy: (fn) => on('bench:copy', fn), onInstall: (fn) => on('bench:install', fn), onDebloatCopy: (fn) => on('bench:debloatCopy', fn),
   },
   open: (url) => call('open:external', url),
   overlay: (o) => call('win:overlay', o),

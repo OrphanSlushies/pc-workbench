@@ -374,6 +374,13 @@ function withNeeds(apps, ids) {
   return [...list.filter((a) => a.group === 'Runtimes'), ...list.filter((a) => a.group !== 'Runtimes')];
 }
 
+// SFC only passes its progress on every minute or two, so the time so far shows that it's still working
+const stepText = (name, pct, ms) => { const m = Math.floor(ms / 60000); return `${name}: ${pct == null ? 'working' : `${pct}% done`}, ${m ? `${m} min` : 'less than a minute'} so far. The number can stand still for several minutes.`; };
+async function repairStep(name, say, work, every = 15000) {
+  const from = Date.now(); let pct = null; const tell = () => say(stepText(name, pct, Date.now() - from)), t = setInterval(tell, every); tell();
+  try { return await work((l) => { const m = String(l).match(/(\d+)(?:[.,]\d+)?\s?%/); if (m) { pct = +m[1]; tell(); } }); } finally { clearInterval(t); }
+}
+
 function register(ctx) {
   const { handle, send, runPs, runProc, shell, dialog, fetcher, kit, version, getWin, download, isoWindow, prefs = { get: () => ({}), set: () => {} } } = ctx;
   const TOOLS = require('./data/tools.json'), APPS = require('./data/apps.json');
@@ -424,7 +431,7 @@ function register(ctx) {
   });
   handle('bench:jobNew', async () => { jobMemo = { at: Date.now(), before: lastHealth ? job.snapshot(lastHealth) : null, log: [] }; await saveJob(); return jobView(); });
   handle('bench:health', async () => {
-    const h = await addStartup(await runPs(HEALTH, (l) => send('bench:progress', l)), runPs);
+    const h = await addStartup(await runPs(HEALTH, (l) => send('bench:checking', l)), runPs);
     lastHealth = h;
     const j = await loadJob(); if (!j.before) { j.before = job.snapshot(h); await saveJob(); }
     return healthView(h);
@@ -478,11 +485,11 @@ function register(ctx) {
 
   handle('bench:repairs', () => REPAIRS);
   handle('bench:repair', once('Repair', async (id) => {
-    const line = stream('bench:progress');
+    const line = stream('bench:repairing');
     if (REPAIR_PS[id]) return runPs(REPAIR_PS[id]);
     if (id === 'files') {
-      line('Step 1 of 2: DISM'); const a = await runProc('DISM.exe', ['/Online', '/Cleanup-Image', '/RestoreHealth'], {}, line);
-      line('Step 2 of 2: SFC'); const b = await runProc('sfc.exe', ['/scannow'], {}, line);
+      const a = await repairStep('Step 1 of 2 (DISM)', line, (say) => runProc('DISM.exe', ['/Online', '/Cleanup-Image', '/RestoreHealth'], {}, say));
+      const b = await repairStep('Step 2 of 2 (SFC)', line, (say) => runProc('sfc.exe', ['/scannow'], {}, say));
       const ok = (a.code === 0 || a.code === 3010) && b.code === 0;
       return { ok, msg: ok ? 'Finished. Restart the PC.' : `Finished with problems (DISM ${a.code}, SFC ${b.code}).`, output: (a.output + '\n' + b.output).replace(/\0/g, '').split(/\r?\n/).map(cleanLine).filter((l) => l && !/%/.test(l)).slice(-14).join('\n') };
     }
@@ -947,4 +954,4 @@ function register(ctx) {
   return { updateDebloat, autoDrive, note };
 }
 
-module.exports = { register, healthPart, PARTS, HEALTH, GPU_INFO, BITLOCKER, REPAIRS, REPAIR_PS, findings, healthTables, reportHtml, intelLine, parseIntel, parseAmdPage, parseAmdList, amdCheck, intelCheck, goodTarget, pickExes, wingetDownloadArgs, fillUrl, copiedScript, appDownloadArgs, withNeeds, firstVersion, measure };
+module.exports = { register, repairStep, stepText, healthPart, PARTS, HEALTH, GPU_INFO, BITLOCKER, REPAIRS, REPAIR_PS, findings, healthTables, reportHtml, intelLine, parseIntel, parseAmdPage, parseAmdList, amdCheck, intelCheck, goodTarget, pickExes, wingetDownloadArgs, fillUrl, copiedScript, appDownloadArgs, withNeeds, firstVersion, measure };

@@ -1,4 +1,4 @@
-PC WORKBENCH v2.13.0
+PC WORKBENCH v2.13.1
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.
@@ -44,6 +44,11 @@ To try new versions early, turn on Settings > Get beta versions.
 It keeps the version before. To return to it, use Settings, or open
 "Go back to the last version" in this folder if the app won't open.
 No internet? Put a newer PC-Workbench zip in the Updates folder instead.
+
+2.13.1
+- Repair Windows files no longer shows a cut-off word such as "Verifi". It shows the step, how far it is and how long it has been running.
+- Windows only reports the second step's progress every minute or two, so the number can stand still for a while. The repair is still working.
+- Messages from the Home health check no longer show up on the repair card when both run at once.
 
 2.13.0
 - Tools work with no internet, two ways. "Open" runs a tool from this drive without installing it, and "Install on this PC" installs it from the copy on this drive. 17 of the 20 tools now do both. The other three only run from the drive, and their row says why.
