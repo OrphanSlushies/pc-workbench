@@ -69,37 +69,38 @@ $h['pc'] = $env:COMPUTERNAME; $h['unread'] = @($un)
 
 function findings(h, now = Date.now()) {
   const f = [];
-  const add = (level, text, go) => f.push({ level, text, go: go || '' });
-  for (const d of arr(h.Drives)) if (d.health && d.health !== 'Healthy') add('fix', `Drive "${d.name}" reports ${d.health}. Back up now, before any repair.`, 'backup');
+  // act: a short title for Home's suggested actions. Without one, it's only listed on the Health page.
+  const add = (level, text, go, act) => f.push({ level, text, go: go || '', ...(act ? { act } : {}) });
+  for (const d of arr(h.Drives)) if (d.health && d.health !== 'Healthy') add('fix', `Drive "${d.name}" reports ${d.health}. Back up now, before any repair.`, 'backup', 'Back up this PC now');
   for (const d of arr(h['Drive wear'])) {
-    if (d.wear >= 80 && d.wear <= 255) add(d.wear >= 100 ? 'fix' : 'check', `Drive "${d.name}" has used ${d.wear}% of its rated life.${d.wear >= 100 ? ' Back up now and plan to replace it.' : ' Keep a backup and plan ahead.'}`, 'backup');
-    if (d.bad > 0) add('fix', `Drive "${d.name}" couldn't read some data (${Number(d.bad).toLocaleString('en-US')} errors). Back up now, before any repair.`, 'backup');
-    if (d.temp >= (d.media === 'HDD' ? 55 : 70) && d.temp < 120) add('check', `Drive "${d.name}" is hot: ${d.temp} °C. Check the fans and vents.`);
+    if (d.wear >= 80 && d.wear <= 255) add(d.wear >= 100 ? 'fix' : 'check', `Drive "${d.name}" has used ${d.wear}% of its rated life.${d.wear >= 100 ? ' Back up now and plan to replace it.' : ' Keep a backup and plan ahead.'}`, 'backup', d.wear >= 100 ? 'Back up this PC now' : 'Keep a backup of this PC');
+    if (d.bad > 0) add('fix', `Drive "${d.name}" couldn't read some data (${Number(d.bad).toLocaleString('en-US')} errors). Back up now, before any repair.`, 'backup', 'Back up this PC now');
+    if (d.temp >= (d.media === 'HDD' ? 55 : 70) && d.temp < 120) add('check', `Drive "${d.name}" is hot: ${d.temp} °C. Check the fans and vents.`, '', 'Cool the drive down');
   }
-  if (h['Drive errors'] > 0) add('check', `${h['Drive errors']} drive warnings in the last 30 days. Check it with CrystalDiskInfo and back up.`, 'tools');
+  if (h['Drive errors'] > 0) add('check', `${h['Drive errors']} drive warnings in the last 30 days. Check it with CrystalDiskInfo and back up.`, 'tools', 'Check the drive');
   for (const v of arr(h['Free space'])) {
     if (!(v.size > 0)) continue;
     const p = Math.round((100 * v.free) / v.size);
-    if (p < 10) add('fix', `${v.id} has only ${p}% free.`, 'clean'); else if (p < 20) add('check', `${v.id} has ${p}% free.`, 'clean');
+    if (p < 10) add('fix', `${v.id} has only ${p}% free.`, 'clean', `Free up space on ${v.id}`); else if (p < 20) add('check', `${v.id} has ${p}% free.`, 'clean', `Free up space on ${v.id}`);
   }
   const mem = h.Computer && h.Computer.mem;
   if (mem && mem / 1073741824 < 6) add('check', `Only ${gb(mem)} GB of memory. This is a likely cause of slowness. See Memory below for whether it can be upgraded.`);
-  if (h['Blue screens'] > 0) { const s = crashes.summary(crashes.list(h['Crash codes'])); add('fix', `${h['Blue screens']} blue screen${h['Blue screens'] === 1 ? '' : 's'} in the last 30 days. ${s ? s.text : 'Open BlueScreenView before cleaning up.'}`, s ? s.go : 'tools'); }
-  if (h['Sudden shutdowns'] > 0) add('check', `${h['Sudden shutdowns']} sudden shutdowns in the last 30 days. Check power, heat and battery.`);
-  for (const d of arr(h.Devices)) add('check', d.code === 22 ? `Device turned off: ${d.name || 'Unknown device'}` : `Device problem: ${d.name || 'Unknown device'} (code ${d.code}). Usually a driver.`, d.code === 22 ? '' : 'drv');
+  if (h['Blue screens'] > 0) { const s = crashes.summary(crashes.list(h['Crash codes'])); add('fix', `${h['Blue screens']} blue screen${h['Blue screens'] === 1 ? '' : 's'} in the last 30 days. ${s ? s.text : 'Open BlueScreenView before cleaning up.'}`, s ? s.go : 'tools', 'Look into the blue screens'); }
+  if (h['Sudden shutdowns'] > 0) add('check', `${h['Sudden shutdowns']} sudden shutdowns in the last 30 days. Check power, heat and battery.`, 'hw', 'Look into the sudden shutdowns');
+  for (const d of arr(h.Devices)) add('check', d.code === 22 ? `Device turned off: ${d.name || 'Unknown device'}` : `Device problem: ${d.name || 'Unknown device'} (code ${d.code}). Usually a driver.`, d.code === 22 ? '' : 'drv', d.code === 22 ? '' : 'Fix device problems');
   if (h['Microsoft Defender'] === false) {
     const other = arr(h.Antivirus).filter((n) => n && !/defender/i.test(n));
-    if (other.length) add('check', `Defender is off because another antivirus is registered: ${other.join(', ')}. Make sure it is active and not expired.`);
-    else add('fix', 'Virus protection is off.');
+    if (other.length) add('check', `Defender is off because another antivirus is registered: ${other.join(', ')}. Make sure it is active and not expired.`, '', 'Check the antivirus');
+    else add('fix', 'Virus protection is off.', '', 'Turn on virus protection');
   }
   for (const b of arr(h.BitLocker)) if (b.on) add('check', `${b.drive} is encrypted. Make sure the owner has the recovery key before BIOS or hardware changes.`, 'keys');
-  if (h.Activation === false) add('check', "Windows isn't activated.");
-  if (h.Reboot) add('check', 'Windows is waiting for a restart. Restart before troubleshooting.');
-  if (h.Windows && h.Windows.boot) { const days = Math.floor((now - new Date(h.Windows.boot)) / 864e5); if (days >= 14) add('check', `Not restarted for ${days} days.`); }
+  if (h.Activation === false) add('check', "Windows isn't activated.", 'keys', 'Activate Windows');
+  if (h.Reboot) add('check', 'Windows is waiting for a restart. Restart before troubleshooting.', '', 'Restart this PC');
+  if (h.Windows && h.Windows.boot) { const days = Math.floor((now - new Date(h.Windows.boot)) / 864e5); if (days >= 14) add('check', `Not restarted for ${days} days.`, '', 'Restart this PC'); }
   const up = win11.upgradeText(h, +now), boot = win11.secureText(h);
-  if (up) add('check', up, 'wu');
-  if (boot) add('check', boot, 'wu');
-  if (h.DNS === false) add('fix', h.Internet ? "Connected, but website names don't resolve (DNS). Try Reset network." : 'No internet connection.', 'repair');
+  if (up) add('check', up, 'wu', 'Plan for the end of Windows 10');
+  if (boot) add('check', boot, 'wu', 'Update the Secure Boot certificates');
+  if (h.DNS === false) add('fix', h.Internet ? "Connected, but website names don't resolve (DNS). Try Reset network." : 'No internet connection.', 'repair', 'Fix the internet connection');
   return f.sort((a, b) => (a.level === 'fix' ? 0 : 1) - (b.level === 'fix' ? 0 : 1));
 }
 
@@ -124,6 +125,8 @@ function healthTables(h) {
 const healthPart = (parts) => `$only = @(${parts.map(psStr).join(',')})\n` + HEALTH;
 // The startup apps are read by a script of their own: the health check would get too long for one command line.
 const STARTUP = 'Startup programs';
+// Home's quick check when the app opens: the parts that answer within seconds
+const QUICK = ['Windows', 'Computer', 'Drives', 'Drive wear', 'Free space', 'Drive errors', 'Blue screens', 'Crash codes', 'Sudden shutdowns', 'Devices', 'Antivirus', 'Microsoft Defender', 'Internet'];
 const PARTS = [...[...HEALTH.matchAll(/^Read-Part '([^']+)'/gm)].map((m) => m[1]), STARTUP];
 async function addStartup(h, runPs) {
   try { h[STARTUP] = startup.brief(await startup.list(runPs)); } catch { h.unread = [...arr(h.unread), STARTUP]; }
@@ -440,6 +443,11 @@ function register(ctx) {
     return hw.battery(xml, ps);
   });
   handle('bench:jobNew', async () => { jobMemo = { at: Date.now(), before: lastHealth ? job.snapshot(lastHealth) : null, log: [] }; await saveJob(); return jobView(); });
+  // newly read parts replace the same parts of the last full check
+  const freshen = (h, want) => {
+    const old = { ...lastHealth }; for (const p of want) delete old[p];
+    lastHealth = { ...old, ...h, unread: [...arr(old.unread).filter((x) => !want.includes(x)), ...arr(h.unread)] };
+  };
   handle('bench:health', async () => {
     const h = await addStartup(await runPs(HEALTH, (l) => send('bench:checking', l)), runPs);
     lastHealth = h;
@@ -451,10 +459,18 @@ function register(ctx) {
     if (!lastHealth) throw new Error('Run the health check first.');
     const h = await runPs(healthPart(want.length ? want : ['Internet']));
     if (want.includes(STARTUP)) await addStartup(h, runPs);
-    const bad = arr(h.unread); delete h.unread;
-    const old = { ...lastHealth }; for (const p of want) delete old[p];
-    lastHealth = { ...old, ...h, unread: [...arr(old.unread).filter((x) => !want.includes(x)), ...bad] };
+    freshen(h, want);
     return healthView(lastHealth);
+  });
+  // Read only, and not listed in Activity. After a full check it updates that one, so the two never disagree.
+  handle('bench:quick', async () => {
+    const [h, apps] = await Promise.all([runPs(healthPart(QUICK)), startup.list(runPs).catch(() => null)]);
+    if (apps) h[STARTUP] = startup.brief(apps); else h.unread = [...arr(h.unread), STARTUP];
+    const startupOn = apps ? apps.filter((x) => x.enabled).map((x) => x.name) : null;
+    if (lastHealth) { freshen(h, [...QUICK, STARTUP]); return { view: await healthView(lastHealth), startupOn, unread: arr(h.unread) }; }
+    const j = await loadJob(); if (!j.before) { j.before = job.snapshot(h); await saveJob(); }
+    // the Windows 11 answer needs parts that aren't read here, so it's left to the full check
+    return { findings: findings({ ...h, Windows: { ...h.Windows, build: 0 } }), startupOn, unread: arr(h.unread) };
   });
   handle('bench:report', async () => {
     if (!lastHealth) throw new Error('Run the health check first.');
@@ -964,4 +980,4 @@ function register(ctx) {
   return { updateDebloat, autoDrive, note };
 }
 
-module.exports = { register, repairStep, stepText, healthPart, PARTS, HEALTH, GPU_INFO, BITLOCKER, REPAIRS, REPAIR_PS, findings, healthTables, reportHtml, intelLine, parseIntel, parseAmdPage, parseAmdList, amdCheck, intelCheck, goodTarget, pickExes, wingetDownloadArgs, fillUrl, copiedScript, appDownloadArgs, withNeeds, firstVersion, measure };
+module.exports = { register, repairStep, stepText, healthPart, PARTS, QUICK, HEALTH, GPU_INFO, BITLOCKER, REPAIRS, REPAIR_PS, findings, healthTables, reportHtml, intelLine, parseIntel, parseAmdPage, parseAmdList, amdCheck, intelCheck, goodTarget, pickExes, wingetDownloadArgs, fillUrl, copiedScript, appDownloadArgs, withNeeds, firstVersion, measure };

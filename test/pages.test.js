@@ -9,7 +9,7 @@ test('nine sidebar entries, and every page has one tab', () => {
   A.deepEqual([...html.matchAll(/<section class="view[^"]*" id="v-([^"]+)"/g)].map((m) => m[1]).sort(), [...views].sort());
   for (const p of P.PAGES) for (const t of p.tabs) { A.ok(html.includes(`id="i-${p.icon}"`), p.icon); if (t.icon) A.ok(html.includes(`id="i-${t.icon}"`), t.icon); }
   for (const s of Object.values(G.S)) if (s.act && s.act.go) A.ok(views.includes(s.act.go), s.title);
-  for (const m of bench.slice(bench.indexOf('function findings'), bench.indexOf('function healthTables')).matchAll(/, '([a-z]+)'\)/g)) A.ok(views.includes(m[1]), m[1]);
+  for (const m of bench.slice(bench.indexOf('function findings'), bench.indexOf('function healthTables')).matchAll(/, '([a-z]+)'(?=[,)])/g)) A.ok(views.includes(m[1]), m[1]);
 });
 test('search goes to places that exist', () => {
   for (const e of all) {

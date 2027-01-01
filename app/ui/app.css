@@ -572,3 +572,11 @@ html .gs input, html[data-ui] .gs input { display: block; width: 100%; height: 2
 .ac-day { margin-bottom: 14px; }
 .ac-row { flex-wrap: nowrap; } .ac-row svg.i { width: 17px; height: 17px; flex: none; color: var(--muted); } .ac-row .grow { min-width: 0; overflow-wrap: anywhere; } .ac-t { white-space: nowrap; }
 .ac-more { text-align: center; padding: 2px 0 14px; }
+
+/* ── Suggested actions (2.15.0) ── */
+.sg { margin-bottom: 12px; }
+.sg-h { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 14px 16px 12px; } .sg-h .grow { flex: 1; min-width: 220px; } .sg-h .wb-h { padding: 0 0 2px; font-size: 16px; }
+#sgList:not(:empty) { border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
+.sg-row { flex-wrap: nowrap; } .sg-row .grow { min-width: 0; overflow-wrap: anywhere; } .sg-row label[for] { cursor: pointer; } .sg-w { display: block; margin-top: 1px; } .sg-row > input { flex: none; } .sg-row .btn, .sg-row .badge { flex: none; }
+.sg-m { flex: none; width: 16px; text-align: center; font-weight: 800; }
+.sg-load .loading { padding: 16px; }

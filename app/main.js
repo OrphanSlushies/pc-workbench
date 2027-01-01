@@ -113,6 +113,9 @@ $reboot = $false; try { $reboot = (New-Object -ComObject Microsoft.Update.System
 '@@R ' + (ConvertTo-Json -Compress -Depth 4 -InputObject @{ updates = $list; rebootPending = $reboot; optionalChecked = $optional })
 `;
 
+// What Windows already found by itself, without asking Microsoft again. Takes seconds, where the full search can take a minute.
+const WU_EARLY = WU_LIST.replace('$s.CreateUpdateSearcher();', '$s.CreateUpdateSearcher(); $find.Online = $false;');
+
 function wuInstallScript(ids) {
   return `
 $ids = @(${ids.map(psStr).join(',')})
@@ -886,6 +889,7 @@ const handle = (ch, fn) => ipcMain.handle(ch, async (_e, ...args) => {
 
 handle('sys:info', async () => ({ version: app.getVersion(), admin: await isAdmin(), user: os.userInfo().username }));
 handle('wu:list', () => runPs(WU_LIST));
+handle('wu:early', () => runPs(WU_EARLY));
 handle('wu:install', (ids) => runPs(wuInstallScript(ids), (line) => send('wu:progress', line)));
 handle('nv:check', nvidiaCheck);
 handle('nv:download', (url, version) => nvidiaDownload(url, version));
@@ -913,7 +917,7 @@ handle('drv:intel', installIntelDsa);
 handle('rb:query',() => runPs(RB_QUERY));
 handle('rb:empty', () => runPs(RB_EMPTY));
 handle('open:external', (url) => {
-  if (/^(https:\/\/|ms-settings:)/i.test(url)) shell.openExternal(url);
+  if (/^(https:\/\/|ms-settings:|windowsdefender:)/i.test(url)) shell.openExternal(url);
   return true;
 });
 handle('open:temp', () => shell.openPath(os.tmpdir()));
@@ -1163,4 +1167,4 @@ else {
 }
 
 
-if (process.env.HK_TEST) module.exports = { liveCheck, installUpdate, updaterBody, wentBack, DRIVES_LIST, WU_LIST, NV_INFO, APPS_LIST, RB_QUERY, RB_EMPTY, STARTUP_LIST: startup.LIST, DRIVERS_LIST, startupSetScript, wuInstallScript, psStr, junkTargets };
+if (process.env.HK_TEST) module.exports = { liveCheck, installUpdate, updaterBody, wentBack, DRIVES_LIST, WU_LIST, WU_EARLY, NV_INFO, APPS_LIST, RB_QUERY, RB_EMPTY, STARTUP_LIST: startup.LIST, DRIVERS_LIST, startupSetScript, wuInstallScript, psStr, junkTargets };

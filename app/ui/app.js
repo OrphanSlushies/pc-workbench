@@ -25,7 +25,8 @@
   const busy = (btn, on) => { if (!btn) return; btn.disabled = on; btn.classList.toggle('busy', on); };
   const loading = (msg) => `<div class="loading"><div class="spinner"></div>${esc(msg)}</div>`;
   const errBox = (msg) => `<div class="empty"><div class="big bad">Something went wrong</div><div>${esc(msg)}</div></div>`;
-  const setTile = (id, v, s, cls) => { const el = $('#t' + id); el.textContent = v; el.className = 'v ' + (cls || ''); $('#t' + id + 'S').textContent = s; };
+  const failed = {}; // checks that ended in an error, by tile
+  const setTile = (id, v, s, cls) => { const el = $('#t' + id); el.textContent = v; el.className = 'v ' + (cls || ''); $('#t' + id + 'S').textContent = s; if (v !== '…') failed[id] = v === 'Error'; if (window.WB && window.WB.suggest) window.WB.suggest(); };
   /* ── sidebar and tabs, from pages.js ── */
   const { PAGES, pageOf } = window.WBPages;
   const lastTab = Object.fromEntries(PAGES.map((p) => [p.id, p.tabs[0].view])); // a page reopens on the tab you left
@@ -144,6 +145,8 @@
     scroller().scrollTop = 0;
     if ((view === 'apps' || view === 'wg') && !state.apps.loaded && !state.apps.loading) loadApps();
     if (view === 'clean' && !state.clean.scanned) scanClean();
+    if (view === 'wu' && !state.wu.checked) window.WB.checkWu();
+    if (view === 'wg' && !state.wg.loaded) window.WB.checkWg();
     if (view === 'startup' && !state.st.loaded) loadStartup();
     if (view === 'drv' && !state.drv.loaded) loadDrivers();
     if (view === 'cache' && !cv.loaded && !cv.scanning) {
@@ -181,8 +184,11 @@
   $$('#modeSel button').forEach((b) => b.addEventListener('click', () => { window.HK_theme.set({ mode: b.dataset.m }); paintLook(); }));
   paintLook();
   const optAuto = $('#optAuto');
-  optAuto.checked = localStorage.getItem('hk-auto') !== '0';
+  optAuto.checked = localStorage.getItem('hk-auto') === '1'; // off unless chosen since 2.15.0, when the quick check took its place
   optAuto.addEventListener('change', () => localStorage.setItem('hk-auto', optAuto.checked ? '1' : '0'));
+  const optQuick = $('#optQuick');
+  optQuick.checked = localStorage.getItem('hk-quick') !== '0';
+  optQuick.addEventListener('change', () => localStorage.setItem('hk-quick', optQuick.checked ? '1' : '0'));
 
   const state = {
     wu: { list: [], sel: new Set(), fail: {}, done: new Set() },
@@ -202,7 +208,8 @@
     for (const x of got) if (!x.ok) state.wu.fail[x.id] = `${WU_ERR[x.error] || 'Try Open Windows Update.'} (error ${x.error})`; else if (x.reboot) state.wu.done.add(x.id);
     for (const id of ids) if (!got.some((x) => x.id === id)) state.wu.fail[id] = 'Windows stopped offering it. Press Check and try again.';
     const ok = got.filter((x) => x.ok).length;
-    return { ok, bad: ids.length - ok, reboot: r.reboot };
+    if (r.reboot) state.wu.reboot = true;
+    return { ok, bad: ids.length - ok, reboot: r.reboot, okIds: got.filter((x) => x.ok).map((x) => x.id) };
   }
   async function checkWu() {
     const btn = $('#wuCheck'); busy(btn, true);
@@ -211,7 +218,7 @@
     try {
       const r = await hk.wu.list();
       state.wu.list = r.updates || []; for (const u of state.wu.list) u.restart = u.restart || state.wu.done.has(u.id);
-      state.wu.checked = true; state.wu.noOpt = r.optionalChecked === false;
+      state.wu.checked = true; state.wu.reboot = !!r.rebootPending; state.wu.noOpt = r.optionalChecked === false;
       const main = wuMain(), n = main.length, opt = state.wu.list.filter((u) => u.optional && !u.restart).length, extra = opt ? ` · ${opt} optional` : '';
       state.wu.sel = new Set(main.map((u) => u.id)); // optional ones are only installed when someone picks them
       $('#wuReboot').classList.toggle('hidden', !r.rebootPending);
@@ -313,7 +320,7 @@
     }));
   }
   async function runWg(ids) {
-    if (!ids.length) return;
+    if (!ids.length || state.wg.running) return null;
     state.wg.running = true;
     ids.forEach((id) => (state.wg.status[id] = 'wait')); renderWg();
     const prog = $('#wgProg'); prog.classList.remove('hidden'); window.WB.job('wg', { label: `Updating ${plural(ids.length, 'app')}`, view: 'wg' });
@@ -340,6 +347,7 @@
     renderWg(); setBadge('Wg', state.wg.list.length);
     setTile('Wg', state.wg.list.length ? plural(state.wg.list.length, 'update') : 'All up to date', state.wg.list.length ? 'Some updates still waiting' : 'Every app winget knows is current', state.wg.list.length ? 'warn' : 'good');
     setTimeout(() => prog.classList.add('hidden'), 2500);
+    return { ok, bad: ids.length - ok };
   }
   $('#wgCheck').addEventListener('click', checkWg);
   $('#wgUpdate').addEventListener('click', () => runWg([...state.wg.sel]));
@@ -581,7 +589,7 @@
     }));
   }
   async function cleanJunk(btn) {
-    const ids = [...state.junk.sel]; if (!ids.length) return;
+    const ids = [...state.junk.sel]; if (!ids.length || state.junk.running) return null; let end;
     state.junk.running = true; busy(btn, true); busy($('#junkClean'), true);
     const prog = $('#junkProg'); prog.classList.remove('hidden');
     let k = 0; window.WB.job('junk', { label: 'Cleaning up junk files', view: 'clean' });
@@ -590,17 +598,18 @@
       const res = await hk.junk.clean(ids);
       state.junk.res = {}; res.forEach((r) => (state.junk.res[r.id] = r));
       const freed = res.reduce((n, r) => n + r.freed, 0), skipped = res.reduce((n, r) => n + r.skipped, 0);
-      toast(`Freed ${fmtBytes(freed)}${skipped ? ` · ${skipped.toLocaleString()} files in use were skipped` : ''}`);
-    } catch (e) { toast('Clean up failed: ' + e.message); }
+      end = { ok: true, text: `Freed ${fmtBytes(freed)}${skipped ? ` · ${skipped.toLocaleString()} files in use were skipped` : ''}` };
+    } catch (e) { end = { ok: false, text: 'Clean up failed: ' + e.message }; }
+    toast(end.text);
     window.WB.jobEnd('junk'); off(); state.junk.running = false; busy(btn, false); busy($('#junkClean'), false);
     setTimeout(() => prog.classList.add('hidden'), 1500);
-    const keep = state.junk.res; await scanTemp(); state.junk.res = keep; renderJunk();
+    const keep = state.junk.res; await scanTemp(); state.junk.res = keep; renderJunk(); return end;
   }
   async function scanRb() {
     $('#rbItems').textContent = 'Scanning…';
     setTile('Rb', '…', 'Scanning…');
     try {
-      const r = await hk.rb.query();
+      const r = await hk.rb.query(); state.rb = r;
       $('#rbSize').textContent = r.items ? fmtBytes(r.size) : 'Empty';
       $('#rbItems').textContent = r.items ? plural(r.items, 'item') : 'Nothing in it';
       $('#rbEmpty').disabled = !r.items;
@@ -608,14 +617,14 @@
     } catch (e) { $('#rbItems').textContent = e.message; setTile('Rb', 'Error', e.message.slice(0, 80), 'bad'); }
   }
   async function emptyRb(btn) {
-    busy(btn, true); busy($('#rbEmpty'), true);
+    busy(btn, true); busy($('#rbEmpty'), true); let end;
     try {
       const r = await hk.rb.empty();
       const msg = r.items ? `Recycle Bin emptied · freed ${fmtBytes(r.freed)}` : 'Recycle Bin was already empty';
-      $('#rbRes').innerHTML = `<span class="good">${esc(msg)}</span>`; toast(msg);
-    } catch (e) { $('#rbRes').innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
+      $('#rbRes').innerHTML = `<span class="good">${esc(msg)}</span>`; toast(msg); end = { ok: true, text: msg };
+    } catch (e) { $('#rbRes').innerHTML = `<span class="bad">${esc(e.message)}</span>`; end = { ok: false, text: e.message }; }
     busy(btn, false); busy($('#rbEmpty'), false);
-    scanRb();
+    await scanRb(); return end;
   }
   $('#cleanScan').addEventListener('click', scanClean);
   $('#junkClean').addEventListener('click', (e) => cleanJunk(e.currentTarget));
@@ -933,7 +942,7 @@
     const btn = $('#checkAll'); busy(btn, true);
     $('#ovSub').textContent = 'Checking… Windows Update can take a minute.';
     state.clean.scanned = true;
-    await Promise.allSettled([window.WB.checkHealth(), window.WB.checkWu(), window.WB.checkGpu(), checkIntel(), checkWg(), state.apps.loading ? null : window.WB.loadApps(), scanTemp(), scanRb()]);
+    await Promise.allSettled([window.WB.checkHealth(), window.WB.checkWu(), window.WB.checkGpu(), checkIntel(), window.WB.checkWg(), state.apps.loading ? null : window.WB.loadApps(), window.WB.scanTemp(), scanRb()]);
     $('#ovSub').textContent = `Last checked ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
     busy(btn, false);
   }
@@ -1008,10 +1017,10 @@
     $('#updState').textContent = text; toast(text, 12000);
   });
 
-  window.WB = { $, $$, esc, icon, fmtBytes, plural, toast, busy, loading, errBox, setTile, setBadge, show, state, openPanel, paintPc };
+  window.WB = { $, $$, esc, icon, fmtBytes, plural, toast, busy, loading, errBox, setTile, setBadge, show, state, openPanel, paintPc, failed, wuApply, runWg, cleanJunk, emptyRb, scanRb, checkIntel };
   // a check that's already running is shared, not started twice
   const inflight = {}, share = (k, f) => () => inflight[k] || (inflight[k] = Promise.resolve(f()).finally(() => { inflight[k] = null; }));
-  window.WB.checkWu = share('wu', checkWu); window.WB.loadApps = share('apps', loadApps);
+  window.WB.checkWu = share('wu', checkWu); window.WB.loadApps = share('apps', loadApps); window.WB.checkWg = share('wg', checkWg); window.WB.scanTemp = share('temp', scanTemp);
 
   /* ── start ── */
   (async () => {
@@ -1028,6 +1037,7 @@
       $('.badge svg.i', document) && ($('#adminBadge svg').style.cssText = 'width:12px;height:12px');
     } catch {}
     show('overview');
+    if (optQuick.checked) await window.WB.quick();
     if (optAuto.checked) checkAll();
   })();
 })();

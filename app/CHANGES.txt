@@ -1,3 +1,10 @@
+2.15.0
+- New: Suggested actions on Home. When the app opens, a quick check looks for Windows updates, driver updates, app updates, junk files and problems, usually in under 30 seconds.
+- It's a tick list. Fix now does everything that's ticked, one at a time, and says how each one went. Emptying the Recycle Bin, optional drivers, and drivers that open their maker's installer start unticked.
+- If a drive looks like it's failing, nothing is ticked until you choose, so you can back up first.
+- Things only you can do, such as a restart or a device with a problem, are listed with a button to the right page.
+- The quick check takes the place of checking everything when the app opens. Check everything is still on Home, and Settings can run it on opening too.
+
 2.14.0
 - New: Home > Activity lists what PC Workbench has done on a PC, by day: repairs, updates, installs, removed apps, clean ups, backups, drivers, hardware tests and opened tools. Things that didn't work are listed too, marked Check.
 - The list is kept on this drive, one for each PC, and is still there when you come back, even after Windows is reinstalled. If you've used the drive on other PCs, you can look at theirs as well.
