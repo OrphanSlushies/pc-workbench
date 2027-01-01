@@ -13,6 +13,7 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 ## What it does
 
 **Find your way**
+- **Suggested actions:** a quick check when the app opens lists updates, drivers, junk files and problems, and Fix now does everything you tick
 - Home has three starting points: fix a problem, set up a new PC, or get ready to erase one
 - Search with Ctrl+K: type `printer`, `BitLocker` or `ISO` and go straight there
 - Downloads, backups and decrypting show in a bar along the bottom, whichever page is open

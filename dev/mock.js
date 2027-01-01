@@ -17,6 +17,7 @@
     info: async () => ({ version: '1.0.0', admin: true, user: '' }),
     overlay: async () => true,
     wu: {
+      early: async () => { await wait(300); return { updates: [] }; },
       list: async () => { await wait(900); return { rebootPending: false, updates: [
         { id: 'a', title: '2024-12 Cumulative Update for Windows 11 Version 24H2 for x64-based Systems (KB5048667)', kb: '5048667', size: 0, severity: 'Critical', category: 'Security Updates', date: '2024-12-10' },
         { id: 'b', title: 'Windows Malicious Software Removal Tool x64 - v5.130 (KB890830)', kb: '890830', size: 78e6, category: 'Update Rollups', date: '2024-12-10' },

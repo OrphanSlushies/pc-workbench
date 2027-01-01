@@ -91,6 +91,10 @@
           </div>
           <button class="btn" id="checkAll"><svg class="i"><use href="#i-refresh"/></svg>Check everything</button>
         </div>
+        <div class="glass card sg" id="sgCard">
+          <div class="sg-h"><div class="grow"><h3 class="wb-h">Suggested actions</h3><div class="muted small" id="sgSub" role="status">Not checked yet</div></div><button class="btn sm ghost" id="sgAgain">Check again</button><button class="btn primary" id="sgFix" disabled>Fix now</button></div>
+          <div id="sgList"></div>
+        </div>
         <div class="starts">
           <button class="glass start" data-start="existing"><span class="badgeico"><svg class="i"><use href="#i-wrench"/></svg></span><span><b>Fix a problem</b><span class="muted small">Say what's wrong and follow the steps</span></span></button>
           <button class="glass start" data-start="fresh"><span class="badgeico"><svg class="i"><use href="#i-plus"/></svg></span><span><b>Set up a new PC</b><span class="muted small">Updates, drivers and apps, in the right order</span></span></button>
@@ -438,7 +442,8 @@
     <div class="row"><span>Style</span><div class="seg" id="uiSel"><button type="button" data-ui="glass">Glass</button><button type="button" data-ui="clean">Clean</button></div></div>
     <div class="row" id="modeRow"><span>Clean mode</span><div class="seg" id="modeSel"><button type="button" data-m="light">Light</button><button type="button" data-m="system">System</button><button type="button" data-m="dark">Dark</button></div></div>
     <h3>Startup</h3>
-    <label class="row"><span>Check everything when the app opens</span><label class="tog"><input type="checkbox" id="optAuto"><span></span></label></label>
+    <label class="row"><span>Quick check when the app opens<br><span class="muted small">Finds updates, junk files and problems for Suggested actions on Home. Usually under 30 seconds.</span></span><label class="tog"><input type="checkbox" id="optQuick"><span></span></label></label>
+    <label class="row"><span>Check everything when the app opens<br><span class="muted small">Adds the full health check and installed apps. Takes a minute or more.</span></span><label class="tog"><input type="checkbox" id="optAuto"><span></span></label></label>
     <h3>Updates</h3>
     <label class="row" style="cursor:pointer"><span>Look for new versions<br><span class="muted small">Checks GitHub when the app opens and every 2 minutes after, and asks before updating. Also refreshes the offline Win11Debloat copy.</span></span><span class="tog"><input type="checkbox" id="updAuto" checked><span></span></span></label>
     <label class="row" style="cursor:pointer"><span>Get beta versions<br><span class="muted small">New versions come here first, before the regular release. Leave this off on other people's PCs.</span></span><span class="tog"><input type="checkbox" id="updBeta"><span></span></span></label>
@@ -489,9 +494,11 @@
   <button class="btn primary hidden" id="gdBack"><svg class="i"><use href="#i-guide"/></svg><span></span></button>
   <div class="toast" id="toast"></div>
   <script src="pages.js"></script>
+  <script src="suggest.js"></script>
   <script src="../../dev/mock.js"></script><script src="../../dev/mock-bench.js"></script><script src="app.js"></script>
   <script src="jobs.js"></script>
   <script src="workbench.js"></script>
+  <script src="home.js"></script>
   <script src="activity.js"></script>
   <script src="names.js"></script>
   <script src="guide-steps.js"></script>

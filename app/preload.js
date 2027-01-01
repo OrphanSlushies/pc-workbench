@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld('hk', {
   info: () => call('sys:info'),
   brand: { get: () => call('brand:get'), onChange: (fn) => on('brand', fn) },
   restart: () => call('sys:restart'),
-  wu: { list: () => call('wu:list'), install: (ids) => call('wu:install', ids), onProgress: (fn) => on('wu:progress', fn) },
+  wu: { list: () => call('wu:list'), early: () => call('wu:early'), install: (ids) => call('wu:install', ids), onProgress: (fn) => on('wu:progress', fn) },
   nv: { check: () => call('nv:check'), download: (url, v) => call('nv:download', url, v), onProgress: (fn) => on('nv:progress', fn) },
   wg: { list: () => call('wg:list'), upgrade: (ids) => call('wg:upgrade', ids), onProgress: (fn) => on('wg:progress', fn) },
   apps: {
@@ -41,7 +41,7 @@ contextBridge.exposeInMainWorld('hk', {
   },
   rb: { query: () => call('rb:query'), empty: () => call('rb:empty') },
   bench: {
-    health: () => call('bench:health'), report: () => call('bench:report'), gpu: () => call('bench:gpu'), intelGet: (u, v) => call('bench:intelGet', u, v), intelDrv: () => call('bench:intelDrv'), intelDrvGet: (id) => call('bench:intelDrvGet', id),
+    health: () => call('bench:health'), quick: () => call('bench:quick'), report: () => call('bench:report'), gpu: () => call('bench:gpu'), intelGet: (u, v) => call('bench:intelGet', u, v), intelDrv: () => call('bench:intelDrv'), intelDrvGet: (id) => call('bench:intelDrvGet', id),
     repairs: () => call('bench:repairs'), repair: (id) => call('bench:repair', id),
     users: () => call('bench:users'), target: () => call('bench:target'), look: (u) => call('bench:look', u), measure: (u, x) => call('bench:measure', u, x), backup: (u, x) => call('bench:backup', u, x), backups: (pick) => call('bench:backups', pick), putLook: (d, u) => call('bench:putLook', d, u), putBack: (d, u, n) => call('bench:putBack', d, u, n), reveal: (p) => call('bench:reveal', p), bitlocker: () => call('bench:bitlocker'),
     tools: () => call('bench:tools'), toolOpen: (n, f) => call('bench:toolOpen', n, f), toolInstall: (n) => call('bench:toolInstall', n), toolsGet: (n) => call('bench:toolsGet', n), mine: () => call('bench:mine'), mineOpen: (r) => call('bench:mineOpen', r), folder: (n) => call('bench:folder', n),

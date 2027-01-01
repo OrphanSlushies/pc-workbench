@@ -22,6 +22,7 @@
     return `<div class="glass card"><h3 class="wb-h">Before and after <span class="muted small">since ${esc(new Date(j.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</span></h3>${moved.length ? `<table class="tbl"><tbody>${moved.map((r) => `<tr><td class="pub wb-k">${esc(r.what)}</td><td>${esc(r.before)} → <b class="${r.good === true ? 'good' : r.good === false ? 'bad' : ''}">${esc(r.after)}</b></td></tr>`).join('')}</tbody></table>` : ''}${j.log.length ? `<div class="wb-row"><ul class="wb-log">${j.log.map((x) => `<li>${esc(x.text)}</li>`).join('')}</ul></div>` : ''}<div class="wb-row"><span class="grow muted small">Included in the saved report.</span><button class="btn sm ghost" id="hlNew">Start a new comparison</button></div></div>`; };
   function paintHealth(r) {
       health = r; if (window.WB.onHealth) window.WB.onHealth(health.raw);
+      window.WB.findings = health.findings;
       const f = health.findings, fix = f.filter((x) => x.level === 'fix').length;
       $('#hlBox').innerHTML = `<div class="glass card wb-find">${f.length ? f.map((x) => `<div class="wb-row"><span class="badge ${x.level === 'fix' ? 'bad' : 'warn'}">${x.level === 'fix' ? 'Fix' : 'Check'}</span><span class="grow">${esc(x.text)}</span>${x.go ? `<button class="btn sm" data-goto="${x.go}">Open page</button>` : ''}</div>`).join('')
         : `<div class="empty">${icon('check')}<div class="big">No problems found</div><div>In the items checked.</div></div>`}${health.unread.length ? `<div class="wb-row muted small">Couldn't read: ${esc(health.unread.join(', '))}</div>` : ''}</div>${changes(health.job)}${
@@ -50,7 +51,7 @@
     renderGpu(cards, laptop, errs);
     const newer = cards.filter((c) => c.newer), bad = cards.filter((c) => c.error || (!c.newer && c.newer !== false));
     setBadge('Nv', newer.length);
-    window.WB.gpu = { newer: newer.map((c) => c.vendor), unsure: errs.length > 0 || bad.length > 0 };
+    window.WB.gpu = { newer: newer.map((c) => c.vendor), cards, laptop, unsure: errs.length > 0 || bad.length > 0 };
     if (errs.length && !cards.length) setTile('Nv', 'Error', errs[0].slice(0, 80), 'bad');
     else if (!cards.length) setTile('Nv', 'None found', 'No NVIDIA, AMD or Intel graphics');
     else if (newer.length) setTile('Nv', plural(newer.length, 'update'), newer.map((c) => `${c.vendor} ${c.latest}`).join(', '), 'warn');
@@ -392,9 +393,10 @@
   paintDrive();
   setTimeout(() => { if (!$('#enBox').innerHTML) loadEnc(true); }, 6000); // a drive may still be decrypting from before a restart
 
-  window.WB.checkGpu = checkGpu; window.WB.checkHealth = checkHealth; window.WB.recheck = recheck; window.WB.drvState = drvState;
+  window.WB.checkGpu = checkGpu; window.WB.checkHealth = checkHealth; window.WB.recheck = recheck; window.WB.paintHealth = paintHealth; window.WB.drvState = drvState;
   window.WB.onShow = (v) => {
-    if (v === 'overview') paintDrive();
+    if (v === 'overview') { paintDrive(); window.WB.suggest(); }
+    if (v === 'health' && !health) checkHealth();
     if (v === 'activity') window.WB.loadActivity();
     if (v === 'repair' && !repairsShown) loadRepairs();
     if (v === 'backup') loadBackup();
