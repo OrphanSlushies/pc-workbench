@@ -139,6 +139,17 @@
         </div>
       </section>
 
+      <!-- Activity -->
+      <section class="view" id="v-activity">
+        <div class="glass head">
+          <div class="titles"><h1>Activity</h1><span class="sub" id="acSub">What PC Workbench has done on this PC</span></div>
+          <div class="grow"></div>
+          <div id="acPick" class="hidden"><select id="acPc" aria-label="Which PC"></select></div>
+          <input type="search" id="acQ" placeholder="Find in this list" aria-label="Find in this list">
+        </div>
+        <div id="acList"></div>
+      </section>
+
       <!-- Windows Update -->
       <section class="view" id="v-wu">
         <div class="glass head">
@@ -481,6 +492,7 @@
   <script src="../../dev/mock.js"></script><script src="../../dev/mock-bench.js"></script><script src="app.js"></script>
   <script src="jobs.js"></script>
   <script src="workbench.js"></script>
+  <script src="activity.js"></script>
   <script src="names.js"></script>
   <script src="guide-steps.js"></script>
   <script src="guide.js"></script>

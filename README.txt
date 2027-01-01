@@ -1,4 +1,10 @@
-PC WORKBENCH v2.13.1
+PC WORKBENCH v2.14.0
+- New: Home > Activity lists what PC Workbench has done on a PC, by day: repairs, updates, installs, removed apps, clean ups, backups, drivers, hardware tests and opened tools. Things that didn't work are listed too, marked Check.
+- The list is kept on this drive, one for each PC, and is still there when you come back, even after Windows is reinstalled. If you've used the drive on other PCs, you can look at theirs as well.
+- It starts with what Health's "Before and after" already had for the PC. Anything older wasn't recorded.
+- "Before and after" and saved reports now also list removed apps and cleared app caches.
+
+2.13.1
 ===================
 One app to diagnose, repair, update and set up Windows PCs.
 Based on PC Housekeeping 1.3.1, which stays a separate app.

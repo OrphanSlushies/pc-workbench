@@ -78,6 +78,6 @@ function store({ reports, file, host, read }) {
     const mine = find(L, m); if (mine) Object.assign(mine, { name, at: Date.now(), model: m.model || mine.model, hw: m.hw || mine.hw, host: m.host }); else L.push({ name, hw: m.hw, host: m.host, model: m.model, at: Date.now() });
     const moved = await adopt(name); await save(); return { ok: true, name, moved };
   }
-  return { names, current, set };
+  return { names, current, set, id: me, pcs: load };
 }
 module.exports = { PC_ID, hardwareId, clean, similar, same, store };
