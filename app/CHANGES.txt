@@ -1,3 +1,9 @@
+2.14.0
+- New: Home > Activity lists what PC Workbench has done on a PC, by day: repairs, updates, installs, removed apps, clean ups, backups, drivers, hardware tests and opened tools. Things that didn't work are listed too, marked Check.
+- The list is kept on this drive, one for each PC, and is still there when you come back, even after Windows is reinstalled. If you've used the drive on other PCs, you can look at theirs as well.
+- It starts with what Health's "Before and after" already had for the PC. Anything older wasn't recorded.
+- "Before and after" and saved reports now also list removed apps and cleared app caches.
+
 2.13.1
 - Repair Windows files no longer shows a cut-off word such as "Verifi". It shows the step, how far it is and how long it has been running.
 - Windows only reports the second step's progress every minute or two, so the number can stand still for a while. The repair is still working.

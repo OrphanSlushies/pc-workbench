@@ -766,7 +766,9 @@ function watchUpdates() {
 
 /* Online updates. On start, and every two minutes while open: look on GitHub, download a new version and ask. Nothing installs until
  * someone presses Update, and not while a repair, install, backup or clean-up is still running. */
-const CHANGES_PC = /^(disk:trash|wu:install|nv:download|wg:upgrade|apps:uninstall|temp:clear|junk:clean|startup:set|drv:intel|rb:empty|cache:(del|clear|save)|bench:(intelGet|intelDrvGet|repair|backup|putBack|target|toolsGet|install|appsSave|driveUpdate|isoGet|encOff|encAllow|drvSave|drvFix|drvBack|wifiRun|debloat|debloatUpdate|toolOpen|toolInstall|mineOpen|bitlocker))$/;
+const CHANGES_PC = /^(disk:trash|wu:install|nv:download|wg:upgrade|apps:uninstall|temp:clear|junk:clean|startup:set|drv:intel|rb:empty|cache:(delete|clear|save)|bench:(intelGet|intelDrvGet|repair|backup|putBack|target|toolsGet|install|appsSave|driveUpdate|isoGet|encOff|encAllow|drvSave|drvFix|drvBack|wifiRun|debloat|debloatUpdate|toolOpen|toolInstall|mineOpen|bitlocker))$/;
+// worth listing in Activity, but nothing on the PC changes
+const LISTED = /^bench:(health|hwSet|report|winKeySave)$/;
 let changing = 0, onlineBusy = null, retryAt = 0, benchApi = null;
 const autoOn = () => loadSettings().autoUpdate !== false, betaOn = () => loadSettings().beta === true;
 const patchSettings = (o) => { try { saveSettings({ ...loadSettings(), ...o }); } catch { /* read-only drive */ } };
@@ -876,8 +878,9 @@ function updaterBody(text, o) {
 
 const handle = (ch, fn) => ipcMain.handle(ch, async (_e, ...args) => {
   const works = CHANGES_PC.test(ch); if (works) changing++;
-  try { const data = await fn(...args); if (benchApi && works) benchApi.note(ch, args, data).catch(() => {}); return { ok: true, data }; }
-  catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  const note = (data, error) => { if (benchApi && (works || LISTED.test(ch))) benchApi.note(ch, args, data, error).catch(() => {}); };
+  try { const data = await fn(...args); note(data); return { ok: true, data }; }
+  catch (e) { const error = String(e && e.message || e); note(null, error); return { ok: false, error }; }
   finally { if (works) changing--; }
 });
 

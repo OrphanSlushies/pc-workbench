@@ -30,7 +30,7 @@
       $('#hlSave').disabled = false;
       setTile('Hl', f.length ? plural(f.length, 'item') : 'Looks good', fix ? `${fix} to fix now` : f.length ? 'Worth a look' : 'No problems found', fix ? 'bad' : f.length ? 'warn' : 'good');
       setBadge('Hl', f.length, fix > 0);
-      const nw = $('#hlNew'); if (nw) nw.addEventListener('click', async () => { if (!confirm('Start a new comparison from how this PC is now? The list of what was done is cleared.')) return; health.job = await B.jobNew(); paintHealth(health); });
+      const nw = $('#hlNew'); if (nw) nw.addEventListener('click', async () => { if (!confirm('Start a new comparison from how this PC is now? The list on this page starts over. Home > Activity keeps everything.')) return; health.job = await B.jobNew(); paintHealth(health); });
   }
   const recheck = async (parts) => { if (!health) return checkHealth(); paintHealth(await B.recheck(parts)); };
   $('#hlRun').addEventListener('click', checkHealth);
@@ -395,6 +395,7 @@
   window.WB.checkGpu = checkGpu; window.WB.checkHealth = checkHealth; window.WB.recheck = recheck; window.WB.drvState = drvState;
   window.WB.onShow = (v) => {
     if (v === 'overview') paintDrive();
+    if (v === 'activity') window.WB.loadActivity();
     if (v === 'repair' && !repairsShown) loadRepairs();
     if (v === 'backup') loadBackup();
     if (v === 'keys') loadEnc(!!$('#enBox').innerHTML);

@@ -24,6 +24,7 @@ A portable Windows 11 app for the person everyone calls when their PC breaks. Ch
 - **Hardware tests:** keyboard, mouse and trackpad, dead pixels, speakers, microphone and battery health
 - **Named PCs:** reports go in a folder for each PC, such as "Mom's laptop", with a list of earlier names to pick from
 - **Before and after:** the report lists what changed and what was done
+- **Activity:** a list of everything the app has done on each PC, kept on your drive
 
 **Diagnose and fix**
 - **Health check:** drives, free space, memory, blue screens, sudden shutdowns, device problems, antivirus, encryption, Secure Boot certificates, whether a Windows 10 PC can move to Windows 11, and internet, with a report you can save

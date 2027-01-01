@@ -567,3 +567,8 @@ html .gs input, html[data-ui] .gs input { display: block; width: 100%; height: 2
 .jb-go:hover .jb-t { text-decoration: underline; } .jb-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jb-n { flex: none; color: var(--muted); font-weight: 400; font-size: 12px; font-variant-numeric: tabular-nums; }
 .jb .bar { flex: 1 1 40px; min-width: 40px; max-width: 220px; height: 6px; } .jb-x { flex: none; display: grid; padding: 4px; border: 0; background: none; color: var(--muted); cursor: pointer; } .jb-x svg.i { width: 14px; height: 14px; }
+
+/* ── Activity (2.14.0) ── */
+.ac-day { margin-bottom: 14px; }
+.ac-row { flex-wrap: nowrap; } .ac-row svg.i { width: 17px; height: 17px; flex: none; color: var(--muted); } .ac-row .grow { min-width: 0; overflow-wrap: anywhere; } .ac-t { white-space: nowrap; }
+.ac-more { text-align: center; padding: 2px 0 14px; }

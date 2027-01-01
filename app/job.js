@@ -49,6 +49,8 @@ function actionText(ch, args, r) {
     case 'drv:intel': return 'Installed Intel Driver & Support Assistant';
     case 'junk:clean': case 'temp:clear': { const f = L.reduce((s, x) => s + ((x && x.freed) || 0), 0); return f > 1e6 ? `Cleaned up ${gb(f)} of junk files`.replace('0.0 GB', `${Math.round(f / 1048576)} MB`) : ''; }
     case 'disk:trash': return r && r.name ? `Moved ${r.name} to the Recycle Bin (${r.size > 1e8 ? gb(r.size) : `${Math.max(1, Math.round(r.size / 1048576))} MB`})` : '';
+    case 'cache:clear': case 'cache:delete': return r && r.freed > 0 ? `Deleted ${r.freed > 1e8 ? gb(r.freed) : `${Math.max(1, Math.round(r.freed / 1048576))} MB`} of cached files` : '';
+    case 'apps:uninstall': return good.length ? `Removed ${names(good.map((x) => x.name))}` : '';
     case 'rb:empty': return 'Emptied the Recycle Bin';
     case 'startup:set': return `Turned ${args[1] ? 'on' : 'off'} ${(args[0] && args[0].name) || 'an app'} at startup`;
     case 'bench:toolInstall': return r && r.ok ? `Installed ${r.name}` : '';
@@ -56,6 +58,8 @@ function actionText(ch, args, r) {
     case 'bench:backup': return r && r.files ? `Copied ${args[0]}'s files to another drive: ${r.files} files, ${gb(r.size)}${missed(r).length ? `. Some didn't copy from ${missed(r).join(', ')}` : ''}` : '';
     case 'bench:putBack': return r && r.files ? `Put back ${args[1]}'s files: ${r.files} files, ${gb(r.size)}${arr(r.bad).length ? `. Some didn't copy from ${r.bad.join(', ')}` : ''}` : '';
     case 'bench:encOff': return r && r.ok ? `Turned off encryption on ${r.drive}` : '';
+    case 'bench:encAllow': return 'Let Windows encrypt this PC again';
+    case 'bench:wifiRun': return "Opened Intel's Wi-Fi driver installer";
     case 'bench:debloat': return 'Opened Win11Debloat';
     case 'bench:drvSave': return r ? `Saved ${n(r.count, 'driver')} to the PC Workbench drive` : '';
     case 'bench:drvFix': case 'bench:drvBack': return r && r.ok ? `Installed drivers saved on the PC Workbench drive` : '';

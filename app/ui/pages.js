@@ -2,7 +2,7 @@
 (function (root) {
   // view: the section it shows (v-<view>). badge: its count. part: already counted by another tab, so it isn't added twice.
   const PAGES = [
-    { id: 'home', name: 'Home', icon: 'home', tabs: [{ view: 'overview', name: 'Overview' }] },
+    { id: 'home', name: 'Home', icon: 'home', tabs: [{ view: 'overview', name: 'Overview', icon: 'home' }, { view: 'activity', name: 'Activity', icon: 'clock' }] },
     { id: 'guide', name: 'Guide', icon: 'guide', tabs: [{ view: 'guide', name: 'Guide' }] },
     { id: 'check', name: 'Check', icon: 'pulse', tabs: [{ view: 'health', name: 'Health', icon: 'pulse', badge: 'Hl' }, { view: 'hw', name: 'Hardware tests', icon: 'keys' }] },
     { id: 'fix', name: 'Fix', icon: 'wrench', tabs: [{ view: 'repair', name: 'Repairs', icon: 'wrench' }, { view: 'tools', name: 'Tools', icon: 'folder' }, { view: 'usb', name: 'Windows USB', icon: 'win' }] },
@@ -17,6 +17,7 @@
   // t: title. v: view. f: what to point out there. c: what to press there. go: 'settings', 'name' or a walkthrough. k: other words people use.
   const ENTRIES = [
     { t: 'Home', v: 'overview', k: 'overview start status check everything' },
+    { t: 'Activity', v: 'activity', k: 'log logs history done what did changes record past list' },
     { t: 'Guided setup and repair', v: 'guide', k: 'guide walkthrough wizard help steps' },
     { t: 'Set up a new PC', go: 'fresh', v: 'guide', k: 'fresh install guide walkthrough windows' },
     { t: 'Before you erase', go: 'erase', v: 'guide', k: 'wipe reset factory format sell give away reinstall checklist guide' },

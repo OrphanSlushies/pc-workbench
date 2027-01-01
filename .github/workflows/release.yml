@@ -36,7 +36,7 @@ jobs:
       - name: Test
         run: |
           bash test/release.test.sh
-          node --test test/bench.test.js test/lib.test.js test/online.test.js test/guide.test.js test/kit.test.js test/hwtest.test.js test/encrypt.test.js test/names.test.js test/disk.test.js test/pages.test.js test/backup.test.js test/live-update.test.js test/appupdate.test.js test/discord.test.js
+          node --test test/bench.test.js test/activity.test.js test/lib.test.js test/online.test.js test/guide.test.js test/kit.test.js test/hwtest.test.js test/encrypt.test.js test/names.test.js test/disk.test.js test/pages.test.js test/backup.test.js test/live-update.test.js test/appupdate.test.js test/discord.test.js
           node test/ps.test.js
           pwsh -NoProfile -File test/parse.ps1
       # A tree id covers every file in the repository, so the same id means the same app, tests and workflows.

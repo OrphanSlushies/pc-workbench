@@ -7,6 +7,7 @@ const { cmpVer, cleanLine } = require('./lib');
 const { hashFile } = require('./online');
 const iso = require('./iso');
 const job = require('./job');
+const activity = require('./activity');
 const bk = require('./backup');
 const drivers = require('./drivers');
 const inteldrv = require('./inteldrv');
@@ -415,7 +416,16 @@ function register(ctx) {
   const loadJob = async () => { if (!jobMemo) { try { jobMemo = JSON.parse(await fsp.readFile(jobFile(), 'utf8')); } catch { jobMemo = null; } } if (!jobMemo || !Array.isArray(jobMemo.log) || Date.now() - jobMemo.at > JOB_DAYS * 864e5) jobMemo = { at: Date.now(), before: null, log: [] }; return jobMemo; };
   const saveJob = async () => { try { await fsp.mkdir(path.dirname(jobFile()), { recursive: true }); await fsp.writeFile(jobFile(), JSON.stringify(jobMemo)); } catch { /* read-only drive */ } };
   const jobView = async () => { const j = await loadJob(); return { at: j.at, log: j.log, tests: j.tests || {}, rows: j.before && lastHealth ? job.compare(j.before, job.snapshot(lastHealth)) : [] }; };
-  const note = async (ch, args, res) => { let t = ''; try { t = job.actionText(ch, args, res); } catch { /* not worth failing over */ } if (ch === 'bench:repair' && res && res.ok !== false) t = `Ran "${(REPAIRS.find((r) => r.id === args[0]) || { name: args[0] }).name}"`; if (!t) return; const j = await loadJob(); j.log.push({ at: Date.now(), text: t }); if (j.log.length > 300) j.log.shift(); await saveJob(); };
+  // everything done on this PC, kept for good. The one above starts over with each comparison.
+  const log = activity.store({ dir: path.join(kit, 'Data', 'Activity'), id: who.id, named: who.pcs, earlier: async () => (await loadJob()).log });
+  const note = async (ch, args, res, error) => {
+    const title = ch === 'bench:repair' ? (REPAIRS.find((r) => r.id === args[0]) || { name: args[0] }).name : ''; let e = null, t = '';
+    try { e = activity.entry(ch, args, res, error, title); if (!error) t = job.actionText(ch, args, res); } catch { /* not worth failing over */ }
+    if (e) { await log.add(e).catch(() => { /* read-only drive */ }); send('bench:activity', true); } // first, because a new list starts with a copy of the one below
+    if (ch === 'bench:repair' && res && res.ok !== false) t = `Ran "${title}"`;
+    if (!t) return; const j = await loadJob(); j.log.push({ at: Date.now(), text: t }); if (j.log.length > 300) j.log.shift(); await saveJob();
+  };
+  handle('bench:activity', (key) => log.list(key));
   const healthView = async (h) => ({ findings: findings(h), tables: healthTables(h), unread: arr(h.unread), pc: h.pc, raw: h, job: await jobView() });
   handle('bench:pc', () => os.hostname());
   handle('bench:job', jobView);
